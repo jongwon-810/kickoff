@@ -1,0 +1,57 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '4.1.3'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.kickoff'
+version = '0.0.1-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+    implementation 'org.springframework.boot:spring-boot-starter-flyway'
+    implementation 'org.flywaydb:flyway-mysql'
+    runtimeOnly 'com.mysql:mysql-connector-j'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.1'
+
+    // QueryDSL은 OpenFeign 포크를 쓴다. BOM 안에서 모듈별 버전이 달라 모듈에는 버전을 적지 않는다.
+    def querydslBom = platform('io.github.openfeign.querydsl:querydsl-bom:7.8.2')
+    implementation querydslBom
+    implementation 'io.github.openfeign.querydsl:querydsl-jpa'
+    ['annotationProcessor', 'testAnnotationProcessor'].each { configuration ->
+        add(configuration, querydslBom)
+        add(configuration, 'io.github.openfeign.querydsl:querydsl-apt::jpa')
+        add(configuration, 'jakarta.persistence:jakarta.persistence-api')
+    }
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-data-redis-test'
+    testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+    testImplementation 'org.testcontainers:testcontainers-mysql'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+    // PC 시간대가 KST여도 UTC 저장이 유지되는지 확인하기 위해 테스트는 KST로 실행한다.
+    jvmArgs '-Duser.timezone=Asia/Seoul'
+}

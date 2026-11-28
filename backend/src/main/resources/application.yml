@@ -1,0 +1,21 @@
+# 기본값은 로컬 개발용 더미 값이다(infra/compose.local.yaml). 배포 환경에서는 환경 변수로 덮어쓴다.
+spring:
+  application:
+    name: kickoff
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3307/kickoff}
+    username: ${DB_USERNAME:kickoff}
+    password: ${DB_PASSWORD:kickoff-local}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6380}
+  jpa:
+    open-in-view: false
+    hibernate:
+      # 스키마는 Flyway가 만들고, Hibernate는 엔티티와 맞는지만 확인한다.
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
