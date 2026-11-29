@@ -3,7 +3,8 @@
 
 ## 준비물
 - JDK 21
-- Docker Desktop (로컬 DB와 테스트에 필요)
+- Node.js 24.14 이상
+- Docker Desktop (로컬 DB와 백엔드 테스트에 필요)
 
 ## 로컬 실행 (PowerShell, 저장소 루트에서)
 
@@ -28,7 +29,31 @@ cd backend; .\gradlew.bat bootRun
 docker compose -f infra/compose.local.yaml down
 ```
 
-## 테스트 (`backend/`에서)
+## 프론트 실행 (새 터미널, 저장소 루트에서)
+
+처음 한 번 패키지를 설치합니다.
+
+```powershell
+npm ci --prefix frontend
+```
+
+개발 서버를 실행합니다.
+
+```powershell
+npm run dev --prefix frontend
+```
+
+http://localhost:5173 에 접속합니다. `/api` 요청은 `localhost:8080`의 백엔드로 전달됩니다.
+
+## 프론트 테스트 (저장소 루트에서)
+
+```powershell
+npm test --prefix frontend
+```
+
+린트는 `npm run lint --prefix frontend`, 빌드는 `npm run build --prefix frontend`입니다.
+
+## 백엔드 테스트 (`backend/`에서)
 
 Docker가 실행 중이면 테스트용 컨테이너를 알아서 띄웁니다. Compose는 필요 없습니다.
 
