@@ -1,0 +1,65 @@
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { routes } from './router'
+import { renderRoute } from './test/renderRoute'
+import { server } from './test/server'
+
+describe('라우팅', () => {
+  // 홈 화면은 서버 상태를 확인하므로 응답을 준비한다.
+  beforeEach(() => {
+    server.use(http.get('*/api/v1/hello', () => HttpResponse.json({ message: 'hello' })))
+  })
+
+  it.each([
+    ['/', '모집글'],
+    ['/requests', '보낸 신청'],
+    ['/games', '경기'],
+    ['/me', '내 정보'],
+    ['/login', '로그인'],
+  ])('%s 화면을 보여준다', async (path, title) => {
+    renderRoute(path)
+
+    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument()
+  })
+
+  it('하단 메뉴로 화면을 이동한다', async () => {
+    renderRoute('/')
+
+    await userEvent.click(screen.getByRole('link', { name: '경기' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: '경기' })).toBeInTheDocument()
+  })
+
+  it('없는 주소는 안내와 홈 링크를 보여준다', async () => {
+    renderRoute('/nope')
+
+    expect(
+      await screen.findByRole('heading', { name: '페이지를 찾을 수 없습니다' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '홈으로' })).toHaveAttribute('href', '/')
+  })
+
+  it('화면 오류가 나면 내부 메시지 대신 안내를 보여준다', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const Broken = () => {
+      throw new Error('secret detail')
+    }
+
+    // 최상위 설정은 router.tsx의 것을 쓰고, 하위 화면만 오류를 내는 것으로 바꾼다.
+    const [root] = routes
+    renderRoute('/', [
+      {
+        path: root.path,
+        element: root.element,
+        errorElement: root.errorElement,
+        children: [{ index: true, element: <Broken /> }],
+      },
+    ])
+
+    expect(
+      await screen.findByRole('heading', { name: '화면을 표시할 수 없습니다' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/secret detail/)).not.toBeInTheDocument()
+  })
+})
