@@ -68,6 +68,11 @@ a {
   color: var(--pitch);
 }
 
+button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 button {
   min-height: 3rem;
   padding: 0 1.25rem;
@@ -87,6 +92,54 @@ button {
 
 .alert {
   color: var(--danger);
+}
+
+.form {
+  display: grid;
+  gap: 1rem;
+}
+
+.form p {
+  margin: 0;
+}
+
+.field {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.field label {
+  font-weight: 700;
+}
+
+/* 16px 미만이면 iOS가 입력할 때 화면을 확대한다. */
+.field input {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0 0.75rem;
+  font: inherit;
+  color: var(--ink);
+  background: var(--chalk);
+  border: 1px solid #b7c4ba;
+  border-radius: 0.5rem;
+}
+
+.field input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.field input[readonly] {
+  background: var(--mist);
+}
+
+.logout {
+  margin-top: 2rem;
+}
+
+button.secondary {
+  color: var(--pitch);
+  background: var(--chalk);
+  border: 1px solid var(--pitch);
 }
 
 .bottom-nav {

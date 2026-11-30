@@ -1,0 +1,255 @@
+import { act, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { delay, http, HttpResponse } from 'msw'
+import { session } from '../api/session'
+import { gate } from '../test/gate'
+import { renderRoute } from '../test/renderRoute'
+import { server } from '../test/server'
+import { fakeToken } from '../test/token'
+
+const REISSUE = '*/api/v1/auth/reissue'
+const LOGIN = '*/api/v1/auth/login'
+const LOGOUT = '*/api/v1/auth/logout'
+const ME = '*/api/v1/members/me'
+
+const A = { id: 1, email: 'a@example.com', nickname: '에이', phone: '01011112222' }
+const B = { id: 2, email: 'b@example.com', nickname: '비이', phone: null }
+
+const issuedFor = (member: { id: number }) =>
+  HttpResponse.json({ accessToken: fakeToken(String(member.id)), expiresIn: 1800 })
+
+const heading = (name: string) => screen.findByRole('heading', { level: 1, name })
+const field = (label: string) => screen.getByLabelText(label)
+const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+
+/** 토큰의 회원 정보를 돌려준다. B의 응답은 waitForB가 끝난 뒤에 보낸다. */
+function meApi(waitForB: Promise<void> = Promise.resolve()) {
+  server.use(
+    http.get(ME, async ({ request }) => {
+      if (request.headers.get('Authorization') === `Bearer ${fakeToken('2')}`) {
+        await waitForB
+        return HttpResponse.json(B)
+      }
+      return HttpResponse.json(A)
+    }),
+  )
+}
+
+/** 저장 요청 본문을 모은다. */
+function updateApi(respond: () => Response | Promise<Response>) {
+  const bodies: unknown[] = []
+  server.use(
+    http.patch(ME, async ({ request }) => {
+      bodies.push(await request.json())
+      return respond()
+    }),
+  )
+  return bodies
+}
+
+/** A로 로그인한 상태에서 내 정보를 열고, 입력 칸이 보일 때까지 기다린다. */
+async function openMyPage() {
+  const view = renderRoute('/me')
+  await screen.findByLabelText('이메일')
+  return view
+}
+
+async function replace(label: string, value: string) {
+  await userEvent.clear(field(label))
+  if (value) {
+    await userEvent.type(field(label), value)
+  }
+}
+
+describe('내 정보 화면', () => {
+  beforeEach(() => {
+    server.use(
+      http.post(REISSUE, () => issuedFor(A)),
+      http.get('*/api/v1/hello', () => HttpResponse.json({ message: 'hello' })),
+    )
+    meApi()
+  })
+
+  it('내_정보를_보여준다', async () => {
+    await openMyPage()
+
+    expect(field('이메일')).toHaveValue('a@example.com')
+    expect(field('이메일')).toHaveAttribute('readonly')
+    expect(field('닉네임')).toHaveValue('에이')
+    expect(field('전화번호 (선택)')).toHaveValue('01011112222')
+  })
+
+  it('수정하면_저장하고_알려준다', async () => {
+    const bodies = updateApi(() => HttpResponse.json({ ...A, nickname: '새이름', phone: null }))
+    await openMyPage()
+
+    await replace('닉네임', '새이름')
+    await replace('전화번호 (선택)', '')
+    await click('저장')
+
+    expect(await screen.findByText('저장했습니다.')).toBeInTheDocument()
+    expect(bodies).toEqual([{ nickname: '새이름', phone: '' }])
+  })
+
+  it('저장한_값은_다시_열어도_바로_보인다', async () => {
+    updateApi(() => HttpResponse.json({ ...A, nickname: '새이름' }))
+    const { router } = await openMyPage()
+    await replace('닉네임', '새이름')
+    await click('저장')
+    await screen.findByText('저장했습니다.')
+
+    // 다시 조회한 응답은 오지 않게 해서, 화면의 값이 저장 결과에서 온 것을 확인한다.
+    server.use(
+      http.get(ME, async () => {
+        await delay('infinite')
+        return HttpResponse.json(A)
+      }),
+    )
+    await act(() => router.navigate('/'))
+    await act(() => router.navigate('/me'))
+
+    expect(await screen.findByLabelText('닉네임')).toHaveValue('새이름')
+  })
+
+  it('저장_중에는_다시_보낼_수_없다', async () => {
+    const reply = gate()
+    const bodies = updateApi(async () => {
+      await reply.opened
+      return HttpResponse.json(A)
+    })
+    await openMyPage()
+
+    await click('저장')
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장' })).toBeDisabled())
+    await click('저장')
+    reply.open()
+
+    expect(await screen.findByText('저장했습니다.')).toBeInTheDocument()
+    expect(bodies).toHaveLength(1)
+  })
+
+  it('저장_실패는_서버_메시지를_보여준다', async () => {
+    updateApi(() =>
+      HttpResponse.json(
+        { code: 'INVALID_INPUT', message: '요청 값이 올바르지 않습니다.' },
+        { status: 400 },
+      ),
+    )
+    await openMyPage()
+
+    await click('저장')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('요청 값이 올바르지 않습니다.')
+    expect(screen.queryByText('저장했습니다.')).not.toBeInTheDocument()
+  })
+
+  it('규칙에_맞지_않으면_저장하지_않는다', async () => {
+    const bodies = updateApi(() => HttpResponse.json(A))
+    await openMyPage()
+
+    await replace('닉네임', '김')
+    await replace('전화번호 (선택)', '-')
+    await click('저장')
+
+    expect(field('닉네임')).toHaveAccessibleDescription('닉네임은 2~20자로 입력해 주세요.')
+    expect(field('전화번호 (선택)')).toHaveAccessibleDescription('휴대전화 번호를 확인해 주세요.')
+    expect(bodies).toHaveLength(0)
+  })
+
+  it('조회_실패는_다시_시도', async () => {
+    server.use(http.get(ME, () => new HttpResponse(null, { status: 500 }), { once: true }))
+    renderRoute('/me')
+    expect(await screen.findByRole('alert')).toHaveTextContent('서버 응답을 처리할 수 없습니다.')
+
+    await click('다시 시도')
+
+    expect(await screen.findByLabelText('이메일')).toHaveValue('a@example.com')
+  })
+
+  it('로그아웃하면_로그인_화면', async () => {
+    let calls = 0
+    server.use(
+      http.post(LOGOUT, () => {
+        calls += 1
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    await openMyPage()
+
+    await click('로그아웃')
+
+    expect(await heading('로그인')).toBeInTheDocument()
+    expect(session.getStatus()).toBe('anonymous')
+    expect(calls).toBe(1)
+  })
+
+  it('로그아웃_실패는_로그인_상태를_유지', async () => {
+    server.use(http.post(LOGOUT, () => HttpResponse.error()))
+    await openMyPage()
+
+    await click('로그아웃')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '로그아웃하지 못했습니다. 다시 시도해 주세요.',
+    )
+    expect(session.getStatus()).toBe('authenticated')
+    expect(field('이메일')).toHaveValue('a@example.com')
+  })
+
+  it('다른_계정으로_로그인하면_이전_정보가_없다', async () => {
+    const replyForB = gate()
+    meApi(replyForB.opened)
+    server.use(
+      http.post(LOGOUT, () => new HttpResponse(null, { status: 204 })),
+      http.post(LOGIN, () => issuedFor(B)),
+    )
+    await openMyPage()
+    await click('로그아웃')
+    await heading('로그인')
+
+    await userEvent.type(field('이메일'), 'b@example.com')
+    await userEvent.type(field('비밀번호'), 'test-password')
+    await click('로그인')
+
+    expect(await screen.findByText('불러오는 중…')).toBeInTheDocument()
+    expect(screen.queryByDisplayValue('a@example.com')).not.toBeInTheDocument()
+    replyForB.open()
+    expect(await screen.findByDisplayValue('b@example.com')).toBeInTheDocument()
+  })
+
+  it('다른_계정의_토큰으로_바뀌면_이전_정보가_없다', async () => {
+    const replyForB = gate()
+    meApi(replyForB.opened)
+    await openMyPage()
+    await replace('닉네임', '입력중')
+
+    act(() => session.start(fakeToken('2')))
+
+    expect(await screen.findByText('불러오는 중…')).toBeInTheDocument()
+    expect(screen.queryByDisplayValue('a@example.com')).not.toBeInTheDocument()
+    expect(screen.queryByDisplayValue('입력중')).not.toBeInTheDocument()
+    replyForB.open()
+    expect(await screen.findByDisplayValue('b@example.com')).toBeInTheDocument()
+    expect(field('닉네임')).toHaveValue('비이')
+  })
+
+  it('늦은_저장_응답은_다른_회원의_화면에_남지_않는다', async () => {
+    const reply = gate()
+    let answered = false
+    updateApi(async () => {
+      await reply.opened
+      answered = true
+      return HttpResponse.json(A)
+    })
+    await openMyPage()
+    await click('저장')
+
+    act(() => session.start(fakeToken('2')))
+    await screen.findByDisplayValue('b@example.com')
+    reply.open()
+    await waitFor(() => expect(answered).toBe(true))
+    await act(() => delay(50))
+
+    expect(field('이메일')).toHaveValue('b@example.com')
+  })
+})

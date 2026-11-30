@@ -16,6 +16,7 @@ export function createQueryClient(overrides: DefaultOptions['queries'] = {}): Qu
     defaultOptions: {
       // 'always': 오프라인이어도 요청을 보내 실패를 알린다. 기본값은 대기 상태로 멈춘다.
       queries: { retry: shouldRetry, networkMode: 'always', ...overrides },
+      mutations: { networkMode: 'always' },
     },
   })
 }
