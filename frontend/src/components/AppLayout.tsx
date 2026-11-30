@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from 'react-router'
+import { SessionSync } from './SessionSync'
 
 const MENU = [
   { to: '/', label: '모집' },
@@ -11,6 +12,7 @@ const MENU = [
 export function AppLayout() {
   return (
     <div className="app">
+      <SessionSync />
       <main>
         <Outlet />
       </main>

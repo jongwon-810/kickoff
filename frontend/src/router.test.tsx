@@ -4,23 +4,42 @@ import { http, HttpResponse } from 'msw'
 import { routes } from './router'
 import { renderRoute } from './test/renderRoute'
 import { server } from './test/server'
+import { fakeToken } from './test/token'
 
 describe('라우팅', () => {
-  // 홈 화면은 서버 상태를 확인하므로 응답을 준비한다.
+  // 홈 화면은 서버 상태를, 모든 화면은 로그인 상태를 확인하므로 응답을 준비한다. 기본은 비로그인이다.
   beforeEach(() => {
-    server.use(http.get('*/api/v1/hello', () => HttpResponse.json({ message: 'hello' })))
+    server.use(
+      http.get('*/api/v1/hello', () => HttpResponse.json({ message: 'hello' })),
+      http.post('*/api/v1/auth/reissue', () => new HttpResponse(null, { status: 401 })),
+      http.get('*/api/v1/members/me', () =>
+        HttpResponse.json({ id: 1, email: 'kim@example.com', nickname: '골키퍼', phone: null }),
+      ),
+    )
   })
 
   it.each([
     ['/', '모집글'],
     ['/requests', '보낸 신청'],
     ['/games', '경기'],
-    ['/me', '내 정보'],
     ['/login', '로그인'],
+    ['/signup', '회원가입'],
   ])('%s 화면을 보여준다', async (path, title) => {
     renderRoute(path)
 
     expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument()
+  })
+
+  it('로그인하면 /me 화면을 보여준다', async () => {
+    server.use(
+      http.post('*/api/v1/auth/reissue', () =>
+        HttpResponse.json({ accessToken: fakeToken('1'), expiresIn: 1800 }),
+      ),
+    )
+
+    renderRoute('/me')
+
+    expect(await screen.findByRole('heading', { level: 1, name: '내 정보' })).toBeInTheDocument()
   })
 
   it('하단 메뉴로 화면을 이동한다', async () => {

@@ -50,7 +50,13 @@ npm ci --prefix frontend
 npm run dev --prefix frontend
 ```
 
-http://localhost:5173 에 접속합니다. `/api` 요청은 `localhost:8080`의 백엔드로 전달됩니다.
+http://localhost:5173 에 접속합니다. `/api` 요청은 `localhost:8080`의 백엔드로 전달됩니다. 다른 포트의 백엔드를 쓰려면 개발 서버를 실행하기 전에 설정합니다.
+
+```powershell
+$env:API_PROXY_TARGET = 'http://localhost:18080'
+```
+
+회원가입과 로그인은 백엔드가 실행 중이어야 합니다. Refresh 쿠키가 `Secure`라서 `localhost` 대신 IP 주소(`http`)로 접속하면 새로고침할 때 로그인이 풀립니다. Vercel 배포 주소에는 아직 백엔드가 없어 로그인되지 않습니다.
 
 ## 프론트 테스트 (저장소 루트에서)
 

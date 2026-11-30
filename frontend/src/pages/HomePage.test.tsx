@@ -9,6 +9,11 @@ import { server } from '../test/server'
 const HELLO = '*/api/v1/hello'
 
 describe('홈 화면', () => {
+  // 모든 화면은 로그인 상태를 확인한다.
+  beforeEach(() => {
+    server.use(http.post('*/api/v1/auth/reissue', () => new HttpResponse(null, { status: 401 })))
+  })
+
   it('서버에 연결되면 알려준다', async () => {
     server.use(http.get(HELLO, () => HttpResponse.json({ message: 'hello' })))
 
