@@ -23,6 +23,13 @@ cd backend; .\gradlew.bat bootRun
 - 확인: http://localhost:8080/api/v1/hello
 - API 문서: http://localhost:8080/swagger-ui/index.html
 
+### 환경 변수
+로컬에서는 설정할 것이 없습니다.
+
+| 이름 | 설명 |
+|---|---|
+| `JWT_SECRET` | Access 토큰 서명 키(32바이트 이상). 비워 두면 서버를 시작할 때 임시 키를 만들며, 다시 시작하면 발급한 Access 토큰만 무효가 됩니다. 배포 환경에서는 반드시 설정합니다. |
+
 종료할 때는 다음 명령을 씁니다. DB 데이터는 볼륨에 남습니다.
 
 ```powershell

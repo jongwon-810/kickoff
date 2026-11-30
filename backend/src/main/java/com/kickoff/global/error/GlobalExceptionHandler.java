@@ -5,6 +5,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -19,6 +21,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ErrorResponse> handleBusiness(BusinessException e) {
         return toResponse(e.code());
+    }
+
+    // 아래 두 보안 예외는 컨트롤러에서 던지면 여기로 오므로, 500이 되지 않게 따로 처리한다.
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException e) {
+        return toResponse(ErrorCode.FORBIDDEN);
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ErrorResponse> handleAuthentication(AuthenticationException e) {
+        return toResponse(ErrorCode.UNAUTHORIZED);
     }
 
     @ExceptionHandler(Exception.class)
@@ -36,16 +49,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             log.error("요청 처리 중 서버 오류", ex);
         }
         return super.handleExceptionInternal(
-                ex, ErrorResponse.of(codeFor(statusCode)), headers, statusCode, request);
-    }
-
-    private static ErrorCode codeFor(HttpStatusCode status) {
-        return switch (status.value()) {
-            case 404 -> ErrorCode.NOT_FOUND;
-            case 405 -> ErrorCode.METHOD_NOT_ALLOWED;
-            case 415 -> ErrorCode.UNSUPPORTED_MEDIA_TYPE;
-            default -> status.is5xxServerError() ? ErrorCode.INTERNAL_ERROR : ErrorCode.INVALID_INPUT;
-        };
+                ex, ErrorResponse.of(ErrorCode.fromStatus(statusCode)), headers, statusCode, request);
     }
 
     private static ResponseEntity<ErrorResponse> toResponse(ErrorCode code) {
