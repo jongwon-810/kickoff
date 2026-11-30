@@ -64,8 +64,9 @@ class QuerydslCompatTest {
                 .getSingleResult();
     }
 
+    // @EntityScan은 기본 탐색을 대체하므로 제품 엔티티 패키지도 함께 적는다.
     @TestConfiguration(proxyBeanMethods = false)
-    @EntityScan("compat.querydsl")
+    @EntityScan({"compat.querydsl", "com.kickoff"})
     static class CompatEntityConfig {
     }
 }

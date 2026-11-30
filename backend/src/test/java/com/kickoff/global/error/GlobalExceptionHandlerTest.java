@@ -6,10 +6,12 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 @WebMvcTest(GlobalExceptionHandlerTest.FailingController.class)
+@AutoConfigureMockMvc(addFilters = false) // 보안 필터는 SecurityConfigTest에서 확인한다.
 @Import(GlobalExceptionHandlerTest.FailingController.class)
 class GlobalExceptionHandlerTest {
 
@@ -68,6 +71,11 @@ class GlobalExceptionHandlerTest {
         assertThat(result).bodyText().doesNotContain("leaked");
     }
 
+    @Test
+    void 권한_예외는_403() {
+        assertError(mvc.get().uri("/test/denied").exchange(), HttpStatus.FORBIDDEN, "FORBIDDEN");
+    }
+
     private void assertError(MvcTestResult result, HttpStatus status, String code) {
         assertThat(result).hasStatus(status)
                 .bodyJson().extractingPath("$.code").isEqualTo(code);
@@ -89,6 +97,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test/boom")
         void boom() {
             throw new IllegalStateException("db password leaked");
+        }
+
+        @GetMapping("/test/denied")
+        void denied() {
+            throw new AccessDeniedException("내부 사유");
         }
 
         record Body(@NotBlank String name) {
