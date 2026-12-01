@@ -1,4 +1,4 @@
-/** 화면 제목. 배경의 센터 서클은 index.css에서 그린다. */
+/** 화면 제목. */
 export function PageHeader({ title }: { title: string }) {
   return (
     <header className="page-header">

@@ -2,6 +2,13 @@
 spring:
   application:
     name: kickoff
+  # gradlew bootRun에서만 켠다(build.gradle). 컨테이너가 꺼져 있으면 서버를 시작할 때 켠다.
+  # Windows에서 Ctrl+C로 끄면 컨테이너는 남으므로 docker compose down으로 내린다.
+  # 이미 켜져 있던 컨테이너는 그대로 둔다. 이 기능을 쓰면 DB_URL 같은 값보다 컨테이너의 접속 정보가 우선한다.
+  docker:
+    compose:
+      enabled: false
+      file: ../infra/compose.local.yaml
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3307/kickoff}
     username: ${DB_USERNAME:kickoff}

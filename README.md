@@ -8,16 +8,18 @@
 
 ## 로컬 실행 (PowerShell, 저장소 루트에서)
 
-MySQL(3307)과 Redis(6380)를 띄웁니다.
-
-```powershell
-docker compose -f infra/compose.local.yaml up -d --wait
-```
-
-서버를 실행합니다.
+Docker Desktop을 켠 뒤 서버를 실행합니다.
 
 ```powershell
 cd backend; .\gradlew.bat bootRun
+```
+
+MySQL(3307)과 Redis(6380) 컨테이너가 꺼져 있으면 서버가 함께 켭니다. **서버를 꺼도 컨테이너는 남습니다.** Windows에서 `Ctrl+C`로 `bootRun`을 끄면 컨테이너를 멈추는 단계까지 가지 못하므로, 개발을 마치면 아래의 `down`으로 내립니다.
+
+자동으로 켜는 것은 `bootRun`에만 있습니다. IDE에서 직접 실행하거나 jar로 실행할 때는 먼저 컨테이너를 띄웁니다.
+
+```powershell
+docker compose -f infra/compose.local.yaml up -d --wait
 ```
 
 - 확인: http://localhost:8080/api/v1/hello
@@ -30,7 +32,7 @@ cd backend; .\gradlew.bat bootRun
 |---|---|
 | `JWT_SECRET` | Access 토큰 서명 키(32바이트 이상). 비워 두면 서버를 시작할 때 임시 키를 만들며, 다시 시작하면 발급한 Access 토큰만 무효가 됩니다. 배포 환경에서는 반드시 설정합니다. |
 
-종료할 때는 다음 명령을 씁니다. DB 데이터는 볼륨에 남습니다.
+개발을 마치면 다음 명령으로 컨테이너를 내립니다. DB 데이터는 볼륨에 남습니다.
 
 ```powershell
 docker compose -f infra/compose.local.yaml down

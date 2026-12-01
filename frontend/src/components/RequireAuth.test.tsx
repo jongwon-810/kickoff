@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { onTestFinished } from 'vitest'
 import { session } from '../api/session'
 import { gate } from '../test/gate'
+import { LOGIN_HEADING } from '../test/headings'
 import { renderRoute } from '../test/renderRoute'
 import { server } from '../test/server'
 import { fakeToken } from '../test/token'
@@ -16,7 +17,7 @@ const noCookie = () =>
 const issued = () => HttpResponse.json({ accessToken: fakeToken('1'), expiresIn: 1800 })
 const hello = () => HttpResponse.json({ message: 'hello' })
 
-const heading = (name: string) => screen.findByRole('heading', { level: 1, name })
+const heading = (name: string | RegExp) => screen.findByRole('heading', { level: 1, name })
 
 describe('보호 화면', () => {
   beforeEach(() => {
@@ -32,7 +33,7 @@ describe('보호 화면', () => {
 
     const { router } = renderRoute('/me')
 
-    expect(await heading('로그인')).toBeInTheDocument()
+    expect(await heading(LOGIN_HEADING)).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/login')
     expect(router.state.location.state).toEqual({ from: '/me' })
   })

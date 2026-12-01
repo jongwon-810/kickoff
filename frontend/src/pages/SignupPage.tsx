@@ -1,7 +1,7 @@
 import { useState, type SubmitEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { useLogin, useSignup } from '../api/auth'
-import { PageHeader } from '../components/PageHeader'
+import { AuthHeader } from '../components/AuthHeader'
 import { TextField } from '../components/TextField'
 import { emailError, nicknameError, passwordError, phoneError } from './memberRules'
 
@@ -49,7 +49,10 @@ export function SignupPage() {
 
   return (
     <>
-      <PageHeader title="회원가입" />
+      <AuthHeader>
+        가입하고 <br />
+        <span className="highlight">상대 팀</span>을 만나보세요
+      </AuthHeader>
       <div className="page-body">
         <form className="form" noValidate onSubmit={handleSubmit}>
           <TextField label="이메일" name="email" type="email" autoComplete="email" error={errors.email} />
