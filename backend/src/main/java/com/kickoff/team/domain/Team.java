@@ -1,0 +1,77 @@
+package com.kickoff.team.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import java.time.Instant;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+@Entity
+public class Team {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 20)
+    private String name;
+
+    /** "서울 마포구" 형식. */
+    @Column(nullable = false, length = 20)
+    private String region;
+
+    // VARCHAR를 지정하지 않으면 Hibernate가 MySQL의 enum 타입을 기대해 스키마 확인에 실패한다.
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(nullable = false, length = 20)
+    private SkillLevel skillLevel;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(nullable = false, length = 20)
+    private SportType sportType;
+
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(nullable = false, unique = true, length = 8)
+    private String inviteCode;
+
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt;
+
+    protected Team() {
+    }
+
+    public Team(String name, String region, SkillLevel skillLevel, String inviteCode) {
+        this.name = name;
+        this.region = region;
+        this.skillLevel = skillLevel;
+        this.sportType = SportType.SOCCER;
+        this.inviteCode = inviteCode;
+        this.createdAt = Instant.now();
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public String getRegion() {
+        return region;
+    }
+
+    public SkillLevel getSkillLevel() {
+        return skillLevel;
+    }
+
+    public String getInviteCode() {
+        return inviteCode;
+    }
+}
