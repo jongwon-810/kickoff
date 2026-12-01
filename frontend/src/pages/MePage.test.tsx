@@ -12,6 +12,15 @@ const REISSUE = '*/api/v1/auth/reissue'
 const LOGIN = '*/api/v1/auth/login'
 const LOGOUT = '*/api/v1/auth/logout'
 const ME = '*/api/v1/members/me'
+const MY_TEAMS = '*/api/v1/members/me/teams'
+
+const LIGHTNING = {
+  id: 7,
+  name: 'FC 번개',
+  region: '서울 마포구',
+  skillLevel: 'INTERMEDIATE',
+  role: 'LEADER',
+}
 
 const A = { id: 1, email: 'a@example.com', nickname: '에이', phone: '01011112222' }
 const B = { id: 2, email: 'b@example.com', nickname: '비이', phone: null }
@@ -67,8 +76,77 @@ describe('내 정보 화면', () => {
     server.use(
       http.post(REISSUE, () => issuedFor(A)),
       http.get('*/api/v1/hello', () => HttpResponse.json({ message: 'hello' })),
+      http.get(MY_TEAMS, () => HttpResponse.json([])),
     )
     meApi()
+  })
+
+  describe('내 팀', () => {
+    it('내_팀을_보여준다', async () => {
+      server.use(http.get(MY_TEAMS, () => HttpResponse.json([LIGHTNING])))
+      await openMyPage()
+
+      const team = await screen.findByRole('link', { name: /FC 번개/ })
+      expect(team).toHaveAttribute('href', '/teams/7')
+      expect(team).toHaveTextContent('팀장 · 서울 마포구')
+      expect(screen.getByRole('link', { name: '팀 추가' })).toHaveAttribute('href', '/teams/join')
+    })
+
+    it('팀이_없으면_팀_시작하기', async () => {
+      await openMyPage()
+
+      expect(await screen.findByText('아직 팀이 없어요.')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: '팀 시작하기' })).toHaveAttribute(
+        'href',
+        '/teams/join',
+      )
+    })
+
+    it('팀장이면_전화번호_안내', async () => {
+      server.use(http.get(MY_TEAMS, () => HttpResponse.json([LIGHTNING])))
+      await openMyPage()
+
+      expect(await screen.findByText('팀장인 동안에는 지울 수 없어요')).toBeInTheDocument()
+    })
+
+    it('팀장이_아니면_전화번호_안내가_없다', async () => {
+      server.use(http.get(MY_TEAMS, () => HttpResponse.json([{ ...LIGHTNING, role: 'MEMBER' }])))
+      await openMyPage()
+      await screen.findByRole('link', { name: /FC 번개/ })
+
+      expect(screen.queryByText('팀장인 동안에는 지울 수 없어요')).not.toBeInTheDocument()
+    })
+
+    it('내_팀_조회_실패는_다시_시도', async () => {
+      server.use(http.get(MY_TEAMS, () => new HttpResponse(null, { status: 500 }), { once: true }))
+      await openMyPage()
+      expect(await screen.findByRole('alert')).toHaveTextContent('서버 응답을 처리할 수 없습니다.')
+
+      await click('다시 시도')
+
+      expect(await screen.findByText('아직 팀이 없어요.')).toBeInTheDocument()
+    })
+
+    it('다른_계정의_토큰으로_바뀌면_이전_팀이_없다', async () => {
+      const replyForB = gate()
+      server.use(
+        http.get(MY_TEAMS, async ({ request }) => {
+          if (request.headers.get('Authorization') === `Bearer ${fakeToken('2')}`) {
+            await replyForB.opened
+            return HttpResponse.json([{ ...LIGHTNING, id: 8, name: '비이 FC', role: 'MEMBER' }])
+          }
+          return HttpResponse.json([LIGHTNING])
+        }),
+      )
+      await openMyPage()
+      await screen.findByRole('link', { name: /FC 번개/ })
+
+      act(() => session.start(fakeToken('2')))
+
+      await waitFor(() => expect(screen.queryByText('FC 번개')).not.toBeInTheDocument())
+      replyForB.open()
+      expect(await screen.findByRole('link', { name: /비이 FC/ })).toBeInTheDocument()
+    })
   })
 
   it('내_정보를_보여준다', async () => {
