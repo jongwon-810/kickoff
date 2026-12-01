@@ -16,7 +16,12 @@ public enum ErrorCode {
 
     EMAIL_ALREADY_USED(HttpStatus.CONFLICT, "이미 가입된 이메일입니다."),
     LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),
-    INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "다시 로그인해 주세요.");
+    INVALID_REFRESH_TOKEN(HttpStatus.UNAUTHORIZED, "다시 로그인해 주세요."),
+
+    PHONE_REQUIRED(HttpStatus.CONFLICT, "팀을 만들려면 전화번호를 먼저 등록해 주세요."),
+    INVITE_CODE_NOT_FOUND(HttpStatus.NOT_FOUND, "초대 코드를 확인해 주세요."),
+    ALREADY_TEAM_MEMBER(HttpStatus.CONFLICT, "이미 가입한 팀입니다."),
+    LEADER_PHONE_REQUIRED(HttpStatus.CONFLICT, "팀장인 동안에는 전화번호를 지울 수 없습니다.");
 
     private final HttpStatus status;
     private final String message;

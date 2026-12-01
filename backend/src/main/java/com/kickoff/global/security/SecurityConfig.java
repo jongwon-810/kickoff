@@ -33,6 +33,8 @@ public class SecurityConfig {
                                 AUTH_PATH + "signup", AUTH_PATH + "login",
                                 AUTH_PATH + "reissue", AUTH_PATH + "logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/hello").permitAll()
+                        // 팀 상세만 공개한다. "*"는 한 단계라서 명단과 초대 코드에는 적용되지 않는다.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/teams/*").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer
