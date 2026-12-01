@@ -2,6 +2,7 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { gate } from '../test/gate'
+import { SIGNUP_HEADING } from '../test/headings'
 import { renderRoute } from '../test/renderRoute'
 import { server } from '../test/server'
 import { fakeToken } from '../test/token'
@@ -23,11 +24,11 @@ const created = () =>
     { status: 201 },
   )
 
-const heading = (name: string) => screen.findByRole('heading', { level: 1, name })
+const heading = (name: string | RegExp) => screen.findByRole('heading', { level: 1, name })
 const button = () => screen.getByRole('button', { name: '가입하기' })
 
 async function fill(values: Record<string, string>) {
-  await heading('회원가입')
+  await heading(SIGNUP_HEADING)
   for (const [label, value] of Object.entries(values)) {
     await userEvent.type(screen.getByLabelText(label), value)
   }
@@ -58,7 +59,7 @@ describe('가입 화면', () => {
 
     await userEvent.click(await screen.findByRole('link', { name: '회원가입' }))
 
-    expect(await heading('회원가입')).toBeInTheDocument()
+    expect(await heading(SIGNUP_HEADING)).toBeInTheDocument()
   })
 
   it('가입하면_로그인되어_홈으로', async () => {

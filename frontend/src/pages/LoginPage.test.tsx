@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { onTestFinished } from 'vitest'
 import { gate } from '../test/gate'
+import { LOGIN_HEADING } from '../test/headings'
 import { renderRoute } from '../test/renderRoute'
 import { server } from '../test/server'
 import { fakeToken } from '../test/token'
@@ -14,7 +15,7 @@ const LOGIN = '*/api/v1/auth/login'
 const issued = () => HttpResponse.json({ accessToken: fakeToken('1'), expiresIn: 1800 })
 const noCookie = () => new HttpResponse(null, { status: 401 })
 
-const heading = (name: string) => screen.findByRole('heading', { level: 1, name })
+const heading = (name: string | RegExp) => screen.findByRole('heading', { level: 1, name })
 const button = () => screen.getByRole('button', { name: '로그인' })
 
 async function fillAndSubmit() {
@@ -49,7 +50,7 @@ describe('로그인 화면', () => {
   it('로그인하면_원래_가려던_화면으로', async () => {
     const bodies = loginApi()
     const { router } = renderRoute('/me')
-    await heading('로그인')
+    await heading(LOGIN_HEADING)
 
     await fillAndSubmit()
 
@@ -63,7 +64,7 @@ describe('로그인 화면', () => {
     async (from) => {
       loginApi()
       const { router } = renderRoute('/login')
-      await heading('로그인')
+      await heading(LOGIN_HEADING)
       await act(() => router.navigate('/login', { state: { from } }))
 
       await fillAndSubmit()
@@ -102,7 +103,7 @@ describe('로그인 화면', () => {
   it('빈_값은_보내지_않는다', async () => {
     const bodies = loginApi()
     renderRoute('/login')
-    await heading('로그인')
+    await heading(LOGIN_HEADING)
 
     await userEvent.click(button())
 

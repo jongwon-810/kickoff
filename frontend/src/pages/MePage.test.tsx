@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { session } from '../api/session'
 import { gate } from '../test/gate'
+import { LOGIN_HEADING } from '../test/headings'
 import { renderRoute } from '../test/renderRoute'
 import { server } from '../test/server'
 import { fakeToken } from '../test/token'
@@ -18,7 +19,7 @@ const B = { id: 2, email: 'b@example.com', nickname: '비이', phone: null }
 const issuedFor = (member: { id: number }) =>
   HttpResponse.json({ accessToken: fakeToken(String(member.id)), expiresIn: 1800 })
 
-const heading = (name: string) => screen.findByRole('heading', { level: 1, name })
+const heading = (name: string | RegExp) => screen.findByRole('heading', { level: 1, name })
 const field = (label: string) => screen.getByLabelText(label)
 const click = (name: string) => userEvent.click(screen.getByRole('button', { name }))
 
@@ -178,7 +179,7 @@ describe('내 정보 화면', () => {
 
     await click('로그아웃')
 
-    expect(await heading('로그인')).toBeInTheDocument()
+    expect(await heading(LOGIN_HEADING)).toBeInTheDocument()
     expect(session.getStatus()).toBe('anonymous')
     expect(calls).toBe(1)
   })
@@ -205,7 +206,7 @@ describe('내 정보 화면', () => {
     )
     await openMyPage()
     await click('로그아웃')
-    await heading('로그인')
+    await heading(LOGIN_HEADING)
 
     await userEvent.type(field('이메일'), 'b@example.com')
     await userEvent.type(field('비밀번호'), 'test-password')

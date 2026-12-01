@@ -27,8 +27,8 @@ export const routes: RouteObject[] = [
       {
         element: <GuestOnly />,
         children: [
-          { path: 'login', element: <LoginPage /> },
-          { path: 'signup', element: <SignupPage /> },
+          { path: 'login', element: <LoginPage />, handle: { hideNav: true } },
+          { path: 'signup', element: <SignupPage />, handle: { hideNav: true } },
         ],
       },
       { path: '*', element: <NotFoundPage /> },

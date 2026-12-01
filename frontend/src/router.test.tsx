@@ -1,7 +1,8 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { routes } from './router'
+import { LOGIN_HEADING, SIGNUP_HEADING } from './test/headings'
 import { renderRoute } from './test/renderRoute'
 import { server } from './test/server'
 import { fakeToken } from './test/token'
@@ -22,8 +23,8 @@ describe('라우팅', () => {
     ['/', '모집글'],
     ['/requests', '보낸 신청'],
     ['/games', '경기'],
-    ['/login', '로그인'],
-    ['/signup', '회원가입'],
+    ['/login', LOGIN_HEADING],
+    ['/signup', SIGNUP_HEADING],
   ])('%s 화면을 보여준다', async (path, title) => {
     renderRoute(path)
 
@@ -48,6 +49,40 @@ describe('라우팅', () => {
     await userEvent.click(screen.getByRole('link', { name: '경기' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: '경기' })).toBeInTheDocument()
+  })
+
+  it('하단 메뉴는 장식 아이콘과 글자로 보이고, 지금 화면을 표시한다', async () => {
+    renderRoute('/games')
+    const menu = await screen.findByRole('navigation', { name: '주 메뉴' })
+
+    for (const name of ['모집', '신청', '경기', '내 정보']) {
+      const link = within(menu).getByRole('link', { name })
+      expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+    }
+    expect(within(menu).getByRole('link', { name: '경기' })).toHaveAttribute('aria-current', 'page')
+    expect(within(menu).getByRole('link', { name: '모집' })).not.toHaveAttribute('aria-current')
+  })
+
+  it.each([
+    ['/login', LOGIN_HEADING],
+    ['/signup', SIGNUP_HEADING],
+  ])('%s에는 하단 메뉴가 없고, 닫으면 홈으로 간다', async (path, title) => {
+    renderRoute(path)
+    await screen.findByRole('heading', { level: 1, name: title })
+    expect(screen.queryByRole('navigation', { name: '주 메뉴' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('link', { name: '닫기' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: '모집글' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: '주 메뉴' })).toBeInTheDocument()
+  })
+
+  it('로그인 상태를 확인하지 못해도 로그인 화면을 닫을 수 있다', async () => {
+    server.use(http.post('*/api/v1/auth/reissue', () => HttpResponse.error()))
+
+    renderRoute('/login')
+
+    expect(await screen.findByRole('link', { name: '닫기' })).toHaveAttribute('href', '/')
   })
 
   it('없는 주소는 안내와 홈 링크를 보여준다', async () => {

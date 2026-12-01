@@ -99,7 +99,7 @@ function LogoutButton() {
       )}
       <button
         type="button"
-        className="secondary"
+        className="text-button"
         disabled={logout.isPending}
         onClick={() => logout.mutate()}
       >

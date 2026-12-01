@@ -1,7 +1,7 @@
 import { useState, type SubmitEvent } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useLogin } from '../api/auth'
-import { PageHeader } from '../components/PageHeader'
+import { AuthHeader } from '../components/AuthHeader'
 import { TextField } from '../components/TextField'
 import { emailError, passwordError } from './memberRules'
 
@@ -27,7 +27,10 @@ export function LoginPage() {
 
   return (
     <>
-      <PageHeader title="로그인" />
+      <AuthHeader>
+        로그인하고 <br />
+        <span className="highlight">상대 팀</span>을 찾아보세요
+      </AuthHeader>
       <div className="page-body">
         {notice && <p role="status">{notice}</p>}
         <form className="form" noValidate onSubmit={handleSubmit}>
@@ -48,7 +51,7 @@ export function LoginPage() {
             로그인
           </button>
         </form>
-        <p>
+        <p className="auth-switch">
           계정이 없다면 <Link to="/signup">회원가입</Link>
         </p>
       </div>
