@@ -16,6 +16,7 @@ describe('라우팅', () => {
       http.get('*/api/v1/members/me', () =>
         HttpResponse.json({ id: 1, email: 'kim@example.com', nickname: '골키퍼', phone: null }),
       ),
+      http.get('*/api/v1/members/me/teams', () => HttpResponse.json([])),
     )
   })
 

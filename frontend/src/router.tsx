@@ -9,6 +9,9 @@ import { MePage } from './pages/MePage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { SignupPage } from './pages/SignupPage'
+import { TeamCreatePage } from './pages/TeamCreatePage'
+import { TeamDetailPage } from './pages/TeamDetailPage'
+import { TeamStartPage } from './pages/TeamStartPage'
 
 /** 화면 주소 목록. 아직 만들지 않은 화면은 PlaceholderPage로 둔다. */
 export const routes: RouteObject[] = [
@@ -20,9 +23,14 @@ export const routes: RouteObject[] = [
       { index: true, element: <HomePage /> },
       { path: 'requests', element: <PlaceholderPage title="보낸 신청" /> },
       { path: 'games', element: <PlaceholderPage title="경기" /> },
+      { path: 'teams/:teamId', element: <TeamDetailPage /> },
       {
         element: <RequireAuth />,
-        children: [{ path: 'me', element: <MePage /> }],
+        children: [
+          { path: 'me', element: <MePage /> },
+          { path: 'teams/join', element: <TeamStartPage />, handle: { hideNav: true } },
+          { path: 'teams/new', element: <TeamCreatePage />, handle: { hideNav: true } },
+        ],
       },
       {
         element: <GuestOnly />,

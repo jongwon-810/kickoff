@@ -1,28 +1,36 @@
 import { useState, type SubmitEvent } from 'react'
 import { useLogout, type Member } from '../api/auth'
 import { useMe, useUpdateMe } from '../api/member'
+import { useMyTeams } from '../api/team'
+import { MyTeams } from '../components/MyTeams'
 import { PageHeader } from '../components/PageHeader'
 import { TextField } from '../components/TextField'
 import { nicknameError, phoneError } from './memberRules'
 
 export function MePage() {
+  // 한 번만 구독한다. 실패한 조회는 새 구독자가 생길 때 다시 요청돼 오류 안내가 사라지기 때문이다.
+  const myTeams = useMyTeams()
+  // 팀장은 번호를 지울 수 없다. 막는 것은 서버이고, 화면은 미리 알려 준다.
+  const isLeader = myTeams.data?.some((team) => team.role === 'LEADER') ?? false
+
   return (
     <>
       <PageHeader title="내 정보" />
       <div className="page-body">
-        <Profile />
+        <MyTeams query={myTeams} />
+        <Profile isLeader={isLeader} />
         <LogoutButton />
       </div>
     </>
   )
 }
 
-function Profile() {
+function Profile({ isLeader }: { isLeader: boolean }) {
   const { data, isError, error, refetch } = useMe()
 
   // 데이터가 있을 때만 폼을 그려서, 회원이 바뀌면 입력 값과 저장 알림이 함께 사라지게 한다.
   if (data) {
-    return <ProfileForm key={data.id} me={data} />
+    return <ProfileForm key={data.id} me={data} isLeader={isLeader} />
   }
   if (isError) {
     return (
@@ -39,7 +47,7 @@ function Profile() {
   return <p>불러오는 중…</p>
 }
 
-function ProfileForm({ me }: { me: Member }) {
+function ProfileForm({ me, isLeader }: { me: Member; isLeader: boolean }) {
   const update = useUpdateMe()
   const [errors, setErrors] = useState<{ nickname?: string; phone?: string }>({})
 
@@ -73,6 +81,7 @@ function ProfileForm({ me }: { me: Member }) {
         autoComplete="tel"
         defaultValue={me.phone ?? ''}
         error={errors.phone}
+        hint={isLeader ? '팀장인 동안에는 지울 수 없어요' : undefined}
       />
       {update.isError && (
         <p role="alert" className="alert">
