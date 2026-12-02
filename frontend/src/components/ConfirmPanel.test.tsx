@@ -1,0 +1,65 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { ConfirmPanel } from './ConfirmPanel'
+
+function setup(props: Partial<Parameters<typeof ConfirmPanel>[0]> = {}) {
+  const onConfirm = vi.fn()
+  const onCancel = vi.fn()
+  render(
+    <ConfirmPanel
+      title="팀을 삭제할까요?"
+      confirmLabel="삭제"
+      busy={false}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+      {...props}
+    >
+      되돌릴 수 없어요.
+    </ConfirmPanel>,
+  )
+  return { onConfirm, onCancel }
+}
+
+describe('확인 패널', () => {
+  it('제목과 설명이 접근 가능한 이름과 설명으로 연결된다', () => {
+    setup()
+
+    const panel = screen.getByRole('alertdialog', { name: '팀을 삭제할까요?' })
+    expect(panel).toHaveAccessibleDescription('되돌릴 수 없어요.')
+  })
+
+  it('처음 초점은 취소 버튼에 있다', () => {
+    setup()
+
+    expect(screen.getByRole('button', { name: '취소' })).toHaveFocus()
+  })
+
+  it('Escape는 취소한다', async () => {
+    const { onCancel, onConfirm } = setup()
+
+    await userEvent.keyboard('{Escape}')
+
+    expect(onCancel).toHaveBeenCalledOnce()
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
+
+  it('확인을 누르면 확인한다', async () => {
+    const { onConfirm } = setup()
+
+    await userEvent.click(screen.getByRole('button', { name: '삭제' }))
+
+    expect(onConfirm).toHaveBeenCalledOnce()
+  })
+
+  it('요청 중에는 확인할 수 없다', () => {
+    setup({ busy: true })
+
+    expect(screen.getByRole('button', { name: '삭제' })).toBeDisabled()
+  })
+
+  it('오류가 있으면 알린다', () => {
+    setup({ error: new Error('이미 처리됐어요.') })
+
+    expect(screen.getByRole('alert')).toHaveTextContent('이미 처리됐어요.')
+  })
+})

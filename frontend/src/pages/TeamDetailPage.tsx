@@ -1,10 +1,14 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiError } from '../api/error'
-import { useInviteCode, useMyTeams, useTeam, useTeamMembers } from '../api/team'
-import { useSession } from '../api/useSession'
+import { useInviteCode, useMyTeams, useReissueInviteCode, useTeam, useTeamMembers } from '../api/team'
+import { useSession, useSessionUserId } from '../api/useSession'
+import { ConfirmPanel } from '../components/ConfirmPanel'
+import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
-import { ROLE_LABELS, SKILL_LABELS } from './teamRules'
+import { TeamFooter } from '../components/TeamFooter'
+import { TeamMembers } from '../components/TeamMembers'
+import { SKILL_LABELS } from './teamRules'
 
 export function TeamDetailPage() {
   const { teamId } = useParams()
@@ -21,7 +25,12 @@ function TeamDetail({ id }: { id: number }) {
   // 팀원인지는 403을 받아 보고 정하지 않고, 내 팀 목록으로 정한다. 팀원이 아니면 명단 요청을 보내지 않는다.
   const loggedIn = useSession() === 'authenticated'
   const myTeams = useMyTeams({ enabled: loggedIn })
-  const isMember = loggedIn && (myTeams.data?.some((mine) => mine.id === id) ?? false)
+  const myRole = loggedIn ? myTeams.data?.find((mine) => mine.id === id)?.role : undefined
+  const isMember = myRole !== undefined
+  const isLeader = myRole === 'LEADER'
+  const myId = useSessionUserId()
+  // 명단은 이 화면에서 한 번만 구독해 아래 두 곳에 내려 준다. 따로 구독하면 실패한 조회가 다시 요청된다.
+  const members = useTeamMembers(id, isMember)
 
   if (team.isError) {
     if (team.error instanceof ApiError && team.error.status === 404) {
@@ -46,8 +55,9 @@ function TeamDetail({ id }: { id: number }) {
         {myTeams.isError && <LoadError error={myTeams.error} onRetry={() => myTeams.refetch()} />}
         {isMember && (
           <>
-            <InviteCode id={id} />
-            <Members id={id} />
+            <InviteCode id={id} isLeader={isLeader} />
+            <TeamMembers teamId={id} members={members} myId={myId} isLeader={isLeader} />
+            <TeamFooter teamId={id} role={myRole} memberCount={members.data?.length} />
           </>
         )}
       </div>
@@ -55,9 +65,11 @@ function TeamDetail({ id }: { id: number }) {
   )
 }
 
-function InviteCode({ id }: { id: number }) {
+function InviteCode({ id, isLeader }: { id: number; isLeader: boolean }) {
   const { data, isError, error, refetch } = useInviteCode(id, true)
+  const reissue = useReissueInviteCode(id)
   const [copied, setCopied] = useState<'done' | 'failed'>()
+  const [confirming, setConfirming] = useState(false)
 
   async function copy(code: string) {
     try {
@@ -84,6 +96,23 @@ function InviteCode({ id }: { id: number }) {
           </button>
         </div>
       )}
+      {isLeader && data && !confirming && (
+        <button type="button" className="secondary" onClick={() => setConfirming(true)}>
+          코드 재발급
+        </button>
+      )}
+      {confirming && (
+        <ConfirmPanel
+          title="초대 코드를 새로 만들까요?"
+          confirmLabel="재발급"
+          busy={reissue.isPending}
+          error={reissue.error}
+          onConfirm={() => reissue.mutate(undefined, { onSuccess: () => setConfirming(false) })}
+          onCancel={() => setConfirming(false)}
+        >
+          이전 코드로는 들어올 수 없어요.
+        </ConfirmPanel>
+      )}
       {copied === 'done' && <p role="status">복사했어요.</p>}
       {copied === 'failed' && (
         <p role="alert" className="alert">
@@ -91,47 +120,6 @@ function InviteCode({ id }: { id: number }) {
         </p>
       )}
     </section>
-  )
-}
-
-function Members({ id }: { id: number }) {
-  const { data, isError, error, refetch } = useTeamMembers(id, true)
-  if (isError) {
-    return (
-      <section className="team-section" aria-label="팀원">
-        <LoadError error={error} onRetry={() => refetch()} />
-      </section>
-    )
-  }
-  if (!data) {
-    return null
-  }
-  return (
-    <section className="team-section" aria-labelledby="members-title">
-      <h2 id="members-title">팀원 {data.length}명</h2>
-      <ul className="member-list">
-        {data.map((member) => (
-          <li key={member.memberId}>
-            <span>{member.nickname}</span>
-            <span className="member-role">{ROLE_LABELS[member.role]}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-/** 조회 실패 안내와 다시 시도. */
-function LoadError({ error, onRetry }: { error: Error; onRetry: () => void }) {
-  return (
-    <div className="team-section">
-      <p role="alert" className="alert">
-        {error.message}
-      </p>
-      <button type="button" className="secondary" onClick={onRetry}>
-        다시 시도
-      </button>
-    </div>
   )
 }
 

@@ -92,3 +92,85 @@ export function useMyTeams(options: { enabled?: boolean } = {}) {
     enabled: options.enabled,
   })
 }
+
+/** 팀 이름, 지역, 실력을 수정한다. 성공하면 내 팀과 팀 상세를 다시 불러온다. */
+export function useUpdateTeam(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { name: string; region: string; skillLevel: SkillLevel }) => {
+      const response = await apiClient.patch<Team>(`/teams/${id}`, input)
+      return response.data
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: teamKeys.all }),
+  })
+}
+
+/** 초대 코드를 새로 만든다. 응답의 새 코드를 바로 보여 준다. */
+export function useReissueInviteCode(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      const response = await apiClient.post<{ inviteCode: string }>(`/teams/${id}/invite-code`)
+      return response.data.inviteCode
+    },
+    onSuccess: (inviteCode) => queryClient.setQueryData(teamKeys.inviteCode(id), inviteCode),
+  })
+}
+
+/** 다른 팀원을 운영진과 멤버 사이에서 바꾼다. 팀장은 위임으로만 바뀐다. */
+export function useChangeRole(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { memberId: number; role: 'MANAGER' | 'MEMBER' }) => {
+      await apiClient.patch(`/teams/${id}/members/${input.memberId}/role`, { role: input.role })
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: teamKeys.all }),
+  })
+}
+
+/** 팀장을 다른 팀원에게 넘긴다. 나는 운영진이 된다. */
+export function useDelegateLeader(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { memberId: number }) => {
+      await apiClient.post(`/teams/${id}/leader`, { memberId: input.memberId })
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: teamKeys.all }),
+  })
+}
+
+/** 팀장이 팀원을 내보낸다. 서버가 초대 코드도 바꾼다. */
+export function useKickMember(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { memberId: number }) => {
+      await apiClient.delete(`/teams/${id}/members/${input.memberId}`)
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: teamKeys.all }),
+  })
+}
+
+/**
+ * 내가 팀에서 나간다. 호출한 화면이 곧 떠나므로, 다시 불러오지 않고 오래됐다고만 표시한다
+ * (이미 나온 팀의 조회가 403·404로 깜빡이지 않게).
+ */
+export function useLeaveTeam(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { memberId: number }) => {
+      await apiClient.delete(`/teams/${id}/members/${input.memberId}`)
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: teamKeys.all, refetchType: 'none' }),
+  })
+}
+
+/** 팀과 모든 팀원 행을 지운다. 되돌릴 수 없다. 표시만 해 두는 이유는 useLeaveTeam과 같다. */
+export function useDeleteTeam(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      await apiClient.delete(`/teams/${id}`)
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: teamKeys.all, refetchType: 'none' }),
+  })
+}
