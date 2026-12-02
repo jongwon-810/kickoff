@@ -73,7 +73,7 @@ Railway 주소로 직접 호출한 결과입니다.
 | 팀 만들기, `/teams/{id}` 새로고침 | 정상 (계획서 6번 해결: `/api`는 백엔드로, 나머지 주소는 `index.html`로) |
 
 ## 아직 확인하지 않은 것
-- **7번(캐시)**: 미리보기가 보호되어 있어 `x-vercel-cache`를 보지 못했습니다. 머지 후 배포 주소 `kickoff-bay.vercel.app`에서 확인합니다.
+- (해결) **7번(캐시)**: 머지 후 `kickoff-bay.vercel.app`에서 확인했습니다(2026-12-02). `/api/v1/hello`를 두 번 호출해도 `X-Vercel-Cache: MISS`이고, `Cache-Control: no-cache, no-store, max-age=0, must-revalidate`가 Vercel을 거쳐도 유지됩니다. 잘못된 로그인(401)도 같습니다. `/teams/1`, `/me`는 HTML(200)입니다. `/swagger-ui/index.html`이 200인 것은 `/api`로 시작하지 않아 SPA 규칙이 `index.html`을 돌려주기 때문이며 Swagger가 아닙니다(백엔드의 Swagger는 404).
 - Vercel 외부 rewrites의 시간 제한과 본문 크기 제한은 문서에 없어 확인하지 않았습니다(현재 API에 큰 요청은 없음).
 - MySQL 정기 백업, CI와 연동한 배포(Railway는 지금 `main`이 바뀌면 바로 배포함), 서버 시간대, Redis 비밀번호가 필수인지는 남겼습니다.
 - Railway 요금: 지금은 체험 크레딧($5, 30일)입니다. 끝나기 전에 Hobby 플랜 여부를 정해야 서비스가 계속 켜져 있습니다.
