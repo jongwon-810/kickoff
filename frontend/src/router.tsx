@@ -11,6 +11,7 @@ import { PlaceholderPage } from './pages/PlaceholderPage'
 import { SignupPage } from './pages/SignupPage'
 import { TeamCreatePage } from './pages/TeamCreatePage'
 import { TeamDetailPage } from './pages/TeamDetailPage'
+import { TeamEditPage } from './pages/TeamEditPage'
 import { TeamStartPage } from './pages/TeamStartPage'
 
 /** 화면 주소 목록. 아직 만들지 않은 화면은 PlaceholderPage로 둔다. */
@@ -30,6 +31,7 @@ export const routes: RouteObject[] = [
           { path: 'me', element: <MePage /> },
           { path: 'teams/join', element: <TeamStartPage />, handle: { hideNav: true } },
           { path: 'teams/new', element: <TeamCreatePage />, handle: { hideNav: true } },
+          { path: 'teams/:teamId/edit', element: <TeamEditPage />, handle: { hideNav: true } },
         ],
       },
       {

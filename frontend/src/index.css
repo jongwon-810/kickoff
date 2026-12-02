@@ -123,6 +123,13 @@ button.secondary {
   border: 1px solid var(--slate);
 }
 
+/* 되돌리기 어려운 동작. 색만으로 구분하지 않도록 글자도 그대로 쓴다. */
+button.danger {
+  color: var(--danger);
+  background: var(--paper);
+  border: 1px solid var(--danger);
+}
+
 /* 덜 눈에 띄어야 하는 동작(로그아웃). 모양은 글자지만 누를 수 있는 높이는 지킨다. */
 button.text-button {
   display: block;
@@ -268,6 +275,12 @@ button.text-button {
   border-radius: 0.875rem;
 }
 
+.button-link.secondary {
+  color: var(--slate);
+  background: var(--paper);
+  border: 1px solid var(--slate);
+}
+
 .notice-card {
   display: grid;
   gap: 0.75rem;
@@ -385,12 +398,22 @@ button.text-button {
 }
 
 .member-list li {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.75rem;
+  display: grid;
+  gap: 0.5rem;
   padding: 0.75rem 0;
   border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
+}
+
+.member-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.member-row > :first-child {
+  flex: 1;
+  min-width: 0;
 }
 
 .member-role {
@@ -510,4 +533,58 @@ button.text-button {
 .bottom-nav a.active .nav-icon {
   background: var(--yellow);
   stroke-width: 2.2;
+}
+
+/* 확인 패널: 화면 안에 끼워 넣는다. 버튼 두 개는 같은 폭. */
+.confirm-panel {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: var(--paper);
+  border: 1px solid var(--field-border);
+  border-radius: 1rem;
+}
+
+.confirm-panel p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.confirm-title {
+  font-weight: 700;
+}
+
+.confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+/* 목록 안에서 쓰는 작은 버튼. 누르는 높이는 지킨다. */
+button.small {
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  font-size: 0.875rem;
+}
+
+.manage-panel {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  background: var(--panel);
+  border-radius: 1rem;
+}
+
+.manage-panel p {
+  margin: 0;
+}
+
+.team-footer {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+}
+
+.team-footer .hint {
+  margin: 0;
 }

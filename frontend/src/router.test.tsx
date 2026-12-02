@@ -117,4 +117,19 @@ describe('라우팅', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText(/secret detail/)).not.toBeInTheDocument()
   })
+  it('팀 정보 수정 화면은 하단 메뉴 없이 열린다', async () => {
+    const team = { id: 7, name: 'FC 번개', region: '서울 마포구', skillLevel: 'INTERMEDIATE' }
+    server.use(
+      http.post('*/api/v1/auth/reissue', () =>
+        HttpResponse.json({ accessToken: fakeToken('1'), expiresIn: 1800 }),
+      ),
+      http.get('*/api/v1/teams/7', () => HttpResponse.json(team)),
+      http.get('*/api/v1/members/me/teams', () => HttpResponse.json([{ ...team, role: 'LEADER' }])),
+    )
+
+    renderRoute('/teams/7/edit')
+
+    expect(await screen.findByLabelText('팀 이름')).toHaveValue('FC 번개')
+    expect(screen.queryByRole('navigation', { name: '주 메뉴' })).not.toBeInTheDocument()
+  })
 })

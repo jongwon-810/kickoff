@@ -1,14 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useId, useState, type SubmitEvent } from 'react'
+import { useState, type SubmitEvent } from 'react'
 import { useNavigate } from 'react-router'
 import type { Member } from '../api/auth'
 import { ApiError } from '../api/error'
 import { useMe, useUpdateMe } from '../api/member'
 import { useCreateTeam, type SkillLevel } from '../api/team'
 import { BackHeader } from '../components/BackHeader'
+import { TeamFields } from '../components/TeamFields'
 import { TextField } from '../components/TextField'
 import { phoneError } from './memberRules'
-import { SEOUL_DISTRICTS, SKILL_LABELS, teamNameError } from './teamRules'
+import { readTeamForm } from './teamRules'
 
 type Errors = { name?: string; region?: string; skillLevel?: string; phone?: string }
 
@@ -42,7 +43,6 @@ export function TeamCreatePage() {
 }
 
 function CreateForm({ me }: { me: Member }) {
-  const id = useId()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const createTeam = useCreateTeam()
@@ -72,14 +72,10 @@ function CreateForm({ me }: { me: Member }) {
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    const name = String(form.get('name') ?? '')
-    const region = String(form.get('region') ?? '')
-    const skillLevel = String(form.get('skillLevel') ?? '')
+    const { values, errors: teamErrors } = readTeamForm(form)
     const phone = needsPhone ? String(form.get('phone') ?? '') : undefined
     const nextErrors: Errors = {
-      name: teamNameError(name),
-      region: region ? undefined : '지역을 골라 주세요.',
-      skillLevel: skillLevel ? undefined : '실력을 골라 주세요.',
+      ...teamErrors,
       phone:
         phone === undefined
           ? undefined
@@ -91,7 +87,7 @@ function CreateForm({ me }: { me: Member }) {
     submit.reset()
     if (!Object.values(nextErrors).some(Boolean)) {
       submit.mutate({
-        team: { name: name.trim(), region, skillLevel: skillLevel as SkillLevel },
+        team: { name: values.name, region: values.region, skillLevel: values.skillLevel as SkillLevel },
         phone,
       })
     }
@@ -99,50 +95,7 @@ function CreateForm({ me }: { me: Member }) {
 
   return (
     <form className="form" noValidate onSubmit={handleSubmit}>
-      <TextField label="팀 이름" name="name" autoComplete="off" error={errors.name} />
-
-      <div className="field">
-        <label htmlFor={`${id}-region`}>지역</label>
-        <select
-          id={`${id}-region`}
-          name="region"
-          defaultValue=""
-          aria-invalid={errors.region ? true : undefined}
-          aria-describedby={errors.region ? `${id}-region-error` : undefined}
-        >
-          <option value="">선택해 주세요</option>
-          {SEOUL_DISTRICTS.map((district) => (
-            <option key={district} value={`서울 ${district}`}>
-              {district}
-            </option>
-          ))}
-        </select>
-        {errors.region && (
-          <p id={`${id}-region-error`} className="alert">
-            {errors.region}
-          </p>
-        )}
-      </div>
-
-      <fieldset
-        className="field skill-field"
-        aria-describedby={errors.skillLevel ? `${id}-skill-error` : undefined}
-      >
-        <legend>실력</legend>
-        <div className="skill-options">
-          {Object.entries(SKILL_LABELS).map(([value, label]) => (
-            <label key={value}>
-              <input type="radio" name="skillLevel" value={value} />
-              <span>{label}</span>
-            </label>
-          ))}
-        </div>
-        {errors.skillLevel && (
-          <p id={`${id}-skill-error`} className="alert">
-            {errors.skillLevel}
-          </p>
-        )}
-      </fieldset>
+      <TeamFields errors={errors} />
 
       {needsPhone && (
         <TextField
