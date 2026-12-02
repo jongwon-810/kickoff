@@ -45,7 +45,7 @@
 - 백엔드: Java 21, Spring Boot 4, Gradle, Spring Data JPA, QueryDSL, Flyway, Spring Security + JWT, springdoc-openapi
 - 저장소: MySQL 8, Redis
 - 프론트: React + TypeScript, React Query, Axios, 카카오맵 JS SDK, Vercel
-- 인프라: EC2 1대 + Docker Compose(Nginx, Spring Boot, MySQL, Redis), Let's Encrypt, DuckDNS, GitHub Actions
+- 인프라: Railway(Spring Boot 컨테이너, MySQL, Redis), Vercel(프론트), GitHub Actions(CI) `[변경 2026-12-02]`. 처음에는 EC2 1대 + Docker Compose(Nginx, Spring Boot, MySQL, Redis), Let's Encrypt, DuckDNS로 계획했습니다. 백엔드를 `Dockerfile` 이미지로 만들어 두므로 나중에 EC2로 옮길 수 있습니다.
 - 테스트: JUnit 5 + Testcontainers(MySQL, Redis)
 - 라이브러리 버전 조합(특히 Boot 4와 QueryDSL, springdoc)은 첫 PR에서 빌드로 확인합니다. QueryDSL은 OpenFeign 포크를 우선 검토합니다.
 
@@ -140,7 +140,7 @@
 
 ### 6.3 인증
 - Access 토큰(30분)은 프론트 메모리에, Refresh 토큰(14일)은 `HttpOnly; Secure; SameSite=Lax` 쿠키에 둡니다 `[제안]`.
-- Vercel `rewrites`로 `/api`를 DuckDNS 서버에 넘겨 브라우저에는 같은 출처로 보이게 합니다. 서로 다른 도메인의 쿠키는 브라우저가 차단할 수 있기 때문입니다. P1의 SSE는 프록시 제한을 그때 확인합니다.
+- Vercel `rewrites`로 `/api`를 Railway 백엔드 주소에 넘겨 브라우저에는 같은 출처로 보이게 합니다. 서로 다른 도메인의 쿠키는 브라우저가 차단할 수 있기 때문입니다. P1의 SSE는 프록시 제한을 그때 확인합니다.
 - Refresh 토큰은 Redis에 기기별로 저장하고, 재발급 때 교체합니다. 로그아웃하면 삭제합니다.
 - 비밀번호는 BCrypt로 해시합니다.
 - 팀 권한은 서비스 계층 검사로 시작하고, 반복이 보이면 어노테이션 + AOP를 검토합니다.
@@ -201,10 +201,12 @@
 | `/me` | 내 정보 수정, 내 팀, 로그아웃 |
 
 ### 6.8 배포와 운영
-- GitHub Actions에서 테스트와 이미지 빌드를 하고 EC2는 받아서 실행만 합니다. 프론트는 Vercel이 배포합니다 `[제안]`.
-- EC2는 메모리 2GB 이상과 swap을 권장합니다 `[제안]`. 1GB에는 네 컨테이너가 빠듯합니다. 요금은 인스턴스를 만들기 전에 확인합니다.
-- MySQL은 Docker 볼륨에 보존하고 `mysqldump` 정기 백업을 남깁니다. 첫날 AWS Budget 알림을 겁니다.
-- DB와 Redis 포트는 외부에 열지 않습니다.
+- 테스트는 GitHub Actions(기존 CI)가 하고, 백엔드는 Railway가 `backend/Dockerfile`로 빌드해 실행합니다. 프론트는 Vercel이 배포합니다 `[변경 2026-12-02]`. 배포 시점(GitHub 연결 자동 배포 여부)은 배포 PR에서 정합니다.
+- Railway 서비스는 백엔드, MySQL, Redis 세 개입니다. Free 플랜은 월 $1 사용량 한도이고 서비스가 5~10분 동안 외부로 나가는 트래픽이 없으면 잠들며 서비스당 메모리가 0.5GB로 제한됩니다(Railway 문서, 2026-12-02 확인). 스프링 부트에는 빠듯해서 Hobby 플랜(월 $5, 사용량 $5 포함)을 전제로 합니다 `[제안]`. 요금은 서비스를 만들기 전에 다시 확인합니다.
+- MySQL 정기 백업(`mysqldump`)은 유지합니다. 방법은 배포 PR에서 정합니다. 첫날 Railway 사용량 알림과 한도를 확인합니다.
+- DB와 Redis는 공개 접근(TCP Proxy)을 켜지 않고, 백엔드만 공개 주소를 만듭니다. 작업용 접속이 필요하면 그때 잠깐 켭니다.
+- Swagger UI는 운영에서 닫습니다(환경 변수로 `springdoc` 끄기) `[제안]`.
+- EC2 이전은 선택입니다. 같은 이미지를 쓰고 환경 변수와 Vercel rewrites 주소만 바꿉니다.
 
 ## 7. PR 순서
 
@@ -212,7 +214,7 @@
 |---|---|---|
 | 01 | 백엔드 뼈대, 로컬 Compose, 공통 에러, Hello API, 테스트 기반, CI | 1 |
 | 02 | 프론트 뼈대, 라우팅, API 클라이언트 | 1 |
-| 03 | EC2·Nginx·HTTPS·Vercel 배포, 자동 배포 | 1~2 |
+| 03 | 백엔드 Dockerfile·Railway 배포(백엔드, MySQL, Redis), Vercel `/api` rewrites 연결 (Vercel 프론트 배포는 완료) `[변경 2026-12-02]` | 05 직후 |
 | 04 | 회원·인증 | 2 |
 | 05 | 팀 | 3 |
 | 06 | 구장 적재 배치 | 4 |
@@ -227,13 +229,15 @@
 
 **순서 변경 (2026-11-29):** PR 03 중 Vercel 프론트 배포만 먼저 했고, EC2 배포는 뒤로 미룹니다. PR 04는 `04-1`(API)과 `04-2`(화면)로 나눕니다.
 
+**순서 변경 (2026-12-02):** 배포 주소에는 백엔드가 없어 로그인과 팀 화면이 동작하지 않았습니다. 백엔드 배포는 EC2 대신 Railway로 하고, PR 03의 남은 부분을 PR 05 직후에 `03-1`(컨테이너와 설정)과 `03-2`(Vercel 연결)로 나누어 진행합니다. 이유는 설정 비용입니다. EC2 + Nginx + HTTPS + DuckDNS는 며칠이 걸리지만 Railway는 대시보드 설정으로 끝납니다. AWS 이전은 MVP 이후 선택 사항입니다.
+
 ## 8. 종원이 준비할 것
 계정 생성과 비밀 값 입력은 직접 해야 합니다.
 
 | 시점 | 준비물 |
 |---|---|
 | PR 01 전 | 로컬 Docker Desktop 실행 |
-| PR 03 전 | AWS 계정과 EC2, 예산 알림, DuckDNS, Vercel, GitHub Secrets |
+| PR 03-1 후 | Railway 계정과 결제 수단, GitHub 저장소 연결, 사용량 알림, `JWT_SECRET` 입력 (Vercel은 완료. AWS·EC2·DuckDNS는 이전할 때 준비) |
 | PR 06 전 | 공공데이터포털·주소 API 키 |
 | PR 07 전 | 카카오 개발자 앱의 JavaScript 키와 도메인 등록 |
 

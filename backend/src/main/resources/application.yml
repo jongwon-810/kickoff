@@ -1,4 +1,8 @@
 # 기본값은 로컬 개발용 더미 값이다(infra/compose.local.yaml). 배포 환경에서는 환경 변수로 덮어쓴다.
+# Railway 같은 배포 환경은 PORT로 포트를 정해 준다. 로컬에서는 8080이다.
+server:
+  port: ${PORT:8080}
+
 spring:
   application:
     name: kickoff
@@ -17,6 +21,8 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6380}
+      # 로컬 Redis는 비밀번호가 없다. 빈 값을 기본으로 두면 비밀번호 없는 서버에 AUTH를 보낼 수 있어 적지 않는다.
+      # 배포 환경(Railway)에서는 환경 변수 SPRING_DATA_REDIS_USERNAME, SPRING_DATA_REDIS_PASSWORD로 넣는다.
   jpa:
     open-in-view: false
     hibernate:
