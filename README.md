@@ -26,11 +26,33 @@ docker compose -f infra/compose.local.yaml up -d --wait
 - API 문서: http://localhost:8080/swagger-ui/index.html
 
 ### 환경 변수
-로컬에서는 설정할 것이 없습니다.
+로컬에서는 설정할 것이 없습니다. 아래는 배포 환경(Railway)에서 설정하는 값입니다.
 
 | 이름 | 설명 |
 |---|---|
+| `PORT` | 서버가 들을 포트. Railway가 넣어 주며, 없으면 8080입니다. |
+| `DB_URL` | MySQL JDBC 주소. `jdbc:mysql://호스트:포트/데이터베이스` 형태입니다. |
+| `DB_USERNAME`, `DB_PASSWORD` | MySQL 사용자와 비밀번호 |
+| `REDIS_HOST`, `REDIS_PORT` | Redis 주소 |
+| `SPRING_DATA_REDIS_USERNAME`, `SPRING_DATA_REDIS_PASSWORD` | Redis에 비밀번호가 있을 때만 설정합니다. 로컬 Redis에는 없습니다. |
 | `JWT_SECRET` | Access 토큰 서명 키(32바이트 이상). 비워 두면 서버를 시작할 때 임시 키를 만들며, 다시 시작하면 발급한 Access 토큰만 무효가 됩니다. 배포 환경에서는 반드시 설정합니다. |
+| `SPRINGDOC_API_DOCS_ENABLED`, `SPRINGDOC_SWAGGER_UI_ENABLED` | 운영에서는 `false`로 두어 API 문서를 닫습니다. |
+
+### 배포용 이미지 (Docker Desktop이 켜져 있어야 합니다)
+
+`backend/Dockerfile`이 jar를 만들어 실행합니다. 테스트는 하지 않으므로(CI가 합니다) 빌드는 빠릅니다. 이미지에는 접속 정보가 없고 실행할 때 환경 변수로 받습니다.
+
+```powershell
+docker build -t kickoff-backend backend
+```
+
+로컬 MySQL·Redis(위 Compose)를 켠 상태에서 컨테이너로 실행해 볼 수 있습니다.
+
+```powershell
+docker run --rm -p 8081:8080 -e DB_URL=jdbc:mysql://host.docker.internal:3307/kickoff -e REDIS_HOST=host.docker.internal -e REDIS_PORT=6380 kickoff-backend
+```
+
+http://localhost:8081/api/v1/hello 로 확인합니다.
 
 개발을 마치면 다음 명령으로 컨테이너를 내립니다. DB 데이터는 볼륨에 남습니다.
 
