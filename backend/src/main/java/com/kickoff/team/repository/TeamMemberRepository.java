@@ -3,12 +3,26 @@ package com.kickoff.team.repository;
 import com.kickoff.team.domain.TeamMember;
 import com.kickoff.team.domain.TeamRole;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 public interface TeamMemberRepository extends JpaRepository<TeamMember, Long> {
 
     boolean existsByTeamIdAndMemberId(long teamId, long memberId);
+
+    // 응답에 닉네임이 필요한 호출이 있어 회원을 함께 읽는다(트랜잭션 밖에서는 지연 로딩이 안 된다).
+    @Query("select tm from TeamMember tm join fetch tm.member where tm.team.id = :teamId and tm.member.id = :memberId")
+    Optional<TeamMember> findByTeamIdAndMemberId(long teamId, long memberId);
+
+    /**
+     * 팀을 지우기 전에 팀원 행을 지운다(FK). 이미 읽어 둔 팀원 엔티티가 지워진 행을 가리킨 채 남지 않도록
+     * 먼저 반영하고 컨텍스트를 비운다.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from TeamMember tm where tm.team.id = :teamId")
+    void deleteAllByTeamId(long teamId);
 
     boolean existsByMemberIdAndRole(long memberId, TeamRole role);
 

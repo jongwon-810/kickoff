@@ -1,17 +1,22 @@
 package com.kickoff.team.controller;
 
+import com.kickoff.team.dto.ChangeRoleRequest;
 import com.kickoff.team.dto.CreateTeamRequest;
+import com.kickoff.team.dto.DelegateLeaderRequest;
 import com.kickoff.team.dto.InviteCodeResponse;
 import com.kickoff.team.dto.JoinTeamRequest;
 import com.kickoff.team.dto.TeamMemberResponse;
 import com.kickoff.team.dto.TeamResponse;
+import com.kickoff.team.dto.UpdateTeamRequest;
 import com.kickoff.team.service.TeamService;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -54,6 +59,44 @@ public class TeamController {
     @GetMapping("/{teamId}/invite-code")
     public InviteCodeResponse inviteCode(@AuthenticationPrincipal Jwt jwt, @PathVariable long teamId) {
         return new InviteCodeResponse(teamService.inviteCode(memberId(jwt), teamId));
+    }
+
+    @PatchMapping("/{teamId}")
+    public TeamResponse update(@AuthenticationPrincipal Jwt jwt, @PathVariable long teamId,
+            @Valid @RequestBody UpdateTeamRequest request) {
+        return TeamResponse.from(teamService.update(memberId(jwt), teamId, request));
+    }
+
+    @PostMapping("/{teamId}/invite-code")
+    public InviteCodeResponse reissueInviteCode(@AuthenticationPrincipal Jwt jwt, @PathVariable long teamId) {
+        return new InviteCodeResponse(teamService.reissueInviteCode(memberId(jwt), teamId));
+    }
+
+    @PatchMapping("/{teamId}/members/{targetId}/role")
+    public TeamMemberResponse changeRole(@AuthenticationPrincipal Jwt jwt, @PathVariable long teamId,
+            @PathVariable long targetId, @Valid @RequestBody ChangeRoleRequest request) {
+        return TeamMemberResponse.from(teamService.changeRole(memberId(jwt), teamId, targetId, request));
+    }
+
+    @PostMapping("/{teamId}/leader")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delegate(@AuthenticationPrincipal Jwt jwt, @PathVariable long teamId,
+            @Valid @RequestBody DelegateLeaderRequest request) {
+        teamService.delegate(memberId(jwt), teamId, request);
+    }
+
+    /** 본인이면 탈퇴, 팀장이 다른 팀원이면 추방이다. */
+    @DeleteMapping("/{teamId}/members/{targetId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeMember(@AuthenticationPrincipal Jwt jwt, @PathVariable long teamId,
+            @PathVariable long targetId) {
+        teamService.removeMember(memberId(jwt), teamId, targetId);
+    }
+
+    @DeleteMapping("/{teamId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable long teamId) {
+        teamService.delete(memberId(jwt), teamId);
     }
 
     private static long memberId(Jwt jwt) {

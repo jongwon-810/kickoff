@@ -8,7 +8,10 @@ import com.kickoff.team.domain.Team;
 import com.kickoff.team.domain.TeamMember;
 import com.kickoff.team.domain.TeamRole;
 import com.kickoff.team.dto.CreateTeamRequest;
+import com.kickoff.team.dto.ChangeRoleRequest;
+import com.kickoff.team.dto.DelegateLeaderRequest;
 import com.kickoff.team.dto.JoinTeamRequest;
+import com.kickoff.team.dto.UpdateTeamRequest;
 import com.kickoff.team.repository.TeamMemberRepository;
 import com.kickoff.team.repository.TeamRepository;
 import java.util.List;
@@ -84,6 +87,114 @@ public class TeamService {
     @Transactional(readOnly = true)
     public String inviteCode(long memberId, long teamId) {
         return requireMember(memberId, teamId).getInviteCode();
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Team update(long memberId, long teamId, UpdateTeamRequest request) {
+        var team = lockAsLeader(memberId, teamId);
+        team.changeInfo(request.name(), request.region(), request.skillLevel());
+        return team;
+    }
+
+    /** 새 코드를 만든다. 옛 코드는 바로 쓸 수 없게 된다. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public String reissueInviteCode(long memberId, long teamId) {
+        var team = lockAsLeader(memberId, teamId);
+        team.changeInviteCode(newInviteCode());
+        return team.getInviteCode();
+    }
+
+    /** 팀과 모든 팀원 행을 지운다. 되돌릴 수 없다. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void delete(long memberId, long teamId) {
+        lockAsLeader(memberId, teamId);
+        teamMembers.deleteAllByTeamId(teamId);
+        teams.deleteById(teamId);
+    }
+
+    /** 다른 팀원을 MANAGER와 MEMBER 사이에서 바꾼다. 팀장은 위임으로만 바뀐다. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public TeamMember changeRole(long memberId, long teamId, long targetId, ChangeRoleRequest request) {
+        lockAsLeader(memberId, teamId);
+        requireOther(memberId, targetId);
+        var target = requireTeamMember(teamId, targetId);
+        target.changeRole(request.role());
+        return target;
+    }
+
+    /**
+     * 팀장을 다른 팀원에게 넘긴다. 대상 회원 행도 잠가, 같은 때의 번호 삭제 때문에 번호 없는 팀장이 생기지 않게 한다.
+     * 이전 팀장을 먼저 내려 저장해야 한다. 순서가 바뀌면 팀당 LEADER 1행 제약에 걸린다.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void delegate(long memberId, long teamId, DelegateLeaderRequest request) {
+        lockAsLeader(memberId, teamId);
+        long targetId = request.memberId();
+        requireOther(memberId, targetId);
+        if (!teamMembers.existsByTeamIdAndMemberId(teamId, targetId)) {
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+        // 회원을 잠그기 전에 TeamMember를 읽으면 회원 엔티티가 옛 값으로 먼저 올라온다. 잠금이 먼저다.
+        var targetMember = members.findByIdForUpdate(targetId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+        if (targetMember.getPhone() == null) {
+            throw new BusinessException(ErrorCode.TARGET_PHONE_REQUIRED);
+        }
+        var target = requireTeamMember(teamId, targetId);
+        var previous = requireTeamMember(teamId, memberId);
+        previous.changeRole(TeamRole.MANAGER);
+        teamMembers.saveAndFlush(previous);
+        target.changeRole(TeamRole.LEADER);
+    }
+
+    /**
+     * 본인이면 탈퇴(코드는 그대로), 팀장이 다른 팀원이면 추방(코드 교체)이다.
+     * 팀장은 위임하기 전에는 탈퇴할 수 없다. 혼자인 팀장은 팀을 지워서 그만둔다.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void removeMember(long memberId, long teamId, long targetId) {
+        var team = teams.findByIdForUpdate(teamId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+        var self = teamMembers.findByTeamIdAndMemberId(teamId, memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN));
+        if (memberId == targetId) {
+            if (self.getRole() == TeamRole.LEADER) {
+                throw new BusinessException(ErrorCode.LEADER_CANNOT_LEAVE);
+            }
+            teamMembers.delete(self);
+            return;
+        }
+        if (self.getRole() != TeamRole.LEADER) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+        teamMembers.delete(requireTeamMember(teamId, targetId));
+        team.changeInviteCode(newInviteCode());
+    }
+
+    private void requireOther(long memberId, long targetId) {
+        if (memberId == targetId) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+    }
+
+    private TeamMember requireTeamMember(long teamId, long memberId) {
+        return teamMembers.findByTeamIdAndMemberId(teamId, memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+    }
+
+    /**
+     * 팀 행을 잠근 뒤 요청자가 팀장인지 확인한다. 팀이 없으면 NOT_FOUND, 팀장이 아니면 FORBIDDEN.
+     * 팀장 여부는 잠금을 얻은 뒤에 읽어야 같은 때의 위임 결과가 보인다.
+     */
+    private Team lockAsLeader(long memberId, long teamId) {
+        var team = teams.findByIdForUpdate(teamId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+        var self = teamMembers.findByTeamIdAndMemberId(teamId, memberId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN));
+        if (self.getRole() != TeamRole.LEADER) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+        return team;
     }
 
     /** 팀이 없으면 NOT_FOUND, 팀원이 아니면 FORBIDDEN. */

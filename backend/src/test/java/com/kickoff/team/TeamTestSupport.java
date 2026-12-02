@@ -7,6 +7,10 @@ import com.kickoff.member.dto.SignupRequest;
 import com.kickoff.member.repository.MemberRepository;
 import com.kickoff.member.service.MemberService;
 import com.kickoff.support.TestcontainersConfig;
+import com.kickoff.team.domain.SkillLevel;
+import com.kickoff.team.domain.Team;
+import com.kickoff.team.domain.TeamMember;
+import com.kickoff.team.domain.TeamRole;
 import com.kickoff.team.repository.TeamMemberRepository;
 import com.kickoff.team.repository.TeamRepository;
 import java.util.concurrent.Callable;
@@ -20,6 +24,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -66,6 +74,29 @@ abstract class TeamTestSupport {
 
     String bearer(long memberId) {
         return "Bearer " + tokenService.issueAccessToken(memberId).accessToken();
+    }
+
+    /** 팀과 팀장 행을 저장한다. */
+    Team newTeam(long leaderId, String inviteCode) {
+        var team = teams.save(new Team("FC 번개", "서울 마포구", SkillLevel.INTERMEDIATE, inviteCode));
+        addMember(team, leaderId, TeamRole.LEADER);
+        return team;
+    }
+
+    void addMember(Team team, long memberId, TeamRole role) {
+        teamMembers.save(new TeamMember(team, members.findById(memberId).orElseThrow(), role));
+    }
+
+    /** memberId가 null이면 토큰 없이 보낸다. body가 null이면 본문 없이 보낸다. */
+    MvcTestResult call(HttpMethod method, String uri, Long memberId, String body) {
+        var request = mvc.method(method).uri(uri);
+        if (memberId != null) {
+            request = request.header(HttpHeaders.AUTHORIZATION, bearer(memberId));
+        }
+        if (body != null) {
+            request = request.contentType(MediaType.APPLICATION_JSON).content(body);
+        }
+        return request.exchange();
     }
 
     /**

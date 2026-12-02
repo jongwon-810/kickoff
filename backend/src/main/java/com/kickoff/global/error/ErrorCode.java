@@ -21,7 +21,9 @@ public enum ErrorCode {
     PHONE_REQUIRED(HttpStatus.CONFLICT, "팀을 만들려면 전화번호를 먼저 등록해 주세요."),
     INVITE_CODE_NOT_FOUND(HttpStatus.NOT_FOUND, "초대 코드를 확인해 주세요."),
     ALREADY_TEAM_MEMBER(HttpStatus.CONFLICT, "이미 가입한 팀입니다."),
-    LEADER_PHONE_REQUIRED(HttpStatus.CONFLICT, "팀장인 동안에는 전화번호를 지울 수 없습니다.");
+    LEADER_PHONE_REQUIRED(HttpStatus.CONFLICT, "팀장인 동안에는 전화번호를 지울 수 없습니다."),
+    TARGET_PHONE_REQUIRED(HttpStatus.CONFLICT, "전화번호가 없는 팀원에게는 위임할 수 없습니다."),
+    LEADER_CANNOT_LEAVE(HttpStatus.CONFLICT, "팀장은 위임한 뒤에 나갈 수 있습니다.");
 
     private final HttpStatus status;
     private final String message;
