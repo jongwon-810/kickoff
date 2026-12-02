@@ -49,6 +49,10 @@ public class TeamMember {
         this.joinedAt = Instant.now();
     }
 
+    public void changeRole(TeamRole role) {
+        this.role = role;
+    }
+
     public Team getTeam() {
         return team;
     }

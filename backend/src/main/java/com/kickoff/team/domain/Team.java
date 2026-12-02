@@ -55,6 +55,23 @@ public class Team {
         this.createdAt = Instant.now();
     }
 
+    /** null인 항목은 바꾸지 않는다. */
+    public void changeInfo(String name, String region, SkillLevel skillLevel) {
+        if (name != null) {
+            this.name = name;
+        }
+        if (region != null) {
+            this.region = region;
+        }
+        if (skillLevel != null) {
+            this.skillLevel = skillLevel;
+        }
+    }
+
+    public void changeInviteCode(String inviteCode) {
+        this.inviteCode = inviteCode;
+    }
+
     public Long getId() {
         return id;
     }
