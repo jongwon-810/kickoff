@@ -80,7 +80,7 @@ http://localhost:5173 에 접속합니다. `/api` 요청은 `localhost:8080`의 
 $env:API_PROXY_TARGET = 'http://localhost:18080'
 ```
 
-회원가입과 로그인은 백엔드가 실행 중이어야 합니다. Refresh 쿠키가 `Secure`라서 `localhost` 대신 IP 주소(`http`)로 접속하면 새로고침할 때 로그인이 풀립니다. Vercel 배포 주소에는 아직 백엔드가 없어 로그인되지 않습니다.
+회원가입과 로그인은 백엔드가 실행 중이어야 합니다. Refresh 쿠키가 `Secure`라서 `localhost` 대신 IP 주소(`http`)로 접속하면 새로고침할 때 로그인이 풀립니다. Vercel 배포 주소는 `frontend/vercel.json`의 rewrites로 `/api`를 Railway 백엔드에 넘깁니다. 같은 출처로 보이므로 Refresh 쿠키가 그대로 동작합니다.
 
 ## 프론트 테스트 (저장소 루트에서)
 
