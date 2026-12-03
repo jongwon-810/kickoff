@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useHello } from '../api/hello'
 import { PageHeader } from '../components/PageHeader'
 
@@ -6,6 +7,9 @@ export function HomePage() {
     <>
       <PageHeader title="모집글" />
       <div className="page-body">
+        <Link to="/stadiums" className="button-link secondary">
+          구장 찾기
+        </Link>
         <ServerStatus />
       </div>
     </>

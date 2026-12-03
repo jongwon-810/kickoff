@@ -23,6 +23,18 @@ describe('홈 화면', () => {
     expect(await screen.findByText('서버에 연결됐습니다.')).toBeInTheDocument()
   })
 
+  it('구장 찾기 화면으로 갈 수 있다', async () => {
+    server.use(
+      http.get(HELLO, () => HttpResponse.json({ message: 'hello' })),
+      http.get('*/api/v1/stadiums', () => HttpResponse.json({ items: [], page: 0, size: 50, totalElements: 0 })),
+    )
+    renderRoute('/')
+
+    await userEvent.click(screen.getByRole('link', { name: '구장 찾기' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: '구장 찾기' })).toBeInTheDocument()
+  })
+
   it('연결에 실패하면 안내하고 다시 시도할 수 있다', async () => {
     server.use(
       http.get(HELLO, () => HttpResponse.error(), { once: true }),

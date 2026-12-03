@@ -83,6 +83,22 @@ $env:API_PROXY_TARGET = 'http://localhost:18080'
 
 회원가입과 로그인은 백엔드가 실행 중이어야 합니다. Refresh 쿠키가 `Secure`라서 `localhost` 대신 IP 주소(`http`)로 접속하면 새로고침할 때 로그인이 풀립니다. Vercel 배포 주소는 `frontend/vercel.json`의 rewrites로 `/api`를 Railway 백엔드에 넘깁니다. 같은 출처로 보이므로 Refresh 쿠키가 그대로 동작합니다.
 
+### 지도 키 (구장 찾기 화면)
+
+구장 찾기(`/stadiums`)의 지도는 카카오맵을 씁니다. 키가 없어도 화면은 열리고 목록은 동작하며, 지도 자리에 안내만 보입니다.
+
+1. [카카오 개발자](https://developers.kakao.com)에서 앱을 만들고 **카카오맵 사용 설정**을 켭니다.
+2. **플랫폼 키 → JavaScript 키 → JavaScript SDK 도메인**에 `http://localhost:5173`과 Vercel 주소(`https://….vercel.app`, 끝에 `/` 없이)를 등록합니다.
+3. 로컬: `frontend/.env.local`에 키를 넣고 개발 서버를 다시 켭니다. 이 파일은 저장소에 올라가지 않습니다.
+
+```
+VITE_KAKAO_MAP_KEY=여기에_JavaScript_키
+```
+
+4. 배포: Vercel 프로젝트의 Environment Variables에 같은 이름으로 넣고 **다시 배포**합니다. `VITE_` 값은 빌드할 때 코드에 들어가므로, 값을 바꾸면 다시 배포해야 반영됩니다.
+
+JavaScript 키는 브라우저에 노출되는 값이라 비밀은 아니고, 등록한 도메인에서만 쓸 수 있게 막는 것이 보호 수단입니다.
+
 ## 프론트 테스트 (저장소 루트에서)
 
 ```powershell

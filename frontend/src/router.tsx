@@ -9,6 +9,7 @@ import { MePage } from './pages/MePage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { SignupPage } from './pages/SignupPage'
+import { StadiumsPage } from './pages/StadiumsPage'
 import { TeamCreatePage } from './pages/TeamCreatePage'
 import { TeamDetailPage } from './pages/TeamDetailPage'
 import { TeamEditPage } from './pages/TeamEditPage'
@@ -24,6 +25,7 @@ export const routes: RouteObject[] = [
       { index: true, element: <HomePage /> },
       { path: 'requests', element: <PlaceholderPage title="보낸 신청" /> },
       { path: 'games', element: <PlaceholderPage title="경기" /> },
+      { path: 'stadiums', element: <StadiumsPage /> },
       { path: 'teams/:teamId', element: <TeamDetailPage /> },
       {
         element: <RequireAuth />,
