@@ -23,6 +23,11 @@ spring:
       port: ${REDIS_PORT:6380}
       # 로컬 Redis는 비밀번호가 없다. 빈 값을 기본으로 두면 비밀번호 없는 서버에 AUTH를 보낼 수 있어 적지 않는다.
       # 배포 환경(Railway)에서는 환경 변수 SPRING_DATA_REDIS_USERNAME, SPRING_DATA_REDIS_PASSWORD로 넣는다.
+  flyway:
+    # 공공 구장 시드(db/seed)는 기본 설정에서만 읽는다. 테스트는 src/test/resources/application.properties로
+    # db/migration만 읽어 시드 39곳이 섞이지 않는다. 이후 스키마 마이그레이션은 db/migration에 V5부터 만든다.
+    # 적용된 시드 파일은 고치지 않는다(Flyway가 체크섬을 확인한다). 다시 받으면 새 버전의 파일을 만든다.
+    locations: classpath:db/migration,classpath:db/seed
   jpa:
     open-in-view: false
     hibernate:

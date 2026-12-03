@@ -5,6 +5,7 @@
 - JDK 21
 - Node.js 24.14 이상
 - Docker Desktop (로컬 DB와 백엔드 테스트에 필요)
+- Python 3.9 이상 (구장 시드를 다시 받을 때만)
 
 ## 로컬 실행 (PowerShell, 저장소 루트에서)
 
@@ -96,6 +97,20 @@ Docker가 실행 중이면 테스트용 컨테이너를 알아서 띄웁니다. 
 
 ```powershell
 .\gradlew.bat test
+```
+
+## 구장 시드 다시 받기 (저장소 루트에서)
+
+서버를 켜면 서울 공공 구장 39곳이 자동으로 들어갑니다(`backend/src/main/resources/db/seed`). 구장을 새로 받을 때만 아래를 씁니다. 루트 `.env`에 `DATA_GO_KR_KEY=공공데이터포털 인증키`가 있어야 합니다. 스크립트는 파이썬 표준 라이브러리만 씁니다.
+
+```powershell
+python tools/stadium-seed/collect.py
+```
+
+이미 적용된 `V4`는 고치지 않습니다(Flyway 체크섬). 그래서 받은 결과가 `V4`와 다르면 스크립트가 실패하며, 결과를 따로 보려면 출력 파일 경로를 인자로 줍니다. 이미 들어간 구장과 겹치지 않는 새 마이그레이션은 직접 다듬어야 합니다(`external_key`가 unique입니다). 스크립트의 거르는 규칙 테스트는 다음과 같습니다.
+
+```powershell
+python -m unittest discover -s tools/stadium-seed -v
 ```
 
 ## 문서
