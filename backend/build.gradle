@@ -62,7 +62,22 @@ tasks.named('bootRun') {
 }
 
 tasks.named('test') {
-    useJUnitPlatform()
+    // performance 태그(인덱스 전후 측정)는 몇 분 걸려 기본 test에서 뺀다. 필요할 때 performanceTest로 돌린다.
+    useJUnitPlatform {
+        excludeTags 'performance'
+    }
     // PC 시간대가 KST여도 UTC 저장이 유지되는지 확인하기 위해 테스트는 KST로 실행한다.
     jvmArgs '-Duser.timezone=Asia/Seoul'
+}
+
+tasks.register('performanceTest', Test) {
+    description = '더미 데이터로 반경 검색의 인덱스 전후를 잰다. 결과 표를 콘솔에 출력한다.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'performance'
+    }
+    jvmArgs '-Duser.timezone=Asia/Seoul'
+    testLogging.showStandardStreams = true
 }
