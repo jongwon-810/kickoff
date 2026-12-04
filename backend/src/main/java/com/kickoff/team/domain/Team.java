@@ -40,6 +40,19 @@ public class Team {
     @Column(nullable = false, unique = true, length = 8)
     private String inviteCode;
 
+    // 상대 팀을 고를 때 보는 신뢰 지표. 평가·노쇼 기능(PR 11)이 채우기 전에는 모두 0이다.
+    @Column(nullable = false)
+    private int mannerScoreSum;
+
+    @Column(nullable = false)
+    private int reviewCount;
+
+    @Column(nullable = false)
+    private int lateCancelCount;
+
+    @Column(nullable = false)
+    private int noShowCount;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -90,5 +103,21 @@ public class Team {
 
     public String getInviteCode() {
         return inviteCode;
+    }
+
+    public int getMannerScoreSum() {
+        return mannerScoreSum;
+    }
+
+    public int getReviewCount() {
+        return reviewCount;
+    }
+
+    public int getLateCancelCount() {
+        return lateCancelCount;
+    }
+
+    public int getNoShowCount() {
+        return noShowCount;
     }
 }

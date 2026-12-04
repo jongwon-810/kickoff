@@ -5,17 +5,19 @@ import { onTestFinished } from 'vitest'
 import { session } from '../api/session'
 import { gate } from '../test/gate'
 import { LOGIN_HEADING } from '../test/headings'
+import { makePost, pagedPosts } from '../test/postFixtures'
 import { renderRoute } from '../test/renderRoute'
 import { server } from '../test/server'
 import { fakeToken } from '../test/token'
 
 const REISSUE = '*/api/v1/auth/reissue'
-const HELLO = '*/api/v1/hello'
+const POSTS = '*/api/v1/posts'
 
 const noCookie = () =>
   HttpResponse.json({ code: 'INVALID_REFRESH_TOKEN', message: '다시 로그인해 주세요.' }, { status: 401 })
 const issued = () => HttpResponse.json({ accessToken: fakeToken('1'), expiresIn: 1800 })
-const hello = () => HttpResponse.json({ message: 'hello' })
+const posts = () => HttpResponse.json(pagedPosts([makePost()]))
+const postShown = () => screen.findByRole('link', { name: /번개FC/ })
 
 const heading = (name: string | RegExp) => screen.findByRole('heading', { level: 1, name })
 
@@ -97,7 +99,7 @@ describe('보호 화면', () => {
   })
 
   it.each(['/login', '/signup'])('로그인한_사람이_%s에_가면_홈', async (path) => {
-    server.use(http.post(REISSUE, issued), http.get(HELLO, hello))
+    server.use(http.post(REISSUE, issued), http.get(POSTS, posts))
 
     const { router } = renderRoute(path)
 
@@ -111,9 +113,9 @@ describe('세션에 따른 조회 캐시', () => {
     const reply = gate()
     server.use(
       http.post(REISSUE, noCookie),
-      http.get(HELLO, async () => {
+      http.get(POSTS, async () => {
         await reply.opened
-        return hello()
+        return posts()
       }),
     )
 
@@ -121,22 +123,22 @@ describe('세션에 따른 조회 캐시', () => {
     await waitFor(() => expect(session.getStatus()).toBe('anonymous'))
     reply.open()
 
-    expect(await screen.findByText('서버에 연결됐습니다.')).toBeInTheDocument()
+    expect(await postShown()).toBeInTheDocument()
   })
 
-  /** 로그인한 상태로 홈을 연다. 홈의 서버 확인 조회 횟수를 센다. */
+  /** 로그인한 상태로 홈을 연다. 홈의 모집글 조회 횟수를 센다. */
   async function openHomeSignedIn() {
-    const counter = { hello: 0 }
+    const counter = { posts: 0 }
     server.use(
       http.post(REISSUE, issued),
-      http.get(HELLO, () => {
-        counter.hello += 1
-        return hello()
+      http.get(POSTS, () => {
+        counter.posts += 1
+        return posts()
       }),
     )
     renderRoute('/')
     await waitFor(() => expect(session.getStatus()).toBe('authenticated'))
-    await screen.findByText('서버에 연결됐습니다.')
+    await postShown()
     return counter
   }
 
@@ -148,8 +150,8 @@ describe('세션에 따른 조회 캐시', () => {
 
     act(changeSession)
 
-    await waitFor(() => expect(counter.hello).toBe(2))
-    expect(await screen.findByText('서버에 연결됐습니다.')).toBeInTheDocument()
+    await waitFor(() => expect(counter.posts).toBe(2))
+    expect(await postShown()).toBeInTheDocument()
   })
 
   it('같은_회원의_새_토큰은_다시_조회하지_않는다', async () => {
@@ -157,7 +159,7 @@ describe('세션에 따른 조회 캐시', () => {
 
     act(() => session.start(fakeToken('1', 'renewed')))
 
-    expect(screen.getByText('서버에 연결됐습니다.')).toBeInTheDocument()
-    expect(counter.hello).toBe(1)
+    expect(screen.getByRole('link', { name: /번개FC/ })).toBeInTheDocument()
+    expect(counter.posts).toBe(1)
   })
 })

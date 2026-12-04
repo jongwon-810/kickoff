@@ -1,0 +1,31 @@
+package com.kickoff.post.repository;
+
+import com.kickoff.post.domain.MatchPost;
+import jakarta.persistence.LockModeType;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+
+public interface MatchPostRepository extends JpaRepository<MatchPost, Long> {
+
+    /** 상세와 응답 변환에 필요한 팀과 구장을 한 번에 읽는다(트랜잭션 밖에서는 지연 로딩이 안 된다). */
+    @Query("select p from MatchPost p join fetch p.hostTeam join fetch p.stadium where p.id = :id")
+    Optional<MatchPost> findWithHostAndStadiumById(long id);
+
+    @Query("select p from MatchPost p join fetch p.hostTeam join fetch p.stadium where p.id in :ids")
+    List<MatchPost> findAllWithHostAndStadiumByIdIn(Collection<Long> ids);
+
+    /** 글 행을 잠그고 읽는다. 수정·삭제가 같은 글에서 차례로 처리되게 한다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from MatchPost p where p.id = :id")
+    Optional<MatchPost> findByIdForUpdate(long id);
+
+    /** 팀을 지우기 전에 그 팀의 글을 지운다(FK). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from MatchPost p where p.hostTeam.id = :teamId")
+    void deleteAllByHostTeamId(long teamId);
+}

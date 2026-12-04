@@ -1,0 +1,163 @@
+package com.kickoff.post.service;
+
+import com.kickoff.global.error.BusinessException;
+import com.kickoff.global.error.ErrorCode;
+import com.kickoff.post.domain.MatchPost;
+import com.kickoff.post.domain.PostStatus;
+import com.kickoff.post.dto.CreatePostRequest;
+import com.kickoff.post.dto.UpdatePostRequest;
+import com.kickoff.post.domain.PostSort;
+import com.kickoff.post.repository.MatchPostQueryRepository;
+import com.kickoff.post.repository.MatchPostRepository;
+import com.kickoff.post.repository.PostSearch;
+import com.kickoff.stadium.repository.StadiumRepository;
+import com.kickoff.team.domain.TeamRole;
+import com.kickoff.team.repository.TeamMemberRepository;
+import com.kickoff.team.repository.TeamRepository;
+import java.time.Instant;
+import java.util.List;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.hibernate.Hibernate;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class PostService {
+
+    /** 글을 올리고 고치고 지울 수 있는 역할(서비스 설계 5.1). */
+    private static final List<TeamRole> MANAGER_ROLES = List.of(TeamRole.LEADER, TeamRole.MANAGER);
+
+    private static final int MAX_PAGE_SIZE = 50;
+
+    private final MatchPostRepository posts;
+    private final MatchPostQueryRepository postQueries;
+    private final TeamRepository teams;
+    private final TeamMemberRepository teamMembers;
+    private final StadiumRepository stadiums;
+
+    public PostService(MatchPostRepository posts, MatchPostQueryRepository postQueries, TeamRepository teams,
+            TeamMemberRepository teamMembers, StadiumRepository stadiums) {
+        this.posts = posts;
+        this.postQueries = postQueries;
+        this.teams = teams;
+        this.teamMembers = teamMembers;
+        this.stadiums = stadiums;
+    }
+
+    /**
+     * 주최 팀의 팀장·운영진이 글을 올린다. 권한이 없으면 FORBIDDEN, 구장이 없으면 NOT_FOUND,
+     * 시작 시각이 현재 이전이면 INVALID_INPUT이다.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public MatchPost create(long memberId, CreatePostRequest request) {
+        requireManager(memberId, request.hostTeamId());
+        var team = teams.findById(request.hostTeamId()).orElseThrow(() -> new BusinessException(ErrorCode.FORBIDDEN));
+        var stadium = stadiums.findById(request.stadiumId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+        requireFuture(request.matchAt());
+        return posts.save(new MatchPost(team, stadium, request.matchAt(), request.durationMin(), request.feePolicy(),
+                request.note()));
+    }
+
+    /** 팀과 구장을 함께 읽은 글. 상태와 관계없이 돌려준다. */
+    @Transactional(readOnly = true)
+    public MatchPost get(long postId) {
+        return posts.findWithHostAndStadiumById(postId).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+    }
+
+    /**
+     * 모집 중인 글을 고친다. 글 행을 잠근 뒤 권한과 상태를 확인한다(NOT_FOUND → FORBIDDEN → POST_NOT_OPEN 순).
+     * 보내지 않은 항목은 그대로 두고, 고친 결과의 시작 시각이 현재 이전이면 INVALID_INPUT이다.
+     * 그래서 이미 시작 시각이 지난 글은 일시를 다시 잡을 때만 고칠 수 있다.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public MatchPost update(long memberId, long postId, UpdatePostRequest request) {
+        var post = lockOpenPostOfManager(memberId, postId);
+        var stadium = request.stadiumId() == null
+                ? post.getStadium()
+                : stadiums.findById(request.stadiumId()).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+        var matchAt = request.matchAt() == null ? post.getMatchAt() : request.matchAt();
+        requireFuture(matchAt);
+        post.edit(stadium, matchAt,
+                request.durationMin() == null ? post.getDurationMin() : request.durationMin(),
+                request.feePolicy() == null ? post.getFeePolicy() : request.feePolicy(),
+                request.noteGiven() ? request.normalizedNote() : post.getNote());
+        // 응답에 팀과 구장이 필요한데 트랜잭션 밖에서는 지연 로딩이 안 되므로 여기서 읽어 둔다.
+        Hibernate.initialize(post.getHostTeam());
+        Hibernate.initialize(post.getStadium());
+        return post;
+    }
+
+    /** 모집 중인 글을 삭제한다. 행은 남기고 상태만 CANCELED로 바꾼다. 시작 시각이 지난 글도 지울 수 있다. */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void cancel(long memberId, long postId) {
+        lockOpenPostOfManager(memberId, postId).cancel();
+    }
+
+    /**
+     * 모집 중인 글을 잠그고 읽는다. 상태와 권한은 잠근 뒤에 확인한다.
+     * 권한을 먼저 확인해, 권한이 없는 사람에게는 글의 상태가 드러나지 않게 한다.
+     */
+    private MatchPost lockOpenPostOfManager(long memberId, long postId) {
+        var post = posts.findByIdForUpdate(postId).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+        requireManager(memberId, post.getHostTeam().getId());
+        if (post.getStatus() != PostStatus.OPEN) {
+            throw new BusinessException(ErrorCode.POST_NOT_OPEN);
+        }
+        return post;
+    }
+
+    /**
+     * 모집 중이고 시작 전인 글을 조건에 맞게 돌려준다. 페이지 값이 올바르지 않거나, 좌표가 하나만 오거나 범위를 벗어나거나,
+     * 좌표 없이 거리순을 고르면 INVALID_INPUT이다.
+     */
+    @Transactional(readOnly = true)
+    public Page<PostWithDistance> search(PostSearch search) {
+        validate(search);
+        var found = postQueries.findPage(search, Instant.now());
+        var ids = found.rows().stream().map(MatchPostQueryRepository.Row::id).toList();
+        // 팀과 구장을 함께 읽고, 정렬된 id 순서대로 되돌려 놓는다.
+        var byId = posts.findAllWithHostAndStadiumByIdIn(ids).stream()
+                .collect(Collectors.toMap(MatchPost::getId, Function.identity()));
+        var items = found.rows().stream()
+                .map(row -> new PostWithDistance(byId.get(row.id()), row.distanceMeters()))
+                .toList();
+        return new PageImpl<>(items, PageRequest.of(search.page(), search.size()), found.total());
+    }
+
+    /** 이 사람이 글을 고치고 지울 수 있는지(주최 팀의 팀장·운영진인지). memberId가 null이면 로그인하지 않은 것이다. */
+    @Transactional(readOnly = true)
+    public boolean canManage(Long memberId, MatchPost post) {
+        return memberId != null
+                && teamMembers.existsByTeamIdAndMemberIdAndRoleIn(post.getHostTeam().getId(), memberId, MANAGER_ROLES);
+    }
+
+    private static void validate(PostSearch search) {
+        // NaN은 모든 비교가 거짓이라 "범위 안이면 통과" 꼴로 써야 걸러진다.
+        boolean originPaired = (search.lat() == null) == (search.lng() == null);
+        boolean originInRange = !search.hasOrigin()
+                || (search.lat() >= -90 && search.lat() <= 90 && search.lng() >= -180 && search.lng() <= 180);
+        boolean pageValid = search.page() >= 0 && search.size() >= 1 && search.size() <= MAX_PAGE_SIZE;
+        boolean sortValid = search.sort() != PostSort.DISTANCE || search.hasOrigin();
+        if (!(originPaired && originInRange && pageValid && sortValid)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+    }
+
+    private void requireManager(long memberId, long teamId) {
+        if (!teamMembers.existsByTeamIdAndMemberIdAndRoleIn(teamId, memberId, MANAGER_ROLES)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+    }
+
+    private static void requireFuture(Instant matchAt) {
+        if (!matchAt.isAfter(Instant.now())) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+    }
+}

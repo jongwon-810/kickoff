@@ -1,0 +1,154 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { apiClient } from './client'
+import type { Paged } from './stadium'
+import type { SkillLevel } from './team'
+import { useSession, useSessionUserId } from './useSession'
+
+export type FeePolicy = 'SPLIT' | 'HOST' | 'GUEST' | 'NEGOTIABLE'
+export type PostSort = 'TIME' | 'DISTANCE' | 'MANNER'
+export type PostStatus = 'OPEN' | 'CLOSED' | 'CANCELED'
+
+/** 주최 팀. 매너 점수는 평가가 없으면 null이다. */
+export type PostHost = {
+  id: number
+  name: string
+  region: string
+  skillLevel: SkillLevel
+  mannerScore: number | null
+  reviewCount: number
+  noShowCount: number
+  lateCancelCount: number
+}
+
+export type PostStadium = {
+  id: number
+  name: string
+  address: string
+  region: string
+  latitude: number
+  longitude: number
+}
+
+/** 모집글 한 건. distanceMeters는 목록에서 기준 위치를 보냈을 때, canManage는 상세와 쓰기 응답에만 있다. */
+export type Post = {
+  id: number
+  status: PostStatus
+  /** UTC ISO 시각. 화면에는 한국 시간으로 보여 준다. */
+  matchAt: string
+  durationMin: number
+  format: 'ELEVEN'
+  feePolicy: FeePolicy
+  note: string | null
+  host: PostHost
+  stadium: PostStadium
+  distanceMeters?: number
+  canManage?: boolean
+}
+
+export type PostFilters = {
+  /** 한국 시간 날짜 "yyyy-MM-dd". */
+  date: string | null
+  /** 구장의 지역, "서울 중구" 형식. */
+  region: string | null
+  skillLevel: SkillLevel | null
+  sort: PostSort
+  /** 기준 위치. 거리를 보여 주고 거리순 정렬에 쓴다. */
+  origin: { lat: number; lng: number }
+}
+
+export type PostInput = {
+  hostTeamId: number
+  stadiumId: number
+  matchAt: string
+  durationMin: number
+  feePolicy: FeePolicy
+  note: string | null
+}
+/** 수정은 주최 팀을 바꿀 수 없고, 보내지 않은 항목은 그대로다. */
+export type PostUpdate = Partial<Omit<PostInput, 'hostTeamId'>>
+
+/** 한 번에 받는 글 수. 목록은 한 페이지로 충분하다. */
+export const POST_PAGE_SIZE = 20
+
+/** 모집글 조회 키는 모두 'posts'로 시작해, 글이 바뀌면 all 하나로 다시 불러온다. */
+export const postKeys = {
+  all: ['posts'],
+  list: (filters: PostFilters) => ['posts', 'list', filters],
+  /** 상세에는 내가 관리할 수 있는지(canManage)가 담겨, 어떤 회원으로 받았는지도 키에 둔다. */
+  detail: (id: number, userId: string | null) => ['posts', id, userId],
+}
+
+/** 모집 중인 글 목록. 비어 있는 필터는 보내지 않는다. */
+export function usePosts(filters: PostFilters) {
+  return useQuery({
+    queryKey: postKeys.list(filters),
+    queryFn: async ({ signal }) => {
+      const { date, region, skillLevel, sort, origin } = filters
+      const response = await apiClient.get<Paged<Post>>('/posts', {
+        params: {
+          sort,
+          lat: origin.lat,
+          lng: origin.lng,
+          size: POST_PAGE_SIZE,
+          ...(date && { date }),
+          ...(region && { region }),
+          ...(skillLevel && { skillLevel }),
+        },
+        signal,
+      })
+      return response.data
+    },
+  })
+}
+
+/**
+ * 모집글 상세. 로그인하지 않아도 보이지만, 로그인했으면 canManage가 온다.
+ * 새로고침 직후에는 토큰을 되찾는 중이라, 확인이 끝나기 전에 요청하면 비로그인으로 받아 관리 버튼이 빠진다.
+ * 그래서 로그인 상태가 정해진 뒤에 요청한다.
+ */
+export function usePost(id: number) {
+  const status = useSession()
+  const userId = useSessionUserId()
+  return useQuery({
+    queryKey: postKeys.detail(id, userId),
+    queryFn: async ({ signal }) => {
+      const response = await apiClient.get<Post>(`/posts/${id}`, { signal })
+      return response.data
+    },
+    enabled: status !== 'loading',
+  })
+}
+
+/** 글을 올린다. 성공하면 목록과 상세를 다시 불러온다. */
+export function useCreatePost() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: PostInput) => {
+      const response = await apiClient.post<Post>('/posts', input)
+      return response.data
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: postKeys.all }),
+  })
+}
+
+export function useUpdatePost(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: PostUpdate) => {
+      const response = await apiClient.patch<Post>(`/posts/${id}`, input)
+      return response.data
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: postKeys.all }),
+  })
+}
+
+/** 글을 삭제한다(서버에서는 삭제됨 상태로 바뀐다). */
+export function useDeletePost(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () => {
+      await apiClient.delete(`/posts/${id}`)
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: postKeys.all }),
+  })
+}

@@ -8,3 +8,6 @@ node_modules/
 dist/
 .claude/
 __pycache__/
+
+# superpowers 작업 기록(커밋하지 않는다)
+.superpowers/

@@ -6,6 +6,8 @@ import com.kickoff.global.security.TokenService;
 import com.kickoff.member.dto.SignupRequest;
 import com.kickoff.member.repository.MemberRepository;
 import com.kickoff.member.service.MemberService;
+import com.kickoff.post.repository.MatchPostRepository;
+import com.kickoff.stadium.repository.StadiumRepository;
 import com.kickoff.support.TestcontainersConfig;
 import com.kickoff.team.domain.SkillLevel;
 import com.kickoff.team.domain.Team;
@@ -51,6 +53,12 @@ abstract class TeamTestSupport {
     TeamMemberRepository teamMembers;
 
     @Autowired
+    MatchPostRepository matchPosts;
+
+    @Autowired
+    StadiumRepository stadiums;
+
+    @Autowired
     MemberService memberService;
 
     @Autowired
@@ -63,6 +71,8 @@ abstract class TeamTestSupport {
     @BeforeEach
     @AfterEach
     void 데이터를_지운다() {
+        matchPosts.deleteAll();
+        stadiums.deleteAll();
         teamMembers.deleteAll();
         teams.deleteAll();
         members.deleteAll();

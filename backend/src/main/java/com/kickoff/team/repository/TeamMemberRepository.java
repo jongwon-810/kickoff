@@ -2,6 +2,7 @@ package com.kickoff.team.repository;
 
 import com.kickoff.team.domain.TeamMember;
 import com.kickoff.team.domain.TeamRole;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -25,6 +26,8 @@ public interface TeamMemberRepository extends JpaRepository<TeamMember, Long> {
     void deleteAllByTeamId(long teamId);
 
     boolean existsByMemberIdAndRole(long memberId, TeamRole role);
+
+    boolean existsByTeamIdAndMemberIdAndRoleIn(long teamId, long memberId, Collection<TeamRole> roles);
 
     // 아래 두 조회는 연관을 한 번에 읽어 팀원 수만큼 쿼리가 늘지 않게 한다.
     @Query("""
