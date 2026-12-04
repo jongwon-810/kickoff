@@ -3,6 +3,7 @@ package com.kickoff.team.service;
 import com.kickoff.global.error.BusinessException;
 import com.kickoff.global.error.ErrorCode;
 import com.kickoff.member.repository.MemberRepository;
+import com.kickoff.post.repository.MatchPostRepository;
 import com.kickoff.team.domain.InviteCodes;
 import com.kickoff.team.domain.Team;
 import com.kickoff.team.domain.TeamMember;
@@ -25,11 +26,14 @@ public class TeamService {
     private final TeamRepository teams;
     private final TeamMemberRepository teamMembers;
     private final MemberRepository members;
+    private final MatchPostRepository matchPosts;
 
-    public TeamService(TeamRepository teams, TeamMemberRepository teamMembers, MemberRepository members) {
+    public TeamService(TeamRepository teams, TeamMemberRepository teamMembers, MemberRepository members,
+            MatchPostRepository matchPosts) {
         this.teams = teams;
         this.teamMembers = teamMembers;
         this.members = members;
+        this.matchPosts = matchPosts;
     }
 
     /**
@@ -108,6 +112,8 @@ public class TeamService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void delete(long memberId, long teamId) {
         lockAsLeader(memberId, teamId);
+        // 모집글이 팀을 참조한다(FK). 신청·경기가 생기면(PR 09, 10) 이 규칙을 다시 정한다.
+        matchPosts.deleteAllByHostTeamId(teamId);
         teamMembers.deleteAllByTeamId(teamId);
         teams.deleteById(teamId);
     }

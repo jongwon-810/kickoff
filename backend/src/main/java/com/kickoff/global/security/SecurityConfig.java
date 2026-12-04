@@ -37,6 +37,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/teams/*").permitAll()
                         // 구장 검색과 상세만 공개한다. 하위 경로에는 적용되지 않는다.
                         .requestMatchers(HttpMethod.GET, "/api/v1/stadiums", "/api/v1/stadiums/*").permitAll()
+                        // 모집글 목록과 상세만 공개한다. 하위 경로에는 적용되지 않는다.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/posts", "/api/v1/posts/*").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/error").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer

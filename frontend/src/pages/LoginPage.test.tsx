@@ -40,7 +40,7 @@ describe('로그인 화면', () => {
   beforeEach(() => {
     server.use(
       http.post(REISSUE, noCookie),
-      http.get('*/api/v1/hello', () => HttpResponse.json({ message: 'hello' })),
+      http.get('*/api/v1/posts', () => HttpResponse.json({ items: [], page: 0, size: 20, totalElements: 0 })),
       http.get('*/api/v1/members/me', () =>
         HttpResponse.json({ id: 1, email: 'kim@example.com', nickname: '골키퍼', phone: null }),
       ),

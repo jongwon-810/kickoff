@@ -23,7 +23,9 @@ public enum ErrorCode {
     ALREADY_TEAM_MEMBER(HttpStatus.CONFLICT, "이미 가입한 팀입니다."),
     LEADER_PHONE_REQUIRED(HttpStatus.CONFLICT, "팀장인 동안에는 전화번호를 지울 수 없습니다."),
     TARGET_PHONE_REQUIRED(HttpStatus.CONFLICT, "전화번호가 없는 팀원에게는 위임할 수 없습니다."),
-    LEADER_CANNOT_LEAVE(HttpStatus.CONFLICT, "팀장은 위임한 뒤에 나갈 수 있습니다.");
+    LEADER_CANNOT_LEAVE(HttpStatus.CONFLICT, "팀장은 위임한 뒤에 나갈 수 있습니다."),
+
+    POST_NOT_OPEN(HttpStatus.CONFLICT, "모집 중인 글만 고치거나 지울 수 있습니다.");
 
     private final HttpStatus status;
     private final String message;

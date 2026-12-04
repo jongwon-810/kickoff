@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
 
-/** 하단 메뉴가 없는 화면의 왼쪽 위 뒤로 가기. */
+/** 화면 왼쪽 위의 뒤로 가기. */
 export function BackHeader({ to, label }: { to: string; label: string }) {
   return (
     <header className="back-header">

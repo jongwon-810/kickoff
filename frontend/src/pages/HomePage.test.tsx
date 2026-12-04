@@ -1,44 +1,87 @@
-import { onlineManager } from '@tanstack/react-query'
-import { screen } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { onTestFinished } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { makePost, pagedPosts } from '../test/postFixtures'
+import { kstDays } from './postRules'
 import { renderRoute } from '../test/renderRoute'
 import { server } from '../test/server'
 
-const HELLO = '*/api/v1/hello'
+const POSTS = '*/api/v1/posts'
 
-describe('홈 화면', () => {
+let requests: URL[]
+
+function postApi(respond: (url: URL) => object) {
+  server.use(
+    http.get(POSTS, ({ request }) => {
+      const url = new URL(request.url)
+      requests.push(url)
+      return HttpResponse.json(respond(url))
+    }),
+  )
+}
+
+function mockGeolocation(getCurrentPosition: (ok: PositionCallback, fail: PositionErrorCallback) => void) {
+  Object.defineProperty(navigator, 'geolocation', {
+    configurable: true,
+    value: { getCurrentPosition: vi.fn(getCurrentPosition) },
+  })
+}
+
+beforeEach(() => {
+  requests = []
   // 모든 화면은 로그인 상태를 확인한다.
-  beforeEach(() => {
-    server.use(http.post('*/api/v1/auth/reissue', () => new HttpResponse(null, { status: 401 })))
-  })
+  server.use(http.post('*/api/v1/auth/reissue', () => new HttpResponse(null, { status: 401 })))
+})
 
-  it('서버에 연결되면 알려준다', async () => {
-    server.use(http.get(HELLO, () => HttpResponse.json({ message: 'hello' })))
+afterEach(() => {
+  Reflect.deleteProperty(navigator, 'geolocation')
+})
+
+describe('홈 화면 - 모집글 목록', () => {
+  it('모집 중인 글을 서울시청 기준 시간순으로 보여 준다', async () => {
+    postApi(() => pagedPosts([makePost({ id: 1, distanceMeters: 1530 }), makePost({ id: 2 })]))
 
     renderRoute('/')
 
-    expect(screen.getByText('서버 확인 중…')).toBeInTheDocument()
-    expect(await screen.findByText('서버에 연결됐습니다.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: '모집글' })).toBeInTheDocument()
+    expect(await screen.findAllByRole('link', { name: /번개FC/ })).toHaveLength(2)
+    expect(Object.fromEntries(requests[0].searchParams)).toEqual({
+      sort: 'TIME',
+      lat: '37.5663',
+      lng: '126.9779',
+      size: '20',
+    })
   })
 
-  it('구장 찾기 화면으로 갈 수 있다', async () => {
-    server.use(
-      http.get(HELLO, () => HttpResponse.json({ message: 'hello' })),
-      http.get('*/api/v1/stadiums', () => HttpResponse.json({ items: [], page: 0, size: 50, totalElements: 0 })),
-    )
+  it('글 수와 지금의 정렬을 한 줄로 알려 준다', async () => {
+    postApi(() => pagedPosts([makePost()], 1))
+
     renderRoute('/')
 
-    await userEvent.click(screen.getByRole('link', { name: '구장 찾기' }))
-
-    expect(await screen.findByRole('heading', { level: 1, name: '구장 찾기' })).toBeInTheDocument()
+    expect(await screen.findByText('1개 · 시간순')).toBeInTheDocument()
   })
 
-  it('연결에 실패하면 안내하고 다시 시도할 수 있다', async () => {
+  it('글이 없으면 안내한다', async () => {
+    postApi(() => pagedPosts([]))
+
+    renderRoute('/')
+
+    expect(await screen.findByText('모집 중인 글이 없어요')).toBeInTheDocument()
+  })
+
+  it('전체 글이 보여 준 것보다 많으면 알려 준다', async () => {
+    postApi(() => pagedPosts([makePost()], 35))
+
+    renderRoute('/')
+
+    expect(await screen.findByText('35개 중 1개만 보여 드려요. 조건을 좁혀 보세요.')).toBeInTheDocument()
+  })
+
+  it('불러오지 못하면 안내하고 다시 시도할 수 있다', async () => {
     server.use(
-      http.get(HELLO, () => HttpResponse.error(), { once: true }),
-      http.get(HELLO, () => HttpResponse.json({ message: 'hello' })),
+      http.get(POSTS, () => HttpResponse.error(), { once: true }),
+      http.get(POSTS, () => HttpResponse.json(pagedPosts([makePost()]))),
     )
 
     renderRoute('/')
@@ -46,16 +89,182 @@ describe('홈 화면', () => {
 
     await userEvent.click(screen.getByRole('button', { name: '다시 시도' }))
 
-    expect(await screen.findByText('서버에 연결됐습니다.')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /번개FC/ })).toBeInTheDocument()
   })
 
-  it('기기가 오프라인이어도 확인 중에 멈추지 않고 안내한다', async () => {
-    onlineManager.setOnline(false)
-    onTestFinished(() => onlineManager.setOnline(true))
-    server.use(http.get(HELLO, () => HttpResponse.error()))
-
+  it('글쓰기 링크가 작성 화면으로 이어진다', async () => {
+    postApi(() => pagedPosts([]))
     renderRoute('/')
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('서버에 연결할 수 없습니다.')
+    expect(await screen.findByRole('link', { name: '글쓰기' })).toHaveAttribute('href', '/posts/new')
+  })
+
+  it('홈에는 구장 찾기 링크가 없다', async () => {
+    postApi(() => pagedPosts([]))
+    renderRoute('/')
+    await screen.findByText('모집 중인 글이 없어요')
+
+    expect(screen.queryByRole('link', { name: '구장 찾기' })).not.toBeInTheDocument()
+  })
+})
+
+const filterButton = () => screen.getByRole('button', { name: /^필터/ })
+
+async function openFilter() {
+  await userEvent.click(filterButton())
+}
+
+describe('홈 화면 - 날짜 줄', () => {
+  it('처음에는 모든 날짜이고, 오늘부터 14일을 고를 수 있다', async () => {
+    postApi(() => pagedPosts([makePost()]))
+    renderRoute('/')
+    await screen.findByRole('link', { name: /번개FC/ })
+
+    expect(screen.getByRole('button', { name: '모든 날짜' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getAllByRole('button', { name: /^\d+월 \d+일/ })).toHaveLength(14)
+    expect(requests[0].searchParams.has('date')).toBe(false)
+  })
+
+  it('날짜를 누르면 그날의 글만 다시 찾고, 모든 날짜를 누르면 풀린다', async () => {
+    postApi(() => pagedPosts([makePost()]))
+    renderRoute('/')
+    await screen.findByRole('link', { name: /번개FC/ })
+    const third = kstDays(new Date(), 14)[2]
+
+    const chip = screen.getByRole('button', { name: new RegExp(`^${third.month}월 ${third.day}일`) })
+    await userEvent.click(chip)
+
+    await waitFor(() => expect(requests.at(-1)!.searchParams.get('date')).toBe(third.date))
+    expect(chip).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: '모든 날짜' })).toHaveAttribute('aria-pressed', 'false')
+
+    await userEvent.click(screen.getByRole('button', { name: '모든 날짜' }))
+
+    await waitFor(() => expect(requests.at(-1)!.searchParams.has('date')).toBe(false))
+  })
+})
+
+describe('홈 화면 - 필터', () => {
+  it('처음에는 접혀 있고, 누르면 아래로 펼쳐진다', async () => {
+    postApi(() => pagedPosts([makePost()]))
+    renderRoute('/')
+    await screen.findByRole('link', { name: /번개FC/ })
+
+    expect(filterButton()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByLabelText('지역')).not.toBeInTheDocument()
+
+    await openFilter()
+
+    expect(filterButton()).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByLabelText('지역')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: '실력' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: '정렬' })).toBeInTheDocument()
+    expect(screen.getByText('서울시청 기준')).toBeInTheDocument()
+
+    await openFilter()
+
+    expect(screen.queryByLabelText('지역')).not.toBeInTheDocument()
+  })
+
+  it('지역과 실력을 고르면 그 조건으로 다시 찾고, 고른 개수가 버튼에 보인다', async () => {
+    postApi(() => pagedPosts([makePost()]))
+    renderRoute('/')
+    await screen.findByRole('link', { name: /번개FC/ })
+    await openFilter()
+
+    await userEvent.selectOptions(screen.getByLabelText('지역'), '서울 중구')
+    await userEvent.click(screen.getByRole('button', { name: '상급' }))
+
+    await waitFor(() =>
+      expect(Object.fromEntries(requests.at(-1)!.searchParams)).toMatchObject({
+        region: '서울 중구',
+        skillLevel: 'ADVANCED',
+      }),
+    )
+    expect(filterButton()).toHaveAccessibleName('필터 2')
+    expect(screen.getByRole('button', { name: '상급' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('전체를 고르면 그 조건을 보내지 않는다', async () => {
+    postApi(() => pagedPosts([makePost()]))
+    renderRoute('/')
+    await screen.findByRole('link', { name: /번개FC/ })
+    await openFilter()
+    await userEvent.selectOptions(screen.getByLabelText('지역'), '서울 중구')
+    await userEvent.click(screen.getByRole('button', { name: '상급' }))
+
+    await userEvent.selectOptions(screen.getByLabelText('지역'), '전체')
+    await userEvent.click(within(screen.getByRole('group', { name: '실력' })).getByRole('button', { name: '전체' }))
+
+    await waitFor(() => {
+      expect(requests.at(-1)!.searchParams.has('region')).toBe(false)
+      expect(requests.at(-1)!.searchParams.has('skillLevel')).toBe(false)
+    })
+    expect(filterButton()).toHaveAccessibleName('필터')
+  })
+
+  it('정렬을 바꾸면 그 순서로 다시 찾고, 글 수 줄에도 반영된다', async () => {
+    postApi(() => pagedPosts([makePost()]))
+    renderRoute('/')
+    await screen.findByRole('link', { name: /번개FC/ })
+    await openFilter()
+    const sort = within(screen.getByRole('group', { name: '정렬' }))
+    expect(sort.getByRole('button', { name: '시간순' })).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(sort.getByRole('button', { name: '매너 점수순' }))
+
+    await waitFor(() => expect(requests.at(-1)!.searchParams.get('sort')).toBe('MANNER'))
+    expect(sort.getByRole('button', { name: '매너 점수순' })).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByText('1개 · 매너 점수순')).toBeInTheDocument()
+
+    await userEvent.click(sort.getByRole('button', { name: '거리순' }))
+
+    await waitFor(() => expect(requests.at(-1)!.searchParams.get('sort')).toBe('DISTANCE'))
+  })
+
+  it('초기화하면 지역·실력·정렬이 처음으로 돌아간다(날짜는 그대로)', async () => {
+    postApi(() => pagedPosts([makePost()]))
+    renderRoute('/')
+    await screen.findByRole('link', { name: /번개FC/ })
+    const day = kstDays(new Date(), 14)[1]
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(`^${day.month}월 ${day.day}일`) }))
+    await openFilter()
+    await userEvent.selectOptions(screen.getByLabelText('지역'), '서울 중구')
+    await userEvent.click(screen.getByRole('button', { name: '거리순' }))
+
+    await userEvent.click(screen.getByRole('button', { name: '초기화' }))
+
+    await waitFor(() =>
+      expect(Object.fromEntries(requests.at(-1)!.searchParams)).toMatchObject({ sort: 'TIME', date: day.date }),
+    )
+    expect(requests.at(-1)!.searchParams.has('region')).toBe(false)
+    expect(filterButton()).toHaveAccessibleName('필터')
+  })
+
+  it('내 위치로 보기를 누르면 그 위치를 기준으로 다시 찾는다', async () => {
+    mockGeolocation((ok) => ok({ coords: { latitude: 37.5, longitude: 127.1 } } as GeolocationPosition))
+    postApi(() => pagedPosts([makePost()]))
+    renderRoute('/')
+    await screen.findByRole('link', { name: /번개FC/ })
+    await openFilter()
+
+    await userEvent.click(screen.getByRole('button', { name: '내 위치로 보기' }))
+
+    expect(await screen.findByText('내 위치 기준')).toBeInTheDocument()
+    await waitFor(() => expect(requests.at(-1)!.searchParams.get('lat')).toBe('37.5'))
+    expect(requests.at(-1)!.searchParams.get('lng')).toBe('127.1')
+  })
+
+  it('위치 권한이 없으면 안내하고 지금 기준을 그대로 쓴다', async () => {
+    mockGeolocation((_ok, fail) => fail({ code: 1 } as GeolocationPositionError))
+    postApi(() => pagedPosts([makePost()]))
+    renderRoute('/')
+    await screen.findByRole('link', { name: /번개FC/ })
+    await openFilter()
+
+    await userEvent.click(screen.getByRole('button', { name: '내 위치로 보기' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('위치 권한이 없어서')
+    expect(screen.getByText('서울시청 기준')).toBeInTheDocument()
   })
 })

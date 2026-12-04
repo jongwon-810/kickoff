@@ -101,6 +101,14 @@ describe('구장 찾기 화면 - 내 주변', () => {
     expect(geolocation).not.toHaveBeenCalled()
   })
 
+  it('왼쪽 위 뒤로 가기가 홈으로 이어진다', async () => {
+    stadiumApi(() => page([NEAR]))
+    renderRoute('/stadiums')
+    await screen.findByText('1곳')
+
+    expect(screen.getByRole('link', { name: '뒤로' })).toHaveAttribute('href', '/')
+  })
+
   it('반경을 바꾸면 그 반경으로 다시 찾는다', async () => {
     stadiumApi(() => page([NEAR]))
     renderRoute('/stadiums')

@@ -75,7 +75,7 @@ describe('내 정보 화면', () => {
   beforeEach(() => {
     server.use(
       http.post(REISSUE, () => issuedFor(A)),
-      http.get('*/api/v1/hello', () => HttpResponse.json({ message: 'hello' })),
+      http.get('*/api/v1/posts', () => HttpResponse.json({ items: [], page: 0, size: 20, totalElements: 0 })),
       http.get(MY_TEAMS, () => HttpResponse.json([])),
     )
     meApi()

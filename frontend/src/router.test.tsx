@@ -8,10 +8,10 @@ import { server } from './test/server'
 import { fakeToken } from './test/token'
 
 describe('라우팅', () => {
-  // 홈 화면은 서버 상태를, 모든 화면은 로그인 상태를 확인하므로 응답을 준비한다. 기본은 비로그인이다.
+  // 홈 화면은 모집글을, 모든 화면은 로그인 상태를 확인하므로 응답을 준비한다. 기본은 비로그인이다.
   beforeEach(() => {
     server.use(
-      http.get('*/api/v1/hello', () => HttpResponse.json({ message: 'hello' })),
+      http.get('*/api/v1/posts', () => HttpResponse.json({ items: [], page: 0, size: 20, totalElements: 0 })),
       http.post('*/api/v1/auth/reissue', () => new HttpResponse(null, { status: 401 })),
       http.get('*/api/v1/members/me', () =>
         HttpResponse.json({ id: 1, email: 'kim@example.com', nickname: '골키퍼', phone: null }),

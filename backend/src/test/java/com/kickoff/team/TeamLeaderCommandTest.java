@@ -2,9 +2,16 @@ package com.kickoff.team;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.kickoff.post.domain.FeePolicy;
+import com.kickoff.post.domain.MatchPost;
+import com.kickoff.stadium.domain.Stadium;
+import com.kickoff.stadium.domain.StadiumSource;
+import com.kickoff.stadium.domain.Surface;
 import com.kickoff.team.domain.SkillLevel;
 import com.kickoff.team.domain.Team;
 import com.kickoff.team.domain.TeamRole;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -126,6 +133,21 @@ class TeamLeaderCommandTest extends TeamTestSupport {
         assertThat(teams.findAll()).extracting(Team::getId).containsExactly(other.getId());
         assertThat(teamMembers.count()).isOne();
         assertThat(call(HttpMethod.GET, teamUri(), null, null)).hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void 팀을_지우면_그_팀의_모집글도_사라진다() {
+        var other = newTeam(outsiderId, "WXYZ6789");
+        var stadium = stadiums.save(new Stadium("손기정체육공원", "서울특별시 중구 손기정로 101", "서울 중구",
+                37.5555, 126.9666, Surface.UNKNOWN, StadiumSource.PUBLIC, "key-son"));
+        var matchAt = Instant.now().plus(2, ChronoUnit.DAYS);
+        matchPosts.save(new MatchPost(team, stadium, matchAt, 120, FeePolicy.NEGOTIABLE, null));
+        var kept = matchPosts.save(new MatchPost(other, stadium, matchAt, 120, FeePolicy.NEGOTIABLE, null));
+
+        var result = call(HttpMethod.DELETE, teamUri(), leaderId, null);
+
+        assertThat(result).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(matchPosts.findAll()).extracting(MatchPost::getId).containsExactly(kept.getId());
     }
 
     @Test

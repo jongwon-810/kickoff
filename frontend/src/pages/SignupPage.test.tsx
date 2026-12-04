@@ -50,7 +50,7 @@ describe('가입 화면', () => {
   beforeEach(() => {
     server.use(
       http.post('*/api/v1/auth/reissue', () => new HttpResponse(null, { status: 401 })),
-      http.get('*/api/v1/hello', () => HttpResponse.json({ message: 'hello' })),
+      http.get('*/api/v1/posts', () => HttpResponse.json({ items: [], page: 0, size: 20, totalElements: 0 })),
     )
   })
 

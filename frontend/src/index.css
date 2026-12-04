@@ -590,7 +590,7 @@ button.small {
 }
 
 /* 구장 찾기 */
-.stadium-page {
+.stadium-picker {
   display: grid;
   gap: 1rem;
   align-content: start;
@@ -614,7 +614,7 @@ button.small {
   font-weight: 700;
 }
 
-.stadium-page p {
+.stadium-picker p {
   margin: 0;
 }
 
@@ -735,4 +735,396 @@ button.stadium-item[aria-pressed='true'] {
   font-size: 0.875rem;
   font-weight: 700;
   color: var(--slate);
+}
+
+/* 모집글 목록 */
+.home-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-right: 1.25rem;
+}
+
+.write-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--yellow-ink);
+  background: var(--yellow);
+  border-radius: 50%;
+}
+
+.post-page {
+  display: grid;
+  gap: 1.5rem;
+  align-content: start;
+  padding-top: 1.25rem;
+}
+
+.post-page p {
+  margin: 0;
+}
+
+/* 날짜 줄: 가로로 밀어 넘긴다. 스크롤바는 숨기되 손가락·마우스 휠로 넘길 수 있다. */
+.date-strip {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0 -1.25rem;
+  padding: 0.25rem 1.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.date-strip::-webkit-scrollbar {
+  display: none;
+}
+
+button.date-chip {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  align-content: center;
+  gap: 0.125rem;
+  min-width: 3.25rem;
+  min-height: 4rem;
+  padding: 0.5rem 0;
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--sub);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+}
+
+button.date-chip strong {
+  font-size: 1.0625rem;
+  color: var(--ink);
+}
+
+button.date-chip-all {
+  min-width: 3.75rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+button.date-chip[aria-pressed='true'] {
+  color: #d6dbe0;
+  background: var(--slate);
+  border-color: var(--slate);
+}
+
+button.date-chip[aria-pressed='true'] strong,
+button.date-chip-all[aria-pressed='true'] {
+  color: var(--paper);
+}
+
+.summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.summary-text {
+  font-size: 0.875rem;
+  color: var(--sub);
+}
+
+button.filter-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  font-size: 0.875rem;
+  color: var(--slate);
+  background: var(--paper);
+  border: 1px solid var(--slate);
+  border-radius: 1.25rem;
+}
+
+button.filter-button[aria-expanded='true'] {
+  color: var(--paper);
+  background: var(--slate);
+}
+
+.filter-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  font-size: 0.75rem;
+  color: var(--yellow-ink);
+  background: var(--yellow);
+  border-radius: 999px;
+}
+
+/* 필터는 버튼 아래로 펼쳐진다. 처음 보일 때만 위에서 내려온다. */
+.filter-panel {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.25rem;
+  background: var(--panel);
+  border-radius: 1.25rem;
+  animation: filter-open 0.18s ease-out;
+}
+
+.filter-panel p {
+  margin: 0;
+}
+
+@keyframes filter-open {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filter-panel {
+    animation: none;
+  }
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+button.chip {
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--field-border);
+  border-radius: 1.25rem;
+}
+
+button.chip[aria-pressed='true'] {
+  font-weight: 700;
+  background: var(--yellow-soft);
+  border: 2px solid var(--slate);
+}
+
+.filter-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.filter-actions .text-button {
+  margin: 0;
+}
+
+.post-list {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.post-card {
+  display: grid;
+  gap: 0.25rem;
+  padding: 1.25rem;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.post-card-team {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.post-card-name {
+  font-size: 1.125rem;
+  font-weight: 900;
+}
+
+.post-card-fee {
+  flex: none;
+  padding: 0.125rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--yellow-ink);
+  background: var(--yellow-soft);
+  border-radius: 999px;
+}
+
+.post-card-sub {
+  font-size: 0.875rem;
+  color: var(--sub);
+}
+
+.post-card-time {
+  margin-top: 0.5rem;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+/* 모집글 상세 */
+.post-detail {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+
+.post-detail p,
+.post-detail h2 {
+  margin: 0;
+}
+
+.team-link {
+  justify-self: start;
+  font-weight: 700;
+  color: var(--slate);
+}
+
+.trust-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+  color: var(--sub);
+}
+
+.trust-manner {
+  font-size: 1.5rem;
+  font-weight: 900;
+  color: var(--ink);
+}
+
+.info-list {
+  display: grid;
+  grid-template-columns: 3.5rem 1fr;
+  gap: 0.5rem 0.75rem;
+  margin: 0;
+}
+
+.info-list dt {
+  font-size: 0.875rem;
+  color: var(--sub);
+}
+
+.info-list dd {
+  display: grid;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.info-strong {
+  font-weight: 700;
+}
+
+.info-sub {
+  font-size: 0.875rem;
+  color: var(--sub);
+}
+
+.info-note {
+  white-space: pre-line;
+}
+
+.post-actions {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.manage-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+/* 모집글 작성·수정 */
+.field-label {
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.field-value {
+  margin: 0;
+  font-weight: 700;
+}
+
+.date-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.date-row .field {
+  min-width: 0;
+}
+
+.field textarea {
+  width: 100%;
+  padding: 0.75rem 0.875rem;
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--field-border);
+  border-radius: 0.875rem;
+  resize: vertical;
+}
+
+.field textarea[aria-invalid='true'],
+.field input[type='date'][aria-invalid='true'],
+.field input[type='time'][aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.picked-box,
+.stadium-finder {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+
+.stadium-finder p {
+  margin: 0;
+}
+
+.picked-stadium {
+  display: grid;
+  padding: 0.875rem 1rem;
+  color: var(--sub);
+  background: var(--panel);
+  border-radius: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.picked-stadium strong {
+  color: var(--ink);
+}
+
+.picked-stadium span {
+  font-size: 0.875rem;
+}
+
+/* 작성·수정 폼은 칸이 많아 간격을 넓힌다. */
+.form.post-form {
+  gap: 1.5rem;
+}
+
+.form.post-form .field {
+  gap: 0.5rem;
+}
+
+/* 비용 분담은 선택지가 넷이라 두 줄로 놓는다. */
+.fee-field .skill-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
