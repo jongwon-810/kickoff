@@ -24,6 +24,14 @@ public interface MatchPostRepository extends JpaRepository<MatchPost, Long> {
     @Query("select p from MatchPost p where p.id = :id")
     Optional<MatchPost> findByIdForUpdate(long id);
 
+    /**
+     * 팀의 글을 모두 잠그고 읽는다. 팀을 지우기 전에 불러, 같은 때에 들어오는 신청이 글 잠금에서 기다렸다가
+     * 사라진 글을 만나게 하고, 이미 들어온 신청은 커밋될 때까지 기다려 함께 지우게 한다.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from MatchPost p where p.hostTeam.id = :teamId")
+    List<MatchPost> findAllByHostTeamIdForUpdate(long teamId);
+
     /** 팀을 지우기 전에 그 팀의 글을 지운다(FK). */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from MatchPost p where p.hostTeam.id = :teamId")

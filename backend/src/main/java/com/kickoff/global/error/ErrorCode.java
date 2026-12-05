@@ -25,7 +25,13 @@ public enum ErrorCode {
     TARGET_PHONE_REQUIRED(HttpStatus.CONFLICT, "전화번호가 없는 팀원에게는 위임할 수 없습니다."),
     LEADER_CANNOT_LEAVE(HttpStatus.CONFLICT, "팀장은 위임한 뒤에 나갈 수 있습니다."),
 
-    POST_NOT_OPEN(HttpStatus.CONFLICT, "모집 중인 글만 고치거나 지울 수 있습니다.");
+    POST_NOT_OPEN(HttpStatus.CONFLICT, "모집 중인 글이 아닙니다."),
+    POST_HAS_PENDING_REQUESTS(HttpStatus.CONFLICT, "대기 중인 신청이 있으면 일시·진행 시간·구장을 바꿀 수 없습니다."),
+
+    OWN_POST_REQUEST(HttpStatus.CONFLICT, "우리 팀의 글에는 신청할 수 없습니다."),
+    ALREADY_REQUESTED(HttpStatus.CONFLICT, "이미 신청한 글입니다."),
+    REQUEST_REJECTED(HttpStatus.CONFLICT, "거절된 신청은 다시 낼 수 없습니다."),
+    REQUEST_NOT_PENDING(HttpStatus.CONFLICT, "대기 중인 신청이 아닙니다.");
 
     private final HttpStatus status;
     private final String message;

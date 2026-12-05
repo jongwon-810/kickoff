@@ -1,0 +1,228 @@
+package com.kickoff.request;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.kickoff.post.domain.MatchPost;
+import com.kickoff.stadium.domain.Stadium;
+import com.kickoff.team.domain.SkillLevel;
+import com.kickoff.team.domain.Team;
+import com.kickoff.team.domain.TeamRole;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+
+/** 글의 신청 목록(주최 팀의 팀장·운영진)과 팀이 보낸 신청 목록(그 팀의 팀장·운영진). */
+class RequestListTest extends RequestTestSupport {
+
+    @Autowired
+    EntityManagerFactory entityManagerFactory;
+
+    long hostLeaderId;
+    long hostManagerId;
+    long hostMemberId;
+    long outsiderId;
+    Team host;
+    Stadium stadium;
+    MatchPost post;
+    int seq;
+
+    @BeforeEach
+    void 글을_준비한다() {
+        hostLeaderId = signup("jung@example.com", "정주최", "01044443333");
+        hostManagerId = signup("han@example.com", "한운영", "01022221111");
+        hostMemberId = signup("choi@example.com", "최멤버", "01077776666");
+        outsiderId = signup("park@example.com", "박감독", "01055556666");
+        host = newTeam(hostLeaderId, "FC 주최", "서울 중구", SkillLevel.ADVANCED, "WXYZ2345");
+        addMember(host, hostManagerId, TeamRole.MANAGER);
+        addMember(host, hostMemberId, TeamRole.MEMBER);
+        stadium = newStadium();
+        post = newPost(host, stadium, inHours(48));
+    }
+
+    /** 팀장 한 명짜리 신청 팀을 만든다. */
+    private Team applicantTeam(String name) {
+        var n = ++seq;
+        var leader = signup("leader" + n + "@example.com", "팀장" + n, "0107000" + String.format("%04d", n));
+        return newTeam(leader, name, "서울 마포구", SkillLevel.INTERMEDIATE, "CODE" + String.format("%04d", n));
+    }
+
+    private long leaderOf(Team team) {
+        return teamMembers.findAll().stream()
+                .filter(tm -> tm.getTeam().getId().equals(team.getId()) && tm.getRole() == TeamRole.LEADER)
+                .findFirst().orElseThrow().getMember().getId();
+    }
+
+    private MvcTestResult postRequests(Long caller) {
+        return call(HttpMethod.GET, "/api/v1/posts/" + post.getId() + "/requests", caller, null);
+    }
+
+    private MvcTestResult teamRequests(Long caller, Team team, String query) {
+        return call(HttpMethod.GET, "/api/v1/teams/" + team.getId() + "/requests" + query, caller, null);
+    }
+
+    // ---- 글의 신청 목록 ----
+
+    @Test
+    void 주최_팀의_팀장과_운영진은_글의_신청_목록을_최신순으로_본다() {
+        var first = applicantTeam("FC 일번");
+        var second = applicantTeam("FC 이번");
+        newRequest(post, first);
+        newRequest(post, second);
+        setReputation(second, 9, 2, 1, 0);
+
+        for (var caller : new long[] {hostLeaderId, hostManagerId}) {
+            var result = postRequests(caller);
+
+            assertThat(result).hasStatusOk();
+            assertThat(result).bodyJson().extractingPath("$.length()").isEqualTo(2);
+            assertThat(result).bodyJson().extractingPath("$[0].applicant.name").isEqualTo("FC 이번");
+            assertThat(result).bodyJson().extractingPath("$[0].applicant.mannerScore").isEqualTo(4.5);
+            assertThat(result).bodyJson().extractingPath("$[0].applicant.lateCancelCount").isEqualTo(1);
+            assertThat(result).bodyJson().extractingPath("$[0].status").isEqualTo("PENDING");
+            assertThat(result).bodyJson().extractingPath("$[0].post.id").isEqualTo(post.getId().intValue());
+            assertThat(result).bodyJson().extractingPath("$[1].applicant.name").isEqualTo("FC 일번");
+            assertThat(result).bodyText().doesNotContain("0107000").doesNotContain("CODE0").doesNotContain("inviteCode");
+        }
+    }
+
+    @Test
+    void 멤버와_다른_팀과_신청한_팀은_글의_신청_목록을_볼_수_없다() {
+        var applicant = applicantTeam("FC 일번");
+        newRequest(post, applicant);
+
+        assertThat(postRequests(hostMemberId)).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(postRequests(outsiderId)).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(postRequests(leaderOf(applicant))).hasStatus(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    void 글의_신청_목록은_비로그인이면_401이고_없는_글이면_404이다() {
+        assertThat(postRequests(null)).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(call(HttpMethod.GET, "/api/v1/posts/999999/requests", hostLeaderId, null))
+                .hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    // ---- 팀이 보낸 신청 ----
+
+    @Test
+    void 팀의_팀장과_운영진은_보낸_신청을_최신순으로_본다() {
+        var applicant = applicantTeam("FC 일번");
+        var manager = signup("manager@example.com", "신청운영", "01088887777");
+        addMember(applicant, manager, TeamRole.MANAGER);
+        var otherHost = newTeam(signup("other@example.com", "기타주최", "01033332222"), "FC 기타", "서울 강남구",
+                SkillLevel.BEGINNER, "OTHR2345");
+        var otherPost = newPost(otherHost, newStadium("연희구장", "서울 서대문구", 37.5791, 126.9368), inHours(72));
+        newRequest(post, applicant);
+        newRequest(otherPost, applicant);
+        // 다른 팀의 신청은 섞이지 않는다.
+        newRequest(otherPost, applicantTeam("FC 이번"));
+
+        for (var caller : new long[] {leaderOf(applicant), manager}) {
+            var result = teamRequests(caller, applicant, "");
+
+            assertThat(result).hasStatusOk();
+            assertThat(result).bodyJson().extractingPath("$.totalElements").isEqualTo(2);
+            assertThat(result).bodyJson().extractingPath("$.items[0].post.id").isEqualTo(otherPost.getId().intValue());
+            assertThat(result).bodyJson().extractingPath("$.items[1].post.id").isEqualTo(post.getId().intValue());
+            assertThat(result).bodyJson().extractingPath("$.items[0].post.host.name").isEqualTo("FC 기타");
+        }
+    }
+
+    @Test
+    void 멤버와_다른_팀_사람은_보낸_신청을_볼_수_없고_비로그인은_401이다() {
+        var applicant = applicantTeam("FC 일번");
+        var member = signup("member@example.com", "신청멤버", "01066665555");
+        addMember(applicant, member, TeamRole.MEMBER);
+
+        assertThat(teamRequests(member, applicant, "")).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(teamRequests(outsiderId, applicant, "")).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(teamRequests(hostLeaderId, applicant, "")).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(teamRequests(null, applicant, "")).hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"?page=-1", "?size=0", "?size=51"})
+    void 페이지_값이_올바르지_않으면_400이다(String query) {
+        var applicant = applicantTeam("FC 일번");
+
+        assertThat(teamRequests(leaderOf(applicant), applicant, query)).hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void 보낸_신청은_페이지로_나뉜다() {
+        var applicant = applicantTeam("FC 일번");
+        for (int i = 0; i < 3; i++) {
+            var otherHost = applicantTeam("주최" + i);
+            newRequest(newPost(otherHost, stadium, inHours(10 + i)), applicant);
+        }
+
+        var result = teamRequests(leaderOf(applicant), applicant, "?size=2&page=1");
+
+        assertThat(result).hasStatusOk();
+        assertThat(result).bodyJson().extractingPath("$.items.length()").isEqualTo(1);
+        assertThat(result).bodyJson().extractingPath("$.totalElements").isEqualTo(3);
+        assertThat(result).bodyJson().extractingPath("$.page").isEqualTo(1);
+    }
+
+    // ---- 조회 횟수 ----
+
+    @Test
+    void 신청이_늘어도_글의_신청_목록_조회_횟수는_늘지_않는다() {
+        addApplicantsTo(post, 1);
+        var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+
+        statistics.clear();
+        assertThat(postRequests(hostLeaderId)).hasStatusOk();
+        long withOne = statistics.getPrepareStatementCount();
+
+        addApplicantsTo(post, 4);
+        statistics.clear();
+        assertThat(postRequests(hostLeaderId)).hasStatusOk();
+        long withFive = statistics.getPrepareStatementCount();
+
+        assertThat(withFive).isEqualTo(withOne);
+    }
+
+    @Test
+    void 신청이_늘어도_보낸_신청_목록_조회_횟수는_늘지_않는다() {
+        var applicant = applicantTeam("FC 일번");
+        var caller = leaderOf(applicant);
+        sendRequests(applicant, 1);
+        var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+
+        statistics.clear();
+        assertThat(teamRequests(caller, applicant, "")).hasStatusOk();
+        long withOne = statistics.getPrepareStatementCount();
+
+        sendRequests(applicant, 4);
+        statistics.clear();
+        assertThat(teamRequests(caller, applicant, "")).hasStatusOk();
+        long withFive = statistics.getPrepareStatementCount();
+
+        assertThat(withFive).isEqualTo(withOne);
+    }
+
+    private void addApplicantsTo(MatchPost target, int count) {
+        for (int i = 0; i < count; i++) {
+            newRequest(target, applicantTeam("신청팀" + (seq + 1)));
+        }
+    }
+
+    /** 서로 다른 주최 팀·구장의 글마다 신청 하나씩을 보낸다. */
+    private void sendRequests(Team applicant, int count) {
+        for (int i = 0; i < count; i++) {
+            var otherHost = applicantTeam("주최팀" + (seq + 1));
+            var otherStadium = newStadium("구장" + seq, "서울 중구", 37.55 + seq * 0.0001, 126.97);
+            newRequest(newPost(otherHost, otherStadium, inHours(10 + seq)), applicant);
+        }
+    }
+}
