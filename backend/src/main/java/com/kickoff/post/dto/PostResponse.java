@@ -31,7 +31,7 @@ public record PostResponse(
     public record Host(Long id, String name, String region, SkillLevel skillLevel, Double mannerScore,
             int reviewCount, int noShowCount, int lateCancelCount) {
 
-        static Host from(Team team) {
+        public static Host from(Team team) {
             Double mannerScore = team.getReviewCount() == 0
                     ? null
                     : Math.round(team.getMannerScoreSum() * 100.0 / team.getReviewCount()) / 100.0;

@@ -1,0 +1,63 @@
+package com.kickoff.request.repository;
+
+import com.kickoff.request.domain.MatchRequest;
+import com.kickoff.request.domain.RequestStatus;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+
+public interface MatchRequestRepository extends JpaRepository<MatchRequest, Long> {
+
+    Optional<MatchRequest> findByPostIdAndApplicantTeamId(long postId, long applicantTeamId);
+
+    /** 글의 신청을 최신순으로, 응답에 필요한 신청 팀·글·글의 주최 팀·구장과 함께 읽는다(N+1 방지). */
+    @Query("""
+            select r from MatchRequest r
+            join fetch r.applicantTeam
+            join fetch r.post p join fetch p.hostTeam join fetch p.stadium
+            where p.id = :postId
+            order by r.createdAt desc, r.id desc""")
+    List<MatchRequest> findAllByPostIdWithTeams(long postId);
+
+    /** 팀이 보낸 신청을 최신순으로 한 페이지 읽는다. 연관은 위와 같이 함께 읽는다. */
+    @Query(value = """
+            select r from MatchRequest r
+            join fetch r.applicantTeam
+            join fetch r.post p join fetch p.hostTeam join fetch p.stadium
+            where r.applicantTeam.id = :teamId
+            order by r.createdAt desc, r.id desc""",
+            countQuery = "select count(r) from MatchRequest r where r.applicantTeam.id = :teamId")
+    Page<MatchRequest> findPageByApplicantTeamId(long teamId, Pageable pageable);
+
+    boolean existsByPostIdAndStatus(long postId, RequestStatus status);
+
+    /**
+     * 글의 대기 신청을 모두 거절 상태로 바꾼다. 영속성 컨텍스트를 비우지 않는다. 비우면 이미 읽은 글이 분리되어
+     * 뒤이은 상태 변경이 저장되지 않는다.
+     */
+    @Modifying
+    @Query("""
+            update MatchRequest r set r.status = com.kickoff.request.domain.RequestStatus.REJECTED
+            where r.post.id = :postId and r.status = com.kickoff.request.domain.RequestStatus.PENDING""")
+    int rejectPendingByPostId(long postId);
+
+    /** 팀을 지우기 전에 그 팀이 낸 신청을 지운다(FK). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from MatchRequest r where r.applicantTeam.id = :teamId")
+    void deleteAllByApplicantTeamId(long teamId);
+
+    /** 팀을 지우기 전에 그 팀의 글에 온 신청을 지운다(FK). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            delete from MatchRequest r
+            where r.post.id in (select p.id from MatchPost p where p.hostTeam.id = :teamId)""")
+    void deleteAllByHostTeamId(long teamId);
+
+    /** 글 id만 읽는다. 엔티티를 미리 읽으면 글을 잠근 뒤에도 옛 상태가 남는다. */
+    @Query("select r.post.id from MatchRequest r where r.id = :requestId")
+    Optional<Long> findPostIdById(long requestId);
+}

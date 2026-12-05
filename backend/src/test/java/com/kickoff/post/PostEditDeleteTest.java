@@ -5,10 +5,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.kickoff.post.domain.FeePolicy;
 import com.kickoff.post.domain.MatchPost;
 import com.kickoff.post.domain.PostStatus;
+import com.kickoff.request.domain.MatchRequest;
+import com.kickoff.request.domain.RequestStatus;
 import com.kickoff.stadium.domain.Stadium;
+import com.kickoff.team.domain.SkillLevel;
 import com.kickoff.team.domain.Team;
 import com.kickoff.team.domain.TeamRole;
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -227,5 +231,103 @@ class PostEditDeleteTest extends PostTestSupport {
 
         assertThat(call(HttpMethod.valueOf(method), "/api/v1/posts/999999", leaderId, body))
                 .hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    // ---- 신청이 있을 때 ----
+
+    int seq;
+
+    /** 다른 팀이 이 글에 낸 신청을 만든다. */
+    private MatchRequest requestFrom(RequestStatus status) {
+        var n = ++seq;
+        var applicantLeader = signup("applicant" + n + "@example.com", "신청장" + n,
+                "0108000" + String.format("%04d", n));
+        var applicant = newTeam(applicantLeader, "FC 신청" + n, "서울 강남구", SkillLevel.BEGINNER,
+                "APLC" + String.format("%04d", n));
+        var request = matchRequests.save(new MatchRequest(post, applicant, null));
+        if (status != RequestStatus.PENDING) {
+            jdbc.update("update match_request set status = ? where id = ?", status.name(), request.getId());
+        }
+        return request;
+    }
+
+    @Test
+    void 대기_신청이_있으면_일시와_진행_시간과_구장은_바꿀_수_없다() {
+        requestFrom(RequestStatus.PENDING);
+        var other = newStadium("연희구장", "서울 서대문구", 37.5791, 126.9368);
+        var bodies = List.of(
+                "{\"matchAt\":\"%s\"}".formatted(inHours(72)),
+                "{\"durationMin\":90}",
+                "{\"stadiumId\":%d}".formatted(other.getId()));
+
+        for (var body : bodies) {
+            var result = call(HttpMethod.PATCH, uri, leaderId, body);
+
+            assertThat(result).hasStatus(HttpStatus.CONFLICT);
+            assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("POST_HAS_PENDING_REQUESTS");
+        }
+        var after = saved();
+        assertThat(after.getMatchAt()).isEqualTo(matchAt);
+        assertThat(after.getDurationMin()).isEqualTo(120);
+        assertThat(after.getStadium().getId()).isEqualTo(stadium.getId());
+    }
+
+    @Test
+    void 대기_신청이_있어도_비용과_메모는_바꿀_수_있다() {
+        requestFrom(RequestStatus.PENDING);
+
+        var result = call(HttpMethod.PATCH, uri, leaderId, "{\"feePolicy\":\"HOST\",\"note\":\"바뀐 메모\"}");
+
+        assertThat(result).hasStatusOk();
+        assertThat(saved().getFeePolicy()).isEqualTo(FeePolicy.HOST);
+        assertThat(saved().getNote()).isEqualTo("바뀐 메모");
+    }
+
+    /** 수정 화면은 바뀌지 않은 항목도 함께 보내므로, 값이 바뀔 때만 막아야 한다. */
+    @Test
+    void 대기_신청이_있어도_바뀌지_않은_값을_함께_보낸_전체_수정은_비용만_바뀌면_통과한다() {
+        requestFrom(RequestStatus.PENDING);
+
+        var result = call(HttpMethod.PATCH, uri, leaderId, """
+                {"stadiumId":%d,"matchAt":"%s","durationMin":120,"feePolicy":"SPLIT","note":"처음 메모"}
+                """.formatted(stadium.getId(), matchAt));
+
+        assertThat(result).hasStatusOk();
+        assertThat(saved().getFeePolicy()).isEqualTo(FeePolicy.SPLIT);
+    }
+
+    @Test
+    void 취소되거나_거절된_신청만_있으면_일시를_바꿀_수_있다() {
+        requestFrom(RequestStatus.CANCELED);
+        requestFrom(RequestStatus.REJECTED);
+
+        var result = call(HttpMethod.PATCH, uri, leaderId, "{\"matchAt\":\"%s\"}".formatted(inHours(72)));
+
+        assertThat(result).hasStatusOk();
+    }
+
+    @Test
+    void 마감된_글은_대기_신청이_있어도_POST_NOT_OPEN이_먼저다() {
+        requestFrom(RequestStatus.PENDING);
+        markClosed();
+
+        var result = call(HttpMethod.PATCH, uri, leaderId, "{\"durationMin\":90}");
+
+        assertThat(result).hasStatus(HttpStatus.CONFLICT);
+        assertThat(result).bodyJson().extractingPath("$.code").isEqualTo("POST_NOT_OPEN");
+    }
+
+    @Test
+    void 글을_삭제하면_대기_신청은_거절되고_취소된_신청은_그대로다() {
+        var pending = requestFrom(RequestStatus.PENDING);
+        var canceled = requestFrom(RequestStatus.CANCELED);
+
+        assertThat(call(HttpMethod.DELETE, uri, leaderId, null)).hasStatus(HttpStatus.NO_CONTENT);
+
+        assertThat(matchRequests.findById(pending.getId()).orElseThrow().getStatus())
+                .isEqualTo(RequestStatus.REJECTED);
+        assertThat(matchRequests.findById(canceled.getId()).orElseThrow().getStatus())
+                .isEqualTo(RequestStatus.CANCELED);
+        assertThat(saved().getStatus()).isEqualTo(PostStatus.CANCELED);
     }
 }

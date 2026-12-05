@@ -7,6 +7,7 @@ import com.kickoff.member.service.MemberService;
 import com.kickoff.post.domain.FeePolicy;
 import com.kickoff.post.domain.MatchPost;
 import com.kickoff.post.repository.MatchPostRepository;
+import com.kickoff.request.repository.MatchRequestRepository;
 import com.kickoff.stadium.domain.Stadium;
 import com.kickoff.stadium.domain.StadiumSource;
 import com.kickoff.stadium.domain.Surface;
@@ -58,6 +59,9 @@ abstract class PostTestSupport {
     MatchPostRepository matchPosts;
 
     @Autowired
+    MatchRequestRepository matchRequests;
+
+    @Autowired
     MemberService memberService;
 
     @Autowired
@@ -66,10 +70,11 @@ abstract class PostTestSupport {
     @Autowired
     JdbcTemplate jdbc;
 
-    /** 외래 키 때문에 글 → 팀원 → 팀 → 구장 → 회원 순으로 지운다. */
+    /** 외래 키 때문에 신청 → 글 → 팀원 → 팀 → 구장 → 회원 순으로 지운다. */
     @BeforeEach
     @AfterEach
     void 데이터를_지운다() {
+        matchRequests.deleteAll();
         matchPosts.deleteAll();
         teamMembers.deleteAll();
         teams.deleteAll();

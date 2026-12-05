@@ -10,6 +10,9 @@ import com.kickoff.post.domain.PostSort;
 import com.kickoff.post.repository.MatchPostQueryRepository;
 import com.kickoff.post.repository.MatchPostRepository;
 import com.kickoff.post.repository.PostSearch;
+import com.kickoff.request.domain.RequestStatus;
+import com.kickoff.request.repository.MatchRequestRepository;
+import com.kickoff.stadium.domain.Stadium;
 import com.kickoff.stadium.repository.StadiumRepository;
 import com.kickoff.team.domain.TeamRole;
 import com.kickoff.team.repository.TeamMemberRepository;
@@ -39,14 +42,16 @@ public class PostService {
     private final TeamRepository teams;
     private final TeamMemberRepository teamMembers;
     private final StadiumRepository stadiums;
+    private final MatchRequestRepository requests;
 
     public PostService(MatchPostRepository posts, MatchPostQueryRepository postQueries, TeamRepository teams,
-            TeamMemberRepository teamMembers, StadiumRepository stadiums) {
+            TeamMemberRepository teamMembers, StadiumRepository stadiums, MatchRequestRepository requests) {
         this.posts = posts;
         this.postQueries = postQueries;
         this.teams = teams;
         this.teamMembers = teamMembers;
         this.stadiums = stadiums;
+        this.requests = requests;
     }
 
     /**
@@ -82,9 +87,11 @@ public class PostService {
                 ? post.getStadium()
                 : stadiums.findById(request.stadiumId()).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
         var matchAt = request.matchAt() == null ? post.getMatchAt() : request.matchAt();
+        int durationMin = request.durationMin() == null ? post.getDurationMin() : request.durationMin();
+        requireScheduleUnchangedWhilePending(post, stadium, matchAt, durationMin);
         requireFuture(matchAt);
         post.edit(stadium, matchAt,
-                request.durationMin() == null ? post.getDurationMin() : request.durationMin(),
+                durationMin,
                 request.feePolicy() == null ? post.getFeePolicy() : request.feePolicy(),
                 request.noteGiven() ? request.normalizedNote() : post.getNote());
         // 응답에 팀과 구장이 필요한데 트랜잭션 밖에서는 지연 로딩이 안 되므로 여기서 읽어 둔다.
@@ -96,7 +103,24 @@ public class PostService {
     /** 모집 중인 글을 삭제한다. 행은 남기고 상태만 CANCELED로 바꾼다. 시작 시각이 지난 글도 지울 수 있다. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void cancel(long memberId, long postId) {
-        lockOpenPostOfManager(memberId, postId).cancel();
+        var post = lockOpenPostOfManager(memberId, postId);
+        // 대기 신청이 닫힌 글에 남지 않게, 글을 잠근 채로 같은 트랜잭션에서 거절한다.
+        requests.rejectPendingByPostId(postId);
+        post.cancel();
+    }
+
+    /**
+     * 대기 신청이 있는 글은 일시·진행 시간·구장을 바꿀 수 없다(409). 신청한 팀이 보고 정한 조건이 바뀌면 안 되고,
+     * 수락할 때의 시간 겹침 검사가 이 값에 기대기 때문이다. 화면은 바뀌지 않은 항목도 함께 보내므로 값이 바뀔 때만 막는다.
+     */
+    private void requireScheduleUnchangedWhilePending(MatchPost post, Stadium stadium, Instant matchAt,
+            int durationMin) {
+        boolean changed = !stadium.getId().equals(post.getStadium().getId())
+                || !matchAt.equals(post.getMatchAt())
+                || durationMin != post.getDurationMin();
+        if (changed && requests.existsByPostIdAndStatus(post.getId(), RequestStatus.PENDING)) {
+            throw new BusinessException(ErrorCode.POST_HAS_PENDING_REQUESTS);
+        }
     }
 
     /**

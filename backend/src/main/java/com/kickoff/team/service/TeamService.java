@@ -4,6 +4,7 @@ import com.kickoff.global.error.BusinessException;
 import com.kickoff.global.error.ErrorCode;
 import com.kickoff.member.repository.MemberRepository;
 import com.kickoff.post.repository.MatchPostRepository;
+import com.kickoff.request.repository.MatchRequestRepository;
 import com.kickoff.team.domain.InviteCodes;
 import com.kickoff.team.domain.Team;
 import com.kickoff.team.domain.TeamMember;
@@ -27,13 +28,15 @@ public class TeamService {
     private final TeamMemberRepository teamMembers;
     private final MemberRepository members;
     private final MatchPostRepository matchPosts;
+    private final MatchRequestRepository matchRequests;
 
     public TeamService(TeamRepository teams, TeamMemberRepository teamMembers, MemberRepository members,
-            MatchPostRepository matchPosts) {
+            MatchPostRepository matchPosts, MatchRequestRepository matchRequests) {
         this.teams = teams;
         this.teamMembers = teamMembers;
         this.members = members;
         this.matchPosts = matchPosts;
+        this.matchRequests = matchRequests;
     }
 
     /**
@@ -112,7 +115,12 @@ public class TeamService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void delete(long memberId, long teamId) {
         lockAsLeader(memberId, teamId);
-        // 모집글이 팀을 참조한다(FK). 신청·경기가 생기면(PR 09, 10) 이 규칙을 다시 정한다.
+        // 모집글과 신청이 팀을 참조한다(FK). 경기가 생기면(PR 09-2) 이 규칙을 다시 정한다.
+        // 글을 먼저 잠근다: 같은 때에 들어오는 신청은 글 잠금에서 기다렸다가 사라진 글(404)을 만나고,
+        // 이미 들어온 신청은 커밋될 때까지 기다려 아래에서 함께 지워진다.
+        matchPosts.findAllByHostTeamIdForUpdate(teamId);
+        matchRequests.deleteAllByApplicantTeamId(teamId);
+        matchRequests.deleteAllByHostTeamId(teamId);
         matchPosts.deleteAllByHostTeamId(teamId);
         teamMembers.deleteAllByTeamId(teamId);
         teams.deleteById(teamId);
