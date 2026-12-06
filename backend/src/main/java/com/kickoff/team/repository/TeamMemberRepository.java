@@ -25,6 +25,16 @@ public interface TeamMemberRepository extends JpaRepository<TeamMember, Long> {
     @Query("delete from TeamMember tm where tm.team.id = :teamId")
     void deleteAllByTeamId(long teamId);
 
+    /** 팀에서의 내 역할만 읽는다(팀원이 아니면 비어 있다). */
+    @Query("select tm.role from TeamMember tm where tm.team.id = :teamId and tm.member.id = :memberId")
+    Optional<TeamRole> findRoleByTeamIdAndMemberId(long teamId, long memberId);
+
+    /** 팀의 팀장과 그 회원(닉네임·전화번호)을 읽는다. 가려진 팀처럼 팀장이 없으면 비어 있다. */
+    @Query("""
+            select tm from TeamMember tm join fetch tm.member
+            where tm.team.id = :teamId and tm.role = com.kickoff.team.domain.TeamRole.LEADER""")
+    Optional<TeamMember> findLeaderWithMember(long teamId);
+
     boolean existsByMemberIdAndRole(long memberId, TeamRole role);
 
     boolean existsByTeamIdAndMemberIdAndRoleIn(long teamId, long memberId, Collection<TeamRole> roles);

@@ -52,6 +52,29 @@ public class Game {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    @Column(nullable = false, length = 20)
+    private ResultStatus resultStatus;
+
+    /** 마지막으로 제안된 스코어. 이의가 나도 남겨 둔다. */
+    private Integer homeScore;
+
+    private Integer awayScore;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "result_proposed_by")
+    private Team resultProposedBy;
+
+    /** 72시간 자동 확정의 기준이 되는 마지막 제안 시각. */
+    private Instant resultProposedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "canceled_by_team_id")
+    private Team canceledBy;
+
+    private Instant canceledAt;
+
     protected Game() {
     }
 
@@ -63,6 +86,50 @@ public class Game {
         this.endAt = post.endsAt();
         this.status = GameStatus.SCHEDULED;
         this.createdAt = Instant.now();
+        this.resultStatus = ResultStatus.NONE;
+    }
+
+    /** 시작 전의 예정 경기만 취소할 수 있다. 시작 시각 정각부터는 취소할 수 없다. */
+    public boolean isCancelable(Instant now) {
+        return status == GameStatus.SCHEDULED && now.isBefore(matchAt);
+    }
+
+    /** 종료 시각 이후의 예정 경기에서, 아직 제안이 없거나 이의가 난 때만 스코어를 낼 수 있다. */
+    public boolean isResultProposable(Instant now) {
+        return status == GameStatus.SCHEDULED && !now.isBefore(endAt)
+                && (resultStatus == ResultStatus.NONE || resultStatus == ResultStatus.DISPUTED);
+    }
+
+    /** 제안된 스코어가 있는 예정 경기만 확인하거나 이의를 낼 수 있다. */
+    public boolean isResultConfirmable() {
+        return status == GameStatus.SCHEDULED && resultStatus == ResultStatus.PROPOSED;
+    }
+
+    /** 취소한다. 취소한 팀과 시각을 남기고, 글과 신청은 건드리지 않는다. 호출 전에 isCancelable로 확인한다. */
+    public void cancel(Team by, Instant now) {
+        this.status = GameStatus.CANCELED;
+        this.canceledBy = by;
+        this.canceledAt = now;
+    }
+
+    /** 스코어를 제안한다(처음이든 이의 뒤의 재제안이든). 호출 전에 isResultProposable로 확인한다. */
+    public void propose(Team by, int homeScore, int awayScore, Instant now) {
+        this.resultStatus = ResultStatus.PROPOSED;
+        this.homeScore = homeScore;
+        this.awayScore = awayScore;
+        this.resultProposedBy = by;
+        this.resultProposedAt = now;
+    }
+
+    /** 제안된 스코어를 확정한다. 경기도 끝난 것으로 본다. */
+    public void confirm() {
+        this.resultStatus = ResultStatus.CONFIRMED;
+        this.status = GameStatus.FINISHED;
+    }
+
+    /** 제안된 스코어에 이의를 낸다. 점수는 남겨 "이의가 제기된 스코어"로 보여 준다. */
+    public void dispute() {
+        this.resultStatus = ResultStatus.DISPUTED;
     }
 
     public Long getId() {
@@ -95,5 +162,33 @@ public class Game {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public ResultStatus getResultStatus() {
+        return resultStatus;
+    }
+
+    public Integer getHomeScore() {
+        return homeScore;
+    }
+
+    public Integer getAwayScore() {
+        return awayScore;
+    }
+
+    public Team getResultProposedBy() {
+        return resultProposedBy;
+    }
+
+    public Instant getResultProposedAt() {
+        return resultProposedAt;
+    }
+
+    public Team getCanceledBy() {
+        return canceledBy;
+    }
+
+    public Instant getCanceledAt() {
+        return canceledAt;
     }
 }

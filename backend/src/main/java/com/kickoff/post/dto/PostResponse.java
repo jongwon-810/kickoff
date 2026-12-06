@@ -43,7 +43,7 @@ public record PostResponse(
     public record StadiumInfo(Long id, String name, String address, String region, double latitude,
             double longitude) {
 
-        static StadiumInfo from(Stadium stadium) {
+        public static StadiumInfo from(Stadium stadium) {
             return new StadiumInfo(stadium.getId(), stadium.getName(), stadium.getAddress(), stadium.getRegion(),
                     stadium.getLatitude(), stadium.getLongitude());
         }

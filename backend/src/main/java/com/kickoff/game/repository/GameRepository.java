@@ -1,8 +1,16 @@
 package com.kickoff.game.repository;
 
 import com.kickoff.game.domain.Game;
+import com.kickoff.game.domain.GameStatus;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
 public interface GameRepository extends JpaRepository<Game, Long> {
@@ -28,4 +36,47 @@ public interface GameRepository extends JpaRepository<Game, Long> {
     /** 팀이 상태와 관계없이 경기를 한 번이라도 가졌는지. 가졌다면 팀을 지우지 않고 가린다. */
     @Query("select count(g) > 0 from Game g where g.homeTeam.id = :teamId or g.awayTeam.id = :teamId")
     boolean existsByTeamId(long teamId);
+
+    /**
+     * 팀(홈이든 원정이든)의 경기를 상태별로 한 페이지 읽는다. 응답에 필요한 두 팀, 글, 구장을 함께 읽어
+     * 경기 수만큼 쿼리가 늘지 않게 한다(N+1 방지). 정렬은 Pageable이 정한다.
+     */
+    @Query(value = """
+            select g from Game g
+            join fetch g.homeTeam
+            join fetch g.awayTeam
+            join fetch g.post p join fetch p.stadium
+            where (g.homeTeam.id = :teamId or g.awayTeam.id = :teamId) and g.status in :statuses""",
+            countQuery = """
+            select count(g) from Game g
+            where (g.homeTeam.id = :teamId or g.awayTeam.id = :teamId) and g.status in :statuses""")
+    Page<Game> findPageByTeamId(long teamId, Collection<GameStatus> statuses, Pageable pageable);
+
+    /** 상세와 응답 변환에 필요한 두 팀, 글, 구장, 제안·취소 팀을 한 번에 읽는다(트랜잭션 밖에서는 지연 로딩이 안 된다). */
+    @Query("""
+            select g from Game g
+            join fetch g.homeTeam
+            join fetch g.awayTeam
+            join fetch g.post p join fetch p.stadium
+            left join fetch g.resultProposedBy
+            left join fetch g.canceledBy
+            where g.id = :id""")
+    Optional<Game> findDetailById(long id);
+
+    /**
+     * 경기 행을 잠그고 읽는다. 취소·스코어 제안·확인·이의·자동 확정이 같은 경기에서 차례로 처리되게 한다.
+     * 연관은 함께 읽지 않는다(팀·글은 필요할 때 읽는다).
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select g from Game g where g.id = :id")
+    Optional<Game> findByIdForUpdate(long id);
+
+    /** 제안 시각이 threshold 이전인 PROPOSED 예정 경기의 id를 오래된 순으로 읽는다. 자동 확정이 건별로 잠그고 처리한다. */
+    @Query("""
+            select g.id from Game g
+            where g.status = com.kickoff.game.domain.GameStatus.SCHEDULED
+              and g.resultStatus = com.kickoff.game.domain.ResultStatus.PROPOSED
+              and g.resultProposedAt <= :threshold
+            order by g.resultProposedAt, g.id""")
+    List<Long> findAutoConfirmIds(Instant threshold, Pageable pageable);
 }

@@ -7,18 +7,19 @@ import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { MePage } from './pages/MePage'
 import { NotFoundPage } from './pages/NotFoundPage'
-import { PlaceholderPage } from './pages/PlaceholderPage'
 import { PostDetailPage } from './pages/PostDetailPage'
 import { PostCreatePage, PostEditPage } from './pages/PostFormPage'
 import { RequestsPage } from './pages/RequestsPage'
 import { SignupPage } from './pages/SignupPage'
+import { GameDetailPage } from './pages/GameDetailPage'
+import { GamesPage } from './pages/GamesPage'
 import { StadiumsPage } from './pages/StadiumsPage'
 import { TeamCreatePage } from './pages/TeamCreatePage'
 import { TeamDetailPage } from './pages/TeamDetailPage'
 import { TeamEditPage } from './pages/TeamEditPage'
 import { TeamStartPage } from './pages/TeamStartPage'
 
-/** 화면 주소 목록. 아직 만들지 않은 화면은 PlaceholderPage로 둔다. */
+/** 화면 주소 목록. */
 export const routes: RouteObject[] = [
   {
     path: '/',
@@ -26,7 +27,6 @@ export const routes: RouteObject[] = [
     errorElement: <ErrorPage />,
     children: [
       { index: true, element: <HomePage /> },
-      { path: 'games', element: <PlaceholderPage title="경기" /> },
       { path: 'stadiums', element: <StadiumsPage /> },
       { path: 'posts/:postId', element: <PostDetailPage /> },
       { path: 'teams/:teamId', element: <TeamDetailPage /> },
@@ -34,6 +34,8 @@ export const routes: RouteObject[] = [
         element: <RequireAuth />,
         children: [
           { path: 'requests', element: <RequestsPage /> },
+          { path: 'games', element: <GamesPage /> },
+          { path: 'games/:gameId', element: <GameDetailPage /> },
           { path: 'me', element: <MePage /> },
           { path: 'posts/new', element: <PostCreatePage />, handle: { hideNav: true } },
           { path: 'posts/:postId/edit', element: <PostEditPage />, handle: { hideNav: true } },

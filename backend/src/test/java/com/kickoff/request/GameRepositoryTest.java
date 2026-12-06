@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.kickoff.game.domain.GameStatus;
+import com.kickoff.game.domain.ResultStatus;
 import com.kickoff.team.domain.Team;
 import java.time.Duration;
 import java.time.Instant;
@@ -44,6 +45,13 @@ class GameRepositoryTest extends RequestTestSupport {
         assertThat(found.getEndAt()).isEqualTo(plusMinutes(start, 120));
         assertThat(found.getStatus()).isEqualTo(GameStatus.SCHEDULED);
         assertThat(found.getCreatedAt()).isNotNull();
+        assertThat(found.getResultStatus()).isEqualTo(ResultStatus.NONE);
+        assertThat(found.getHomeScore()).isNull();
+        assertThat(found.getAwayScore()).isNull();
+        assertThat(found.getResultProposedBy()).isNull();
+        assertThat(found.getResultProposedAt()).isNull();
+        assertThat(found.getCanceledBy()).isNull();
+        assertThat(found.getCanceledAt()).isNull();
     }
 
     @Test

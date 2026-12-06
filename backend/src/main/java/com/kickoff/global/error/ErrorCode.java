@@ -34,7 +34,13 @@ public enum ErrorCode {
     OWN_POST_REQUEST(HttpStatus.CONFLICT, "우리 팀의 글에는 신청할 수 없습니다."),
     ALREADY_REQUESTED(HttpStatus.CONFLICT, "이미 신청한 글입니다."),
     REQUEST_REJECTED(HttpStatus.CONFLICT, "거절된 신청은 다시 낼 수 없습니다."),
-    REQUEST_NOT_PENDING(HttpStatus.CONFLICT, "대기 중인 신청이 아닙니다.");
+    REQUEST_NOT_PENDING(HttpStatus.CONFLICT, "대기 중인 신청이 아닙니다."),
+
+    GAME_NOT_SCHEDULED(HttpStatus.CONFLICT, "예정된 경기가 아닙니다."),
+    GAME_ALREADY_STARTED(HttpStatus.CONFLICT, "이미 시작한 경기는 취소할 수 없습니다."),
+    GAME_NOT_ENDED(HttpStatus.CONFLICT, "경기가 끝난 뒤에 스코어를 입력할 수 있습니다."),
+    RESULT_NOT_PROPOSABLE(HttpStatus.CONFLICT, "지금은 스코어를 입력할 수 없습니다."),
+    RESULT_NOT_PROPOSED(HttpStatus.CONFLICT, "확인할 스코어가 없습니다.");
 
     private final HttpStatus status;
     private final String message;

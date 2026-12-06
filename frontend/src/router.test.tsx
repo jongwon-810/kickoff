@@ -20,9 +20,16 @@ describe('라우팅', () => {
     )
   })
 
+  function logIn() {
+    server.use(
+      http.post('*/api/v1/auth/reissue', () =>
+        HttpResponse.json({ accessToken: fakeToken('1'), expiresIn: 1800 }),
+      ),
+    )
+  }
+
   it.each([
     ['/', '모집글'],
-    ['/games', '경기'],
     ['/login', LOGIN_HEADING],
     ['/signup', SIGNUP_HEADING],
   ])('%s 화면을 보여준다', async (path, title) => {
@@ -49,6 +56,20 @@ describe('라우팅', () => {
     expect(await screen.findByRole('heading', { level: 1, name: '신청' })).toBeInTheDocument()
   })
 
+  it('로그인하지 않고 /games로 가면 로그인 화면으로 보낸다', async () => {
+    renderRoute('/games')
+
+    expect(await screen.findByRole('heading', { level: 1, name: LOGIN_HEADING })).toBeInTheDocument()
+  })
+
+  it('로그인하면 /games 화면을 보여준다', async () => {
+    logIn()
+
+    renderRoute('/games')
+
+    expect(await screen.findByRole('heading', { level: 1, name: '경기' })).toBeInTheDocument()
+  })
+
   it('로그인하면 /me 화면을 보여준다', async () => {
     server.use(
       http.post('*/api/v1/auth/reissue', () =>
@@ -62,6 +83,7 @@ describe('라우팅', () => {
   })
 
   it('하단 메뉴로 화면을 이동한다', async () => {
+    logIn()
     renderRoute('/')
 
     await userEvent.click(screen.getByRole('link', { name: '경기' }))
@@ -70,6 +92,7 @@ describe('라우팅', () => {
   })
 
   it('하단 메뉴는 장식 아이콘과 글자로 보이고, 지금 화면을 표시한다', async () => {
+    logIn()
     renderRoute('/games')
     const menu = await screen.findByRole('navigation', { name: '주 메뉴' })
 

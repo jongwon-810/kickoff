@@ -5,6 +5,7 @@ import { useApply, useCancelRequest, useMyPostRequests, type MatchRequest } from
 import { useMyTeams, type MyTeam } from '../api/team'
 import { useSession } from '../api/useSession'
 import { isManager, MESSAGE_MAX, messageError, STATUS_LABELS } from '../pages/requestRules'
+import { AcceptedNote } from './AcceptedNote'
 import { ConfirmPanel } from './ConfirmPanel'
 import { LoadError } from './LoadError'
 
@@ -118,7 +119,7 @@ function SentRequest({ request }: { request: MatchRequest }) {
         </span>
       </div>
       {request.message && <p className="info-note">{request.message}</p>}
-      {request.status === 'ACCEPTED' && <p role="status">경기가 확정됐어요.</p>}
+      {request.status === 'ACCEPTED' && <AcceptedNote />}
       {request.status === 'REJECTED' && <p className="hint">이 글에는 다시 신청할 수 없어요.</p>}
       {request.status === 'PENDING' && !confirming && (
         <button type="button" className="secondary small" onClick={() => setConfirming(true)}>
