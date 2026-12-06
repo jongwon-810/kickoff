@@ -1195,3 +1195,125 @@ button.chip[aria-pressed='true'] {
 .requests-page p {
   margin: 0;
 }
+
+/* 신청 화면: 팀 칩, 탭, 경기별 묶음 */
+.team-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.team-chips .chip {
+  min-height: 2.75rem;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 0.25rem;
+  background: var(--panel);
+  border-radius: 0.875rem;
+}
+
+.segmented button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  color: var(--sub);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
+}
+
+.segmented button[aria-selected='true'] {
+  color: var(--ink);
+  background: var(--paper);
+  border-color: var(--line);
+}
+
+.count-badge {
+  min-width: 1.25rem;
+  padding: 0 0.375rem;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  color: var(--yellow-ink);
+  background: var(--yellow);
+  border-radius: 0.625rem;
+}
+
+.request-panel {
+  display: grid;
+  gap: 1.25rem;
+  align-content: start;
+}
+
+.request-panel > p {
+  margin: 0;
+}
+
+.game-group {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.game-head {
+  display: grid;
+  padding: 0.75rem 1rem;
+  color: var(--ink);
+  background: var(--panel);
+  border-radius: 0.875rem;
+  text-decoration: none;
+}
+
+.game-head h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.game-head span {
+  font-size: 0.875rem;
+  color: var(--sub);
+}
+
+.applicant-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.applicant {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.875rem 0.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.applicant:first-child {
+  border-top: 0;
+}
+
+.applicant p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.applicant-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.applicant-head .team-link {
+  font-size: 1.0625rem;
+}
+
+.applicant-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}

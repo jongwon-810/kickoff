@@ -456,9 +456,10 @@ describe('모집글 상세 - 받은 신청', () => {
     expect(await screen.findByRole('heading', { name: '받은 신청 1건' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '새벽FC' })).toHaveAttribute('href', '/teams/20')
     expect(screen.getByText('서울 강남구 · 상급')).toBeInTheDocument()
-    expect(screen.getByText('매너 4.2 (8건) · 노쇼 0 · 당일 취소 1')).toBeInTheDocument()
+    expect(screen.getByText('매너 4.2 · 노쇼 0')).toBeInTheDocument()
     expect(screen.getByText('잘 부탁드려요')).toBeInTheDocument()
-    expect(screen.getByText('대기 중')).toBeInTheDocument()
+    // 대기 중인 신청은 상태 이름 대신 수락·거절 버튼이 보인다.
+    expect(screen.getByRole('button', { name: '수락' })).toBeInTheDocument()
     expect(screen.queryByText('취소FC')).not.toBeInTheDocument()
   })
 
@@ -488,7 +489,7 @@ describe('모집글 상세 - 받은 신청', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: '수락' }))
     const panel = screen.getByRole('alertdialog', { name: '새벽FC의 신청을 수락할까요?' })
-    expect(panel).toHaveTextContent('다른 대기 신청은 모두 거절돼요.')
+    expect(panel).toHaveAccessibleDescription('경기가 확정되고 다른 신청은 거절돼요.')
     await userEvent.click(within(panel).getByRole('button', { name: '수락' }))
 
     expect(await screen.findByText('경기가 확정됐어요.')).toBeInTheDocument()

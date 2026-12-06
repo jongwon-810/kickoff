@@ -46,7 +46,7 @@ describe('라우팅', () => {
 
     renderRoute('/requests')
 
-    expect(await screen.findByRole('heading', { level: 1, name: '보낸 신청' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: '신청' })).toBeInTheDocument()
   })
 
   it('로그인하면 /me 화면을 보여준다', async () => {

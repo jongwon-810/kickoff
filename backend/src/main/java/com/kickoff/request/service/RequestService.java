@@ -170,6 +170,19 @@ public class RequestService {
     }
 
     /**
+     * 주최 팀의 팀장·운영진이 그 팀의 글들에 온 신청을 한 번에 본다(대기 중 먼저, 그다음 최신순).
+     * 한 글씩 열지 않고도 처리할 신청을 모아 보는 용도다. 페이지 값이 올바르지 않으면 INVALID_INPUT이다.
+     */
+    @Transactional(readOnly = true)
+    public Page<MatchRequest> listReceivedForTeam(long memberId, long teamId, int page, int size) {
+        requireManager(memberId, teamId);
+        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        return requests.findPageReceivedByHostTeamId(teamId, PageRequest.of(page, size));
+    }
+
+    /**
      * 신청의 글을 잠근 뒤 신청을 읽는다. 신청 id로는 글 id만 먼저 읽어(엔티티는 읽지 않음) 잠금을 기다리는 동안
      * 먼저 끝난 요청의 결과가 잠근 뒤의 조회에 보이게 한다. 없는 신청은 404이다.
      */

@@ -173,6 +173,89 @@ class RequestListTest extends RequestTestSupport {
                 .hasStatus(HttpStatus.NOT_FOUND);
     }
 
+    // ---- 팀이 받은 신청 ----
+
+    private MvcTestResult received(Long caller, Team team, String query) {
+        return call(HttpMethod.GET, "/api/v1/teams/" + team.getId() + "/requests/received" + query, caller, null);
+    }
+
+    @Test
+    void 주최_팀의_팀장과_운영진은_팀의_모든_글에_온_신청을_대기_중_먼저_최신순으로_본다() {
+        var secondPost = newPost(host, newStadium("연희구장", "서울 서대문구", 37.5791, 126.9368), inHours(72));
+        var accepted = newRequest(post, applicantTeam("FC 수락"));
+        var oldPending = newRequest(post, applicantTeam("FC 먼저"));
+        var newPending = newRequest(secondPost, applicantTeam("FC 나중"));
+        setRequestStatus(accepted, RequestStatus.ACCEPTED);
+        // 다른 팀 글에 온 신청은 섞이지 않는다.
+        var otherHost = applicantTeam("FC 다른주최");
+        newRequest(newPost(otherHost, stadium, inHours(10)), applicantTeam("FC 외부"));
+
+        for (var caller : new long[] {hostLeaderId, hostManagerId}) {
+            var result = received(caller, host, "");
+
+            assertThat(result).hasStatusOk();
+            assertThat(result).bodyJson().extractingPath("$.totalElements").isEqualTo(3);
+            assertThat(result).bodyJson().extractingPath("$.items[0].id").isEqualTo(newPending.getId().intValue());
+            assertThat(result).bodyJson().extractingPath("$.items[1].id").isEqualTo(oldPending.getId().intValue());
+            assertThat(result).bodyJson().extractingPath("$.items[2].status").isEqualTo("ACCEPTED");
+            assertThat(result).bodyJson().extractingPath("$.items[0].applicant.name").isEqualTo("FC 나중");
+            assertThat(result).bodyJson().extractingPath("$.items[0].post.id").isEqualTo(secondPost.getId().intValue());
+            assertThat(result).bodyText().doesNotContain("0107000").doesNotContain("CODE0").doesNotContain("inviteCode");
+        }
+    }
+
+    @Test
+    void 취소한_신청과_지운_글의_신청은_받은_신청에서_빠진다() {
+        var canceled = newRequest(post, applicantTeam("FC 취소"));
+        setRequestStatus(canceled, RequestStatus.CANCELED);
+        var rejected = newRequest(post, applicantTeam("FC 거절"));
+        setRequestStatus(rejected, RequestStatus.REJECTED);
+        var deletedPost = newPost(host, newStadium("연희구장", "서울 서대문구", 37.5791, 126.9368), inHours(72));
+        newRequest(deletedPost, applicantTeam("FC 지운글"));
+        setPostStatus(deletedPost, "CANCELED");
+
+        var result = received(hostLeaderId, host, "");
+
+        assertThat(result).hasStatusOk();
+        assertThat(result).bodyJson().extractingPath("$.totalElements").isEqualTo(1);
+        assertThat(result).bodyJson().extractingPath("$.items[0].status").isEqualTo("REJECTED");
+    }
+
+    @Test
+    void 멤버와_다른_팀_사람은_받은_신청을_볼_수_없고_비로그인은_401이다() {
+        var applicant = applicantTeam("FC 일번");
+        newRequest(post, applicant);
+
+        assertThat(received(hostMemberId, host, "")).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(received(outsiderId, host, "")).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(received(leaderOf(applicant), host, "")).hasStatus(HttpStatus.FORBIDDEN);
+        assertThat(received(null, host, "")).hasStatus(HttpStatus.UNAUTHORIZED);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"?page=-1", "?size=0", "?size=51"})
+    void 받은_신청의_페이지_값이_올바르지_않으면_400이다(String query) {
+        assertThat(received(hostLeaderId, host, query)).hasStatus(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void 신청이_늘어도_받은_신청_목록_조회_횟수는_늘지_않는다() {
+        addApplicantsTo(post, 1);
+        var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+
+        statistics.clear();
+        assertThat(received(hostLeaderId, host, "")).hasStatusOk();
+        long withOne = statistics.getPrepareStatementCount();
+
+        addApplicantsTo(post, 4);
+        statistics.clear();
+        assertThat(received(hostLeaderId, host, "")).hasStatusOk();
+        long withFive = statistics.getPrepareStatementCount();
+
+        assertThat(withFive).isEqualTo(withOne);
+    }
+
     // ---- 팀이 보낸 신청 ----
 
     @Test
