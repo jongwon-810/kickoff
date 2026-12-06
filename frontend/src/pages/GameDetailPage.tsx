@@ -107,6 +107,10 @@ function GameBody({ game }: { game: GameDetail }) {
           <ResultNote game={game} score={score} />
         )}
 
+        {game.viewer.myMannerScore !== null && (
+          <p>{`평가를 남겼어요 (${game.viewer.myMannerScore}점)`}</p>
+        )}
+
         <GameActions game={game} />
 
         <section className="team-section" aria-labelledby="game-info-title">

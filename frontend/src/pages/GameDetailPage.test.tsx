@@ -187,6 +187,8 @@ describe("경기 취소", () => {
         canPropose: false,
         canConfirm: false,
         canDispute: false,
+        canReview: false,
+        myMannerScore: null,
       },
       ...overrides,
     });
@@ -336,6 +338,8 @@ describe("스코어", () => {
     canPropose: false,
     canConfirm: false,
     canDispute: false,
+    canReview: false,
+    myMannerScore: null,
     ...overrides,
   });
 
@@ -586,6 +590,173 @@ describe("스코어", () => {
     expect(screen.getByText(/72시간/)).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "스코어 확인" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("평가", () => {
+  const ended = () => vi.setSystemTime(new Date("2026-12-10T05:00:00Z"));
+  const reviewer = (
+    overrides: Partial<GameDetail["viewer"]> = {},
+  ): GameDetail["viewer"] => ({
+    teamId: 20,
+    role: "LEADER",
+    canCancel: false,
+    canPropose: false,
+    canConfirm: false,
+    canDispute: false,
+    canReview: true,
+    myMannerScore: null,
+    ...overrides,
+  });
+
+  it("canReview면 상대 팀 매너 점수 1~5와 평가 남기기 버튼과 기간 안내가 있고 아니면 없다", async () => {
+    ended();
+    loginWith(makeGameDetail({ viewer: reviewer() }));
+    const { unmount } = renderRoute("/games/700");
+
+    const group = await screen.findByRole("radiogroup", {
+      name: "상대 팀 매너 점수",
+    });
+    expect(within(group).getAllByRole("radio")).toHaveLength(5);
+    expect(
+      within(group).getByRole("radio", { name: "1점" }),
+    ).toBeInTheDocument();
+    expect(
+      within(group).getByRole("radio", { name: "5점" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "평가 남기기" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("종료 후 3일까지 남길 수 있어요."),
+    ).toBeInTheDocument();
+    unmount();
+
+    loginWith(makeGameDetail());
+    renderRoute("/games/700");
+    await screen.findByRole("heading", { level: 1, name: "번개FC vs 새벽FC" });
+    expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "평가 남기기" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("점수를 고르기 전에는 평가 남기기가 비활성이다", async () => {
+    ended();
+    loginWith(makeGameDetail({ viewer: reviewer() }));
+    renderRoute("/games/700");
+
+    expect(
+      await screen.findByRole("button", { name: "평가 남기기" }),
+    ).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("radio", { name: "3점" }));
+    expect(screen.getByRole("button", { name: "평가 남기기" })).toBeEnabled();
+  });
+
+  it("점수를 고르고 누르면 확인 패널이 뜨고 확인하면 점수가 담긴 POST가 가고 남긴 점수로 바뀐다", async () => {
+    ended();
+    let detail = makeGameDetail({ viewer: reviewer() });
+    let body: unknown = null;
+    loginWith(detail);
+    server.use(
+      http.get("*/api/v1/games/700", () => HttpResponse.json(detail)),
+      http.post("*/api/v1/games/700/review", async ({ request }) => {
+        body = await request.json();
+        detail = makeGameDetail({
+          viewer: reviewer({ canReview: false, myMannerScore: 4 }),
+        });
+        return HttpResponse.json(detail);
+      }),
+    );
+    renderRoute("/games/700");
+
+    await userEvent.click(await screen.findByRole("radio", { name: "4점" }));
+    await userEvent.click(screen.getByRole("button", { name: "평가 남기기" }));
+    const panel = screen.getByRole("alertdialog", {
+      name: "평가를 남길까요?",
+    });
+    expect(panel).toHaveAccessibleDescription("4점을 남기면 고칠 수 없어요.");
+    expect(body).toBeNull();
+    await userEvent.click(
+      within(panel).getByRole("button", { name: "평가 남기기" }),
+    );
+
+    expect(
+      await screen.findByText("평가를 남겼어요 (4점)"),
+    ).toBeInTheDocument();
+    expect(body).toEqual({ mannerScore: 4 });
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
+  });
+
+  it("서버가 거절하면 패널 안에 서버 문구를 보이고 패널을 닫지 않는다", async () => {
+    ended();
+    loginWith(makeGameDetail({ viewer: reviewer() }));
+    server.use(
+      http.post("*/api/v1/games/700/review", () =>
+        HttpResponse.json(
+          { code: "ALREADY_REVIEWED", message: "이미 평가를 남겼습니다." },
+          { status: 409 },
+        ),
+      ),
+    );
+    renderRoute("/games/700");
+
+    await userEvent.click(await screen.findByRole("radio", { name: "2점" }));
+    await userEvent.click(screen.getByRole("button", { name: "평가 남기기" }));
+    await userEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "평가 남기기",
+      }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "이미 평가를 남겼습니다.",
+    );
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  });
+
+  it("패널에서 취소하면 아무것도 보내지 않고 닫는다", async () => {
+    ended();
+    let asked = false;
+    loginWith(makeGameDetail({ viewer: reviewer() }));
+    server.use(
+      http.post("*/api/v1/games/700/review", () => {
+        asked = true;
+        return HttpResponse.json(makeGameDetail());
+      }),
+    );
+    renderRoute("/games/700");
+
+    await userEvent.click(await screen.findByRole("radio", { name: "5점" }));
+    await userEvent.click(screen.getByRole("button", { name: "평가 남기기" }));
+    await userEvent.click(
+      within(screen.getByRole("alertdialog")).getByRole("button", {
+        name: "취소",
+      }),
+    );
+
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(asked).toBe(false);
+  });
+
+  it("이미 남겼으면 점수만 보이고 폼이 없다", async () => {
+    ended();
+    loginWith(
+      makeGameDetail({
+        viewer: reviewer({ canReview: false, myMannerScore: 3 }),
+      }),
+    );
+    renderRoute("/games/700");
+
+    expect(
+      await screen.findByText("평가를 남겼어요 (3점)"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "평가 남기기" }),
     ).not.toBeInTheDocument();
   });
 });

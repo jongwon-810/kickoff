@@ -15,6 +15,15 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface GameRepository extends JpaRepository<Game, Long> {
 
+    /** 한 팀의 승·무·패. 결과가 없으면 모두 0이다. */
+    interface TeamRecord {
+        long getWins();
+
+        long getDraws();
+
+        long getLosses();
+    }
+
     /**
      * 팀(홈이든 원정이든)의 예정 경기 중 [start, end) 구간과 겹치는 것이 있는지. 맞닿는 구간은 겹치지 않는다.
      * 끝났거나 취소된 경기는 세지 않는다.
@@ -79,4 +88,21 @@ public interface GameRepository extends JpaRepository<Game, Long> {
               and g.resultProposedAt <= :threshold
             order by g.resultProposedAt, g.id""")
     List<Long> findAutoConfirmIds(Instant threshold, Pageable pageable);
+
+    /**
+     * 팀의 전적을 한 쿼리로 센다. 홈이든 원정이든 확정되어 스코어가 있는 경기(FINISHED)만 세고,
+     * 취소·결과 대기·제안 중·이의 중인 경기는 세지 않는다.
+     */
+    @Query("""
+            select
+              coalesce(sum(case when (g.homeTeam.id = :teamId and g.homeScore > g.awayScore)
+                                  or (g.awayTeam.id = :teamId and g.awayScore > g.homeScore) then 1 else 0 end), 0L) as wins,
+              coalesce(sum(case when g.homeScore = g.awayScore then 1 else 0 end), 0L) as draws,
+              coalesce(sum(case when (g.homeTeam.id = :teamId and g.homeScore < g.awayScore)
+                                  or (g.awayTeam.id = :teamId and g.awayScore < g.homeScore) then 1 else 0 end), 0L) as losses
+            from Game g
+            where g.status = com.kickoff.game.domain.GameStatus.FINISHED
+              and g.homeScore is not null and g.awayScore is not null
+              and (g.homeTeam.id = :teamId or g.awayTeam.id = :teamId)""")
+    TeamRecord findRecordByTeamId(long teamId);
 }

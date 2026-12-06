@@ -77,4 +77,15 @@ class GameTest {
         assertThat(with(ResultStatus.DISPUTED).isResultConfirmable()).isFalse();
         assertThat(with(ResultStatus.CONFIRMED).isResultConfirmable()).isFalse();
     }
+
+    @Test
+    void 종료_정각부터_3일_직전까지가_평가_기간이다() {
+        var game = newGame();
+        var reviewEnd = END.plus(Duration.ofDays(3));
+
+        assertThat(game.hasEnded(END.minusSeconds(1))).isFalse();
+        assertThat(game.hasEnded(END)).isTrue();
+        assertThat(game.isReviewPeriodOver(reviewEnd.minusSeconds(1))).isFalse();
+        assertThat(game.isReviewPeriodOver(reviewEnd)).isTrue();
+    }
 }

@@ -7,6 +7,12 @@ export const AUTO_CONFIRM_HOURS = 72;
 /** 시작까지 이 시간 안에 취소하면 취소한 팀의 당일 취소 횟수가 올라간다. 서버와 같다. */
 export const LATE_CANCEL_HOURS = 24;
 
+/** 상대 팀에 줄 수 있는 매너 점수. 서버와 같다. */
+export const MANNER_SCORES = [1, 2, 3, 4, 5];
+
+/** 경기가 끝난 뒤 평가를 남길 수 있는 기간(일). 서버와 같다. */
+export const REVIEW_DAYS = 3;
+
 const HOUR_MS = 60 * 60 * 1000;
 
 export const GAME_STATUS_LABELS: Record<GameStatus, string> = {

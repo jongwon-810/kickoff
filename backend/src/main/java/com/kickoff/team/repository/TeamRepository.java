@@ -28,4 +28,13 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
     @Modifying
     @Query("update Team t set t.lateCancelCount = t.lateCancelCount + 1 where t.id = :teamId")
     int incrementLateCancelCount(long teamId);
+
+    /**
+     * 받은 평가를 합계와 건수에 DB에서 원자적으로 더한다(읽고 더해 쓰지 않는다). 영속성 컨텍스트를 비우지 않으므로
+     * 이미 읽어 둔 팀 엔티티의 값은 옛 값으로 남는다.
+     */
+    @Modifying
+    @Query("update Team t set t.mannerScoreSum = t.mannerScoreSum + :score, t.reviewCount = t.reviewCount + 1"
+            + " where t.id = :teamId")
+    int addReview(long teamId, int score);
 }

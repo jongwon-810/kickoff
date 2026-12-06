@@ -1415,3 +1415,53 @@ button.chip[aria-pressed='true'] {
   gap: 0.25rem;
   font-size: 0.875rem;
 }
+
+.review-form {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  background: var(--panel);
+  border-radius: 1rem;
+}
+
+.review-form h2,
+.review-form p {
+  margin: 0;
+}
+
+.score-choices {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 0.375rem;
+}
+
+.score-choice {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  border: 1px solid var(--line, #d9dde3);
+  border-radius: 0.75rem;
+  background: var(--paper, #fff);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.score-choice input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.score-choice.chosen {
+  color: var(--ink);
+  background: #ffd84d;
+  border-color: #ffd84d;
+  font-weight: 700;
+}
+
+.score-choice:focus-within {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}

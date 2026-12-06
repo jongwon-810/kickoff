@@ -4,14 +4,21 @@ import {
   useConfirmResult,
   useDisputeResult,
   useProposeResult,
+  useReviewGame,
   type GameDetail,
 } from "../api/game";
-import { isLateCancel, scoreError, scoreText } from "../pages/gameRules";
+import {
+  isLateCancel,
+  MANNER_SCORES,
+  REVIEW_DAYS,
+  scoreError,
+  scoreText,
+} from "../pages/gameRules";
 import { ConfirmPanel } from "./ConfirmPanel";
 
 /**
  * 경기 상세에서 내가 할 수 있는 동작. 서버가 계산한 viewer의 can* 값을 따른다.
- * 취소, 스코어 제안, 상대가 제안한 스코어의 확인·이의.
+ * 취소, 스코어 제안, 상대가 제안한 스코어의 확인·이의, 상대 팀 평가.
  */
 export function GameActions({ game }: { game: GameDetail }) {
   const { viewer } = game;
@@ -19,7 +26,8 @@ export function GameActions({ game }: { game: GameDetail }) {
     !viewer.canCancel &&
     !viewer.canPropose &&
     !viewer.canConfirm &&
-    !viewer.canDispute
+    !viewer.canDispute &&
+    !viewer.canReview
   ) {
     return null;
   }
@@ -27,6 +35,7 @@ export function GameActions({ game }: { game: GameDetail }) {
     <div className="game-actions">
       {viewer.canPropose && <ProposeResult game={game} />}
       {(viewer.canConfirm || viewer.canDispute) && <ReviewResult game={game} />}
+      {viewer.canReview && <WriteReview game={game} />}
       {viewer.canCancel && <CancelGame game={game} />}
     </div>
   );
@@ -196,5 +205,66 @@ function CancelGame({ game }: { game: GameDetail }) {
         ? "시작 24시간 이내에 취소하면 우리 팀의 당일 취소 횟수가 올라가요. 취소하면 되돌릴 수 없어요."
         : "취소하면 되돌릴 수 없어요."}
     </ConfirmPanel>
+  );
+}
+
+/** 상대 팀 매너 점수(1~5) 남기기. 한 번 남기면 고칠 수 없어서 확인 패널을 거친다. */
+function WriteReview({ game }: { game: GameDetail }) {
+  const review = useReviewGame(game.id);
+  const [score, setScore] = useState<number | null>(null);
+  const [confirming, setConfirming] = useState(false);
+
+  return (
+    <section className="review-form" aria-labelledby="review-form-title">
+      <h2 id="review-form-title">상대 팀 평가</h2>
+      <div
+        role="radiogroup"
+        aria-label="상대 팀 매너 점수"
+        className="score-choices"
+      >
+        {MANNER_SCORES.map((value) => (
+          <label
+            key={value}
+            className={value === score ? "score-choice chosen" : "score-choice"}
+          >
+            <input
+              type="radio"
+              name={`manner-${game.id}`}
+              value={value}
+              checked={value === score}
+              onChange={() => setScore(value)}
+            />
+            <span>{`${value}점`}</span>
+          </label>
+        ))}
+      </div>
+      <p className="hint">{`종료 후 ${REVIEW_DAYS}일까지 남길 수 있어요.`}</p>
+      {confirming && score !== null ? (
+        <ConfirmPanel
+          title="평가를 남길까요?"
+          confirmLabel="평가 남기기"
+          tone="primary"
+          busy={review.isPending}
+          error={review.error}
+          onConfirm={() =>
+            review.mutate(score, { onSuccess: () => setConfirming(false) })
+          }
+          onCancel={() => setConfirming(false)}
+        >
+          {`${score}점을 남기면 고칠 수 없어요.`}
+        </ConfirmPanel>
+      ) : (
+        <button
+          type="button"
+          disabled={score === null}
+          onClick={() => {
+            review.reset();
+            setConfirming(true);
+          }}
+        >
+          평가 남기기
+        </button>
+      )}
+    </section>
   );
 }

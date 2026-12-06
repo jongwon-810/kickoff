@@ -6,6 +6,7 @@ import com.kickoff.team.dto.DelegateLeaderRequest;
 import com.kickoff.team.dto.InviteCodeResponse;
 import com.kickoff.team.dto.JoinTeamRequest;
 import com.kickoff.team.dto.TeamMemberResponse;
+import com.kickoff.team.dto.TeamReputationResponse;
 import com.kickoff.team.dto.TeamResponse;
 import com.kickoff.team.dto.UpdateTeamRequest;
 import com.kickoff.team.service.TeamService;
@@ -49,6 +50,12 @@ public class TeamController {
     @GetMapping("/{teamId}")
     public TeamResponse get(@PathVariable long teamId) {
         return TeamResponse.from(teamService.get(teamId));
+    }
+
+    /** 평판과 전적. 로그인 없이 볼 수 있다(SecurityConfig). */
+    @GetMapping("/{teamId}/reputation")
+    public TeamReputationResponse reputation(@PathVariable long teamId) {
+        return teamService.reputation(teamId);
     }
 
     @GetMapping("/{teamId}/members")

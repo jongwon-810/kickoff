@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "./client";
 import { postKeys, type Post, type PostHost } from "./post";
 import type { Paged } from "./stadium";
-import type { TeamRole } from "./team";
+import { teamKeys, type TeamRole } from "./team";
 import { useSessionUserId } from "./useSession";
 
 export type GameStatus = "SCHEDULED" | "FINISHED" | "CANCELED" | "NO_SHOW";
@@ -33,6 +33,10 @@ export type GameViewer = {
   canPropose: boolean;
   canConfirm: boolean;
   canDispute: boolean;
+  /** 내가 팀장이고 평가 기간 안이며 우리 팀이 아직 안 썼다. */
+  canReview: boolean;
+  /** 우리 팀이 상대에게 남긴 매너 점수. 받은 점수는 오지 않는다. */
+  myMannerScore: number | null;
 };
 
 export type GameDetail = Game & {
@@ -154,5 +158,21 @@ export function useDisputeResult(gameId: number) {
       await apiClient.post(`/games/${gameId}/result/dispute`);
     },
     onSettled: refresh,
+  });
+}
+
+/** 끝난 경기의 상대 팀에 매너 점수(1~5)를 한 번 남긴다(두 팀 중 한 팀의 팀장). 상대 팀 평판이 바뀌므로 팀 조회도 다시 불러온다. */
+export function useReviewGame(gameId: number) {
+  const refresh = useRefreshGames();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (mannerScore: number) => {
+      await apiClient.post(`/games/${gameId}/review`, { mannerScore });
+    },
+    onSettled: () =>
+      Promise.all([
+        refresh(),
+        queryClient.invalidateQueries({ queryKey: teamKeys.all }),
+      ]),
   });
 }

@@ -3,6 +3,7 @@ package com.kickoff.game.controller;
 import com.kickoff.game.dto.GameDetailResponse;
 import com.kickoff.game.dto.GameResponse;
 import com.kickoff.game.dto.ResultRequest;
+import com.kickoff.game.dto.ReviewRequest;
 import com.kickoff.game.service.GameScope;
 import com.kickoff.game.service.GameService;
 import com.kickoff.global.page.PagedResponse;
@@ -66,6 +67,13 @@ public class GameController {
     @PostMapping("/api/v1/games/{gameId}/result/dispute")
     public GameDetailResponse dispute(@AuthenticationPrincipal Jwt jwt, @PathVariable long gameId) {
         return gameService.dispute(memberId(jwt), gameId);
+    }
+
+    /** 두 팀 중 한 팀의 팀장이 끝난 경기의 상대 팀에 매너 점수를 남긴다. */
+    @PostMapping("/api/v1/games/{gameId}/review")
+    public GameDetailResponse review(@AuthenticationPrincipal Jwt jwt, @PathVariable long gameId,
+            @Valid @RequestBody ReviewRequest request) {
+        return gameService.review(memberId(jwt), gameId, request);
     }
 
     private static long memberId(Jwt jwt) {

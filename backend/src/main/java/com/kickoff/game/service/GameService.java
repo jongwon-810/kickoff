@@ -5,10 +5,13 @@ import com.kickoff.game.domain.GameStatus;
 import com.kickoff.game.dto.GameDetailResponse;
 import com.kickoff.game.dto.GameResponse;
 import com.kickoff.game.dto.ResultRequest;
+import com.kickoff.game.dto.ReviewRequest;
 import com.kickoff.game.repository.GameRepository;
 import com.kickoff.global.error.BusinessException;
 import com.kickoff.global.error.ErrorCode;
 import com.kickoff.global.page.PagedResponse;
+import com.kickoff.review.domain.Review;
+import com.kickoff.review.repository.ReviewRepository;
 import com.kickoff.team.domain.Team;
 import com.kickoff.team.domain.TeamRole;
 import com.kickoff.team.repository.TeamMemberRepository;
@@ -37,12 +40,15 @@ public class GameService {
     private final GameRepository games;
     private final TeamMemberRepository teamMembers;
     private final TeamRepository teams;
+    private final ReviewRepository reviews;
     private final Clock clock;
 
-    public GameService(GameRepository games, TeamMemberRepository teamMembers, TeamRepository teams, Clock clock) {
+    public GameService(GameRepository games, TeamMemberRepository teamMembers, TeamRepository teams,
+            ReviewRepository reviews, Clock clock) {
         this.games = games;
         this.teamMembers = teamMembers;
         this.teams = teams;
+        this.reviews = reviews;
         this.clock = clock;
     }
 
@@ -92,8 +98,12 @@ public class GameService {
         boolean notProposer = game.getResultProposedBy() == null
                 || !game.getResultProposedBy().getId().equals(viewerTeam.getId());
         boolean canAnswer = leader && game.isResultConfirmable() && notProposer;
+        var myReview = reviews.findByGameIdAndWriterTeamId(game.getId(), viewerTeam.getId());
+        boolean canReview = leader && game.getStatus() != GameStatus.CANCELED && game.hasEnded(now)
+                && !game.isReviewPeriodOver(now) && myReview.isEmpty();
         var viewer = new GameDetailResponse.Viewer(viewerTeam.getId(), role, leader && game.isCancelable(now),
-                leader && game.isResultProposable(now), canAnswer, canAnswer);
+                leader && game.isResultProposable(now), canAnswer, canAnswer, canReview,
+                myReview.map(Review::getMannerScore).orElse(null));
 
         GameDetailResponse.Contact contact = null;
         if (role != TeamRole.MEMBER && contactVisible(game, now)) {
@@ -196,6 +206,35 @@ public class GameService {
             throw new BusinessException(ErrorCode.FORBIDDEN);
         }
         return game;
+    }
+
+    /**
+     * 두 팀 중 한 팀의 팀장이 끝난 경기의 상대 팀에 매너 점수를 한 번 남긴다. 경기 행을 잠근 뒤 404 → 403 → 409(취소됨 →
+     * 아직 안 끝남 → 기간 지남 → 이미 씀) 순으로 확인하고, 평가를 저장한 다음 상대 팀의 합계와 건수를 DB에서 더한다.
+     * 락 순서는 취소와 같은 경기 행 → 팀 갱신이다. 같은 팀의 두 요청은 경기 행 잠금에서 차례로 처리되어 두 번째가
+     * ALREADY_REVIEWED가 되고, 평가의 팀 컬럼에는 FK가 없어 insert가 팀 행을 잠그지 않는다(V12).
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public GameDetailResponse review(long memberId, long gameId, ReviewRequest request) {
+        var game = games.findByIdForUpdate(gameId).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+        var writer = requireLeaderSide(game, memberId);
+        if (game.getStatus() == GameStatus.CANCELED) {
+            throw new BusinessException(ErrorCode.REVIEW_GAME_CANCELED);
+        }
+        var now = clock.instant();
+        if (!game.hasEnded(now)) {
+            throw new BusinessException(ErrorCode.REVIEW_NOT_ENDED);
+        }
+        if (game.isReviewPeriodOver(now)) {
+            throw new BusinessException(ErrorCode.REVIEW_PERIOD_OVER);
+        }
+        if (reviews.findByGameIdAndWriterTeamId(game.getId(), writer.getId()).isPresent()) {
+            throw new BusinessException(ErrorCode.ALREADY_REVIEWED);
+        }
+        var target = writer.getId().equals(game.getHomeTeam().getId()) ? game.getAwayTeam() : game.getHomeTeam();
+        reviews.save(new Review(game, writer.getId(), target.getId(), request.mannerScore(), now));
+        teams.addReview(target.getId(), request.mannerScore());
+        return toDetail(game, memberId);
     }
 
     /**

@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { session } from '../api/session'
@@ -11,6 +11,17 @@ const TEAM = '*/api/v1/teams/:teamId'
 const MEMBERS = '*/api/v1/teams/:teamId/members'
 const INVITE_CODE = '*/api/v1/teams/:teamId/invite-code'
 const MY_TEAMS = '*/api/v1/members/me/teams'
+const REPUTATION = '*/api/v1/teams/:teamId/reputation'
+
+const NO_REPUTATION = {
+  mannerScore: null,
+  reviewCount: 0,
+  noShowCount: 0,
+  lateCancelCount: 0,
+  wins: 0,
+  draws: 0,
+  losses: 0,
+}
 
 const LIGHTNING = { id: 7, name: 'FC 번개', region: '서울 마포구', skillLevel: 'INTERMEDIATE' }
 
@@ -50,6 +61,7 @@ describe('팀 상세 화면', () => {
     server.use(
       http.post(REISSUE, () => new HttpResponse(null, { status: 401 })),
       http.get(TEAM, () => HttpResponse.json(LIGHTNING)),
+      http.get(REPUTATION, () => HttpResponse.json(NO_REPUTATION)),
     )
   })
 
@@ -210,5 +222,69 @@ describe('팀 상세 화면', () => {
     await waitFor(() => expect(screen.queryByText('ABCD2345')).not.toBeInTheDocument())
     expect(screen.queryByText('골키퍼')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1, name: 'FC 번개' })).toBeInTheDocument()
+  })
+})
+
+describe('팀 평판과 전적', () => {
+  beforeEach(() => {
+    server.use(
+      http.post(REISSUE, () => new HttpResponse(null, { status: 401 })),
+      http.get(TEAM, () => HttpResponse.json(LIGHTNING)),
+    )
+  })
+
+  it('로그인하지 않아도 매너 평균과 횟수와 전적을 본다', async () => {
+    server.use(
+      http.get(REPUTATION, () =>
+        HttpResponse.json({
+          mannerScore: 4.5,
+          reviewCount: 2,
+          noShowCount: 3,
+          lateCancelCount: 1,
+          wins: 1,
+          draws: 2,
+          losses: 3,
+        }),
+      ),
+    )
+    renderRoute('/teams/7')
+
+    const reputation = await screen.findByRole('region', { name: '평판' })
+    expect(within(reputation).getByText('4.5')).toBeInTheDocument()
+    expect(within(reputation).getByText('평가 2건')).toBeInTheDocument()
+    expect(within(reputation).getByText('노쇼 3')).toBeInTheDocument()
+    expect(within(reputation).getByText('당일 취소 1')).toBeInTheDocument()
+    const record = screen.getByRole('region', { name: '전적' })
+    expect(record).toHaveTextContent('1승 2무 3패')
+  })
+
+  it('평가가 없으면 평가 없음, 경기가 없으면 아직 경기가 없어요를 보인다', async () => {
+    server.use(http.get(REPUTATION, () => HttpResponse.json(NO_REPUTATION)))
+    renderRoute('/teams/7')
+
+    const reputation = await screen.findByRole('region', { name: '평판' })
+    expect(within(reputation).getByText('평가 없음')).toBeInTheDocument()
+    expect(within(reputation).queryByText(/평가 \d+건/)).not.toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '전적' })).toHaveTextContent('아직 경기가 없어요.')
+  })
+
+  it('평판 요청이 실패하면 그 부분만 다시 시도를 보이고 팀 정보는 그대로다', async () => {
+    let calls = 0
+    server.use(
+      http.get(REPUTATION, () => {
+        calls += 1
+        return calls === 1
+          ? HttpResponse.json({ code: 'INTERNAL_ERROR', message: '서버에서 오류가 발생했습니다.' }, { status: 500 })
+          : HttpResponse.json(NO_REPUTATION)
+      }),
+    )
+    renderRoute('/teams/7')
+
+    expect(await heading('FC 번개')).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent('서버에서 오류가 발생했습니다.')
+    expect(screen.getByText('서울 마포구 · 중급')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: '다시 시도' }))
+    expect(await screen.findByRole('region', { name: '평판' })).toBeInTheDocument()
   })
 })
