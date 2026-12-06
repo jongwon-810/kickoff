@@ -1,6 +1,7 @@
 package com.kickoff.request;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.kickoff.game.domain.GameStatus;
 import com.kickoff.team.domain.Team;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.dao.DataIntegrityViolationException;
 
 class GameRepositoryTest extends RequestTestSupport {
 
@@ -102,5 +104,15 @@ class GameRepositoryTest extends RequestTestSupport {
     void 경기가_없는_팀은_경기_존재가_false다() {
         assertThat(games.existsByTeamId(home.getId())).isFalse();
         assertThat(games.existsScheduledByTeamId(home.getId())).isFalse();
+    }
+
+    @Test
+    void 같은_글에_경기를_둘_저장하면_DataIntegrityViolationException() {
+        var post = newPost(home, newStadium(), start);
+        var other = newTeam(signup("park@example.com", "박팀장", "01055556666"), "QRST2345");
+        games.saveAndFlush(new com.kickoff.game.domain.Game(post, away));
+
+        assertThatThrownBy(() -> games.saveAndFlush(new com.kickoff.game.domain.Game(post, other)))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 }

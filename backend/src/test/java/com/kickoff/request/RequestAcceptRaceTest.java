@@ -59,9 +59,30 @@ class RequestAcceptRaceTest extends RequestTestSupport {
         return base.plus(Duration.ofMinutes(minutes));
     }
 
-    private void report(String scenario, int violations, long nanos) {
-        System.out.printf("[%s] 라운드=%d 위반=%d 시간=%dms%n", scenario, ROUNDS, violations, nanos / 1_000_000);
-        assertThat(violations).isZero();
+    /** 시나리오 하나의 집계. 위반은 중복 경기, 시간이 겹치는 경기 쌍, 규칙에 따른 거절이 아닌 실패(교착 등)의 합이다. */
+    private static final class Tally {
+
+        int duplicates;
+        int overlaps;
+        int unexpected;
+        long nanos;
+        final java.util.Set<String> kinds = new java.util.TreeSet<>();
+
+        <T> void countUnexpected(List<Outcome<T>> outcomes) {
+            unexpected += unexpectedFailures(outcomes);
+            outcomes.stream().filter(o -> !o.succeeded() && !o.businessFailure())
+                    .forEach(o -> kinds.add(o.error().getClass().getSimpleName()));
+        }
+
+        int violations() {
+            return duplicates + overlaps + unexpected;
+        }
+
+        void report(String scenario) {
+            System.out.printf("[%s] 라운드=%d 위반=%d (중복 경기=%d, 겹침 쌍=%d, 예상 밖 실패=%d %s) 시간=%dms%n",
+                    scenario, ROUNDS, violations(), duplicates, overlaps, unexpected, kinds, nanos / 1_000_000);
+            assertThat(violations()).isZero();
+        }
     }
 
     @Test
@@ -73,8 +94,7 @@ class RequestAcceptRaceTest extends RequestTestSupport {
         for (int i = 0; i < 5; i++) {
             applicants.add(team("applicant" + i, "APP" + i + "2345"));
         }
-        int violations = 0;
-        long nanos = 0;
+        var tally = new Tally();
         for (int round = 0; round < ROUNDS; round++) {
             라운드를_비운다();
             var post = newPost(host, stadium, start);
@@ -85,10 +105,11 @@ class RequestAcceptRaceTest extends RequestTestSupport {
             }
             long begin = System.nanoTime();
             var outcomes = race(tasks);
-            nanos += System.nanoTime() - begin;
-            violations += duplicateGames() + unexpectedFailures(outcomes);
+            tally.nanos += System.nanoTime() - begin;
+            tally.duplicates += duplicateGames();
+            tally.countUnexpected(outcomes);
         }
-        report("같은 글 중복 수락", violations, nanos);
+        tally.report("같은 글 중복 수락");
     }
 
     @Test
@@ -99,8 +120,7 @@ class RequestAcceptRaceTest extends RequestTestSupport {
         var applicant = team("applicant", "APPL2345");
         long leaderA = leaderOf(hostA);
         long leaderB = leaderOf(hostB);
-        int violations = 0;
-        long nanos = 0;
+        var tally = new Tally();
         for (int round = 0; round < ROUNDS; round++) {
             라운드를_비운다();
             var first = newRequest(newPost(hostA, stadium, start), applicant);
@@ -109,10 +129,11 @@ class RequestAcceptRaceTest extends RequestTestSupport {
             var outcomes = race(List.<Callable<Object>>of(
                     () -> requestService.accept(leaderA, first.getId()),
                     () -> requestService.accept(leaderB, second.getId())));
-            nanos += System.nanoTime() - begin;
-            violations += overlappingScheduledPairs() + unexpectedFailures(outcomes);
+            tally.nanos += System.nanoTime() - begin;
+            tally.overlaps += overlappingScheduledPairs();
+            tally.countUnexpected(outcomes);
         }
-        report("신청 팀 겹침", violations, nanos);
+        tally.report("신청 팀 겹침");
     }
 
     @Test
@@ -122,8 +143,7 @@ class RequestAcceptRaceTest extends RequestTestSupport {
         var applicantA = team("applicantA", "APPA2345");
         var applicantB = team("applicantB", "APPB2345");
         long hostLeaderId = leaderOf(host);
-        int violations = 0;
-        long nanos = 0;
+        var tally = new Tally();
         for (int round = 0; round < ROUNDS; round++) {
             라운드를_비운다();
             var first = newRequest(newPost(host, stadium, start), applicantA);
@@ -132,10 +152,11 @@ class RequestAcceptRaceTest extends RequestTestSupport {
             var outcomes = race(List.<Callable<Object>>of(
                     () -> requestService.accept(hostLeaderId, first.getId()),
                     () -> requestService.accept(hostLeaderId, second.getId())));
-            nanos += System.nanoTime() - begin;
-            violations += overlappingScheduledPairs() + unexpectedFailures(outcomes);
+            tally.nanos += System.nanoTime() - begin;
+            tally.overlaps += overlappingScheduledPairs();
+            tally.countUnexpected(outcomes);
         }
-        report("주최 팀 겹침", violations, nanos);
+        tally.report("주최 팀 겹침");
     }
 
     @Test
@@ -145,8 +166,7 @@ class RequestAcceptRaceTest extends RequestTestSupport {
         var teamB = team("teamB", "TEAB2345");
         long leaderA = leaderOf(teamA);
         long leaderB = leaderOf(teamB);
-        int violations = 0;
-        long nanos = 0;
+        var tally = new Tally();
         for (int round = 0; round < ROUNDS; round++) {
             라운드를_비운다();
             var onA = newRequest(newPost(teamA, stadium, start), teamB);
@@ -155,9 +175,10 @@ class RequestAcceptRaceTest extends RequestTestSupport {
             var outcomes = race(List.<Callable<Object>>of(
                     () -> requestService.accept(leaderA, onA.getId()),
                     () -> requestService.accept(leaderB, onB.getId())));
-            nanos += System.nanoTime() - begin;
-            violations += overlappingScheduledPairs() + unexpectedFailures(outcomes);
+            tally.nanos += System.nanoTime() - begin;
+            tally.overlaps += overlappingScheduledPairs();
+            tally.countUnexpected(outcomes);
         }
-        report("서로 상대 팀 글 수락", violations, nanos);
+        tally.report("서로 상대 팀 글 수락");
     }
 }

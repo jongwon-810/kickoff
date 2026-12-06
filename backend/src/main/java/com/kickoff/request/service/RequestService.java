@@ -17,6 +17,8 @@ import com.kickoff.team.repository.TeamRepository;
 import java.time.Instant;
 import java.util.List;
 import org.hibernate.Hibernate;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -107,7 +109,8 @@ public class RequestService {
      * 주최 팀장이 대기 신청을 수락한다. 신청 ACCEPTED, 글 CLOSED, 같은 글의 나머지 대기 신청 REJECTED, 경기 생성이
      * 한 트랜잭션에서 일어난다. 주최 팀과 신청 팀 모두 시간이 겹치는 예정 경기가 없어야 한다.
      * 확인 순서는 404 → 403 → 신청 상태 → 글 상태 → 주최 팀 겹침 → 신청 팀 겹침이다.
-     * 단계 1: 잠금이 없다. 읽은 뒤 쓰는 사이에 다른 요청이 끼어들 수 있다(동시성 테스트가 이를 보인다).
+     * 단계 2: 잠금은 없고 game.post_id unique와 글의 @Version이 같은 글의 중복 수락만 막는다.
+     * 서로 다른 글에서 같은 팀의 시간이 겹치는 경우는 서로 다른 행을 고치므로 막지 못한다.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Game accept(long memberId, long requestId) {
@@ -123,12 +126,17 @@ public class RequestService {
         if (games.existsOverlapping(applicant.getId(), post.getMatchAt(), post.endsAt())) {
             throw new BusinessException(ErrorCode.APPLICANT_TIME_CONFLICT);
         }
-        request.accept();
-        post.close();
-        // 수락한 신청이 대기로 남은 채 일괄 거절에 걸리지 않도록 먼저 반영한다.
-        requests.flush();
-        requests.rejectPendingByPostId(post.getId());
-        return games.save(new Game(post, applicant));
+        try {
+            request.accept();
+            post.close();
+            // 수락한 신청이 대기로 남은 채 일괄 거절에 걸리지 않도록 먼저 반영한다. 글의 버전 확인도 여기서 일어난다.
+            requests.flush();
+            requests.rejectPendingByPostId(post.getId());
+            return games.save(new Game(post, applicant));
+        } catch (DataIntegrityViolationException | OptimisticLockingFailureException e) {
+            // 단계 2: 같은 글을 먼저 수락한 요청이 있다(game.post_id unique, 글의 버전). 이 글은 이미 마감됐다.
+            throw new BusinessException(ErrorCode.POST_NOT_OPEN);
+        }
     }
 
     /** 주최 팀의 팀장·운영진이 글의 신청을 최신순으로 본다. 없는 글 404, 권한 없음 403. */
