@@ -3,6 +3,7 @@ package com.kickoff.request;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kickoff.post.domain.MatchPost;
+import com.kickoff.request.domain.RequestStatus;
 import com.kickoff.stadium.domain.Stadium;
 import com.kickoff.team.domain.SkillLevel;
 import com.kickoff.team.domain.Team;
@@ -106,6 +107,69 @@ class RequestListTest extends RequestTestSupport {
     void 글의_신청_목록은_비로그인이면_401이고_없는_글이면_404이다() {
         assertThat(postRequests(null)).hasStatus(HttpStatus.UNAUTHORIZED);
         assertThat(call(HttpMethod.GET, "/api/v1/posts/999999/requests", hostLeaderId, null))
+                .hasStatus(HttpStatus.NOT_FOUND);
+    }
+
+    // ---- 이 글에 내 팀이 낸 신청 ----
+
+    private MvcTestResult mineForPost(Long caller) {
+        return call(HttpMethod.GET, "/api/v1/posts/" + post.getId() + "/requests/mine", caller, null);
+    }
+
+    @Test
+    void 내가_팀장이나_운영진인_팀의_신청만_이_글에서_최신순으로_본다() {
+        var mine = applicantTeam("FC 내팀");
+        var second = applicantTeam("FC 둘째");
+        var me = leaderOf(mine);
+        // 같은 사람이 둘째 팀에서는 운영진이고, 셋째 팀에서는 멤버일 뿐이다.
+        addMember(second, me, TeamRole.MANAGER);
+        var third = applicantTeam("FC 셋째");
+        addMember(third, me, TeamRole.MEMBER);
+        var stranger = applicantTeam("FC 남의팀");
+        newRequest(post, mine);
+        newRequest(post, second);
+        newRequest(post, third);
+        newRequest(post, stranger);
+
+        var result = mineForPost(me);
+
+        assertThat(result).hasStatusOk();
+        assertThat(result).bodyJson().extractingPath("$.length()").isEqualTo(2);
+        assertThat(result).bodyJson().extractingPath("$[0].applicant.name").isEqualTo("FC 둘째");
+        assertThat(result).bodyJson().extractingPath("$[1].applicant.name").isEqualTo("FC 내팀");
+        assertThat(result).bodyJson().extractingPath("$[0].status").isEqualTo("PENDING");
+        assertThat(result).bodyText().doesNotContain("0107000").doesNotContain("CODE0").doesNotContain("inviteCode");
+    }
+
+    @Test
+    void 신청한_팀이_없으면_빈_목록이다() {
+        var result = mineForPost(hostLeaderId);
+
+        assertThat(result).hasStatusOk();
+        assertThat(result).bodyJson().extractingPath("$.length()").isEqualTo(0);
+    }
+
+    @Test
+    void 이_글에_낸_신청의_상태가_모두_보인다() {
+        var canceled = applicantTeam("FC 취소");
+        var rejected = applicantTeam("FC 거절");
+        setRequestStatus(newRequest(post, canceled), RequestStatus.CANCELED);
+        setRequestStatus(newRequest(post, rejected), RequestStatus.REJECTED);
+        var both = leaderOf(canceled);
+        addMember(rejected, both, TeamRole.MANAGER);
+
+        var result = mineForPost(both);
+
+        assertThat(result).hasStatusOk();
+        assertThat(result).bodyJson().extractingPath("$.length()").isEqualTo(2);
+        assertThat(result).bodyJson().extractingPath("$[0].status").isEqualTo("REJECTED");
+        assertThat(result).bodyJson().extractingPath("$[1].status").isEqualTo("CANCELED");
+    }
+
+    @Test
+    void 이_글에_낸_내_신청은_비로그인이면_401이고_없는_글이면_404이다() {
+        assertThat(mineForPost(null)).hasStatus(HttpStatus.UNAUTHORIZED);
+        assertThat(call(HttpMethod.GET, "/api/v1/posts/999999/requests/mine", hostLeaderId, null))
                 .hasStatus(HttpStatus.NOT_FOUND);
     }
 

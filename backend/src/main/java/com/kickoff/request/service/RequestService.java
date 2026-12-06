@@ -147,6 +147,18 @@ public class RequestService {
         return requests.findAllByPostIdWithTeams(postId);
     }
 
+    /**
+     * 내가 팀장·운영진인 팀들이 이 글에 낸 신청을 최신순으로 본다. 내 팀이 아닌 팀의 신청은 섞이지 않고,
+     * 신청이 없으면 빈 목록이다. 없는 글만 404이다.
+     */
+    @Transactional(readOnly = true)
+    public List<MatchRequest> listMineForPost(long memberId, long postId) {
+        if (!posts.existsById(postId)) {
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+        return requests.findAllByPostIdAndManagerMemberId(postId, memberId, MANAGER_ROLES);
+    }
+
     /** 팀의 팀장·운영진이 그 팀이 보낸 신청을 최신순으로 본다. 페이지 값이 올바르지 않으면 INVALID_INPUT이다. */
     @Transactional(readOnly = true)
     public Page<MatchRequest> listForTeam(long memberId, long teamId, int page, int size) {

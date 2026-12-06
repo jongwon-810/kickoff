@@ -7,6 +7,8 @@ type Props = {
   error?: Error | null
   onConfirm: () => void
   onCancel: () => void
+  /** 확인 버튼의 모양. 되돌릴 수 없는 동작은 danger(기본), 되돌릴 필요가 없는 동작은 primary. */
+  tone?: 'danger' | 'primary'
   children?: ReactNode
 }
 
@@ -14,7 +16,16 @@ type Props = {
  * 되돌리기 어려운 동작 앞의 확인. 화면 안에 끼워 넣는 패널이다.
  * 실수로 확인하지 않도록 처음 초점은 취소 버튼에 둔다.
  */
-export function ConfirmPanel({ title, confirmLabel, busy, error, onConfirm, onCancel, children }: Props) {
+export function ConfirmPanel({
+  title,
+  confirmLabel,
+  busy,
+  error,
+  onConfirm,
+  onCancel,
+  tone = 'danger',
+  children,
+}: Props) {
   const id = useId()
   const cancelRef = useRef<HTMLButtonElement>(null)
 
@@ -45,7 +56,7 @@ export function ConfirmPanel({ title, confirmLabel, busy, error, onConfirm, onCa
         <button type="button" className="secondary" ref={cancelRef} onClick={onCancel}>
           취소
         </button>
-        <button type="button" className="danger" disabled={busy} onClick={onConfirm}>
+        <button type="button" className={tone === 'danger' ? 'danger' : undefined} disabled={busy} onClick={onConfirm}>
           {confirmLabel}
         </button>
       </div>

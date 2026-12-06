@@ -22,7 +22,6 @@ describe('라우팅', () => {
 
   it.each([
     ['/', '모집글'],
-    ['/requests', '보낸 신청'],
     ['/games', '경기'],
     ['/login', LOGIN_HEADING],
     ['/signup', SIGNUP_HEADING],
@@ -30,6 +29,24 @@ describe('라우팅', () => {
     renderRoute(path)
 
     expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument()
+  })
+
+  it('로그인하지 않고 /requests로 가면 로그인 화면으로 보낸다', async () => {
+    renderRoute('/requests')
+
+    expect(await screen.findByRole('heading', { level: 1, name: LOGIN_HEADING })).toBeInTheDocument()
+  })
+
+  it('로그인하면 /requests 화면을 보여준다', async () => {
+    server.use(
+      http.post('*/api/v1/auth/reissue', () =>
+        HttpResponse.json({ accessToken: fakeToken('1'), expiresIn: 1800 }),
+      ),
+    )
+
+    renderRoute('/requests')
+
+    expect(await screen.findByRole('heading', { level: 1, name: '보낸 신청' })).toBeInTheDocument()
   })
 
   it('로그인하면 /me 화면을 보여준다', async () => {
