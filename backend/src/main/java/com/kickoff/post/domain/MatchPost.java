@@ -85,6 +85,16 @@ public class MatchPost {
         this.note = note;
     }
 
+    /** 수락으로 마감한다. 경기가 생긴 글이다. */
+    public void close() {
+        this.status = PostStatus.CLOSED;
+    }
+
+    /** 경기가 끝나는 시각(시작 + 진행 시간). 겹침 검사는 [시작, 종료) 구간으로 한다. */
+    public Instant endsAt() {
+        return matchAt.plusSeconds(durationMin * 60L);
+    }
+
     /** 삭제. 행은 남기고 상태만 바꾼다. */
     public void cancel() {
         this.status = PostStatus.CANCELED;

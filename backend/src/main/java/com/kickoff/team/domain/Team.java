@@ -14,6 +14,8 @@ import org.hibernate.type.SqlTypes;
 @Entity
 public class Team {
 
+    public static final String UNKNOWN_NAME = "알 수 없음";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -56,6 +58,10 @@ public class Team {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** 경기를 한 팀을 삭제하면 행을 남기고 가린다. 가린 시각이고, 가리지 않은 팀은 null이다. */
+    @Column
+    private Instant deletedAt;
+
     protected Team() {
     }
 
@@ -83,6 +89,18 @@ public class Team {
 
     public void changeInviteCode(String inviteCode) {
         this.inviteCode = inviteCode;
+    }
+
+    /**
+     * 팀 삭제 때 경기 기록이 남아 있어 행을 지울 수 없을 때 팀을 가린다. 이름을 "알 수 없음"으로 덮고,
+     * 초대 코드를 쓸 수 없는 값으로 바꾸고, 가린 시각을 둔다. 지역·실력·평판은 남긴다.
+     * 초대 코드는 id로 만들어 유니크 제약에 걸리지 않고, 초대 코드 문자에 '#'이 없어 가입에 쓸 수 없다.
+     * (CHAR(8)이라 id가 7자리를 넘으면 코드 형식을 바꿔야 한다.)
+     */
+    public void anonymize() {
+        this.name = UNKNOWN_NAME;
+        this.inviteCode = String.format("#%07d", id);
+        this.deletedAt = Instant.now();
     }
 
     public Long getId() {
@@ -119,5 +137,9 @@ public class Team {
 
     public int getNoShowCount() {
         return noShowCount;
+    }
+
+    public Instant getDeletedAt() {
+        return deletedAt;
     }
 }

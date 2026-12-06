@@ -1,6 +1,7 @@
 package com.kickoff.request.controller;
 
 import com.kickoff.global.page.PagedResponse;
+import com.kickoff.request.dto.AcceptResponse;
 import com.kickoff.request.dto.ApplyRequest;
 import com.kickoff.request.dto.RequestResponse;
 import com.kickoff.request.service.RequestService;
@@ -60,6 +61,12 @@ public class RequestController {
     @PostMapping("/api/v1/requests/{requestId}/reject")
     public RequestResponse reject(@AuthenticationPrincipal Jwt jwt, @PathVariable long requestId) {
         return RequestResponse.from(requestService.reject(memberId(jwt), requestId));
+    }
+
+    /** 수락. 경기가 확정되고 글이 마감된다. */
+    @PostMapping("/api/v1/requests/{requestId}/accept")
+    public AcceptResponse accept(@AuthenticationPrincipal Jwt jwt, @PathVariable long requestId) {
+        return AcceptResponse.from(requestService.accept(memberId(jwt), requestId));
     }
 
     private static long memberId(Jwt jwt) {

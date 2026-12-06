@@ -68,6 +68,11 @@ public class MatchRequest {
         this.status = RequestStatus.REJECTED;
     }
 
+    /** 주최 팀장이 수락한다. 같은 글의 나머지 신청을 거절하고 경기를 만드는 일은 서비스가 한다. */
+    public void accept() {
+        this.status = RequestStatus.ACCEPTED;
+    }
+
     /** 취소한 신청을 다시 낸다. 메시지는 새로 받는다. */
     public void reapply(String message) {
         this.status = RequestStatus.PENDING;

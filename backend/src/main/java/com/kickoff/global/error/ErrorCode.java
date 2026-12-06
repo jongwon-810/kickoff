@@ -24,9 +24,12 @@ public enum ErrorCode {
     LEADER_PHONE_REQUIRED(HttpStatus.CONFLICT, "팀장인 동안에는 전화번호를 지울 수 없습니다."),
     TARGET_PHONE_REQUIRED(HttpStatus.CONFLICT, "전화번호가 없는 팀원에게는 위임할 수 없습니다."),
     LEADER_CANNOT_LEAVE(HttpStatus.CONFLICT, "팀장은 위임한 뒤에 나갈 수 있습니다."),
+    TEAM_HAS_SCHEDULED_GAME(HttpStatus.CONFLICT, "예정된 경기가 있는 팀은 삭제할 수 없습니다."),
 
     POST_NOT_OPEN(HttpStatus.CONFLICT, "모집 중인 글이 아닙니다."),
     POST_HAS_PENDING_REQUESTS(HttpStatus.CONFLICT, "대기 중인 신청이 있으면 일시·진행 시간·구장을 바꿀 수 없습니다."),
+    HOST_TIME_CONFLICT(HttpStatus.CONFLICT, "우리 팀에 같은 시간대의 확정 경기가 있습니다."),
+    APPLICANT_TIME_CONFLICT(HttpStatus.CONFLICT, "신청 팀에 같은 시간대의 확정 경기가 있습니다."),
 
     OWN_POST_REQUEST(HttpStatus.CONFLICT, "우리 팀의 글에는 신청할 수 없습니다."),
     ALREADY_REQUESTED(HttpStatus.CONFLICT, "이미 신청한 글입니다."),

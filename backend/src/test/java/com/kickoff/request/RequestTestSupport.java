@@ -2,6 +2,10 @@ package com.kickoff.request;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.kickoff.game.domain.Game;
+import com.kickoff.game.domain.GameStatus;
+import com.kickoff.game.repository.GameRepository;
+import com.kickoff.global.error.BusinessException;
 import com.kickoff.global.security.TokenService;
 import com.kickoff.member.dto.SignupRequest;
 import com.kickoff.member.repository.MemberRepository;
@@ -25,7 +29,11 @@ import com.kickoff.team.repository.TeamMemberRepository;
 import com.kickoff.team.repository.TeamRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
@@ -73,6 +81,9 @@ abstract class RequestTestSupport {
     MatchRequestRepository matchRequests;
 
     @Autowired
+    GameRepository games;
+
+    @Autowired
     MemberService memberService;
 
     @Autowired
@@ -84,10 +95,11 @@ abstract class RequestTestSupport {
     @Autowired
     PlatformTransactionManager transactionManager;
 
-    /** 외래 키 때문에 신청 → 글 → 팀원 → 팀 → 구장 → 회원 순으로 지운다. */
+    /** 외래 키 때문에 경기 → 신청 → 글 → 팀원 → 팀 → 구장 → 회원 순으로 지운다. */
     @BeforeEach
     @AfterEach
     void 데이터를_지운다() {
+        games.deleteAll();
         matchRequests.deleteAll();
         matchPosts.deleteAll();
         teamMembers.deleteAll();
@@ -148,6 +160,15 @@ abstract class RequestTestSupport {
         return matchRequests.save(new MatchRequest(post, applicant, null));
     }
 
+    /** 글의 주최 팀을 홈으로, away를 원정으로 하는 예정 경기를 저장한다. */
+    Game newGame(MatchPost post, Team away) {
+        return games.save(new Game(post, away));
+    }
+
+    void setGameStatus(Game game, GameStatus status) {
+        jdbc.update("update game set status = ? where id = ?", status.name(), game.getId());
+    }
+
     void setRequestStatus(MatchRequest request, RequestStatus status) {
         jdbc.update("update match_request set status = ? where id = ?", status.name(), request.getId());
     }
@@ -185,5 +206,69 @@ abstract class RequestTestSupport {
         } finally {
             executor.shutdown();
         }
+    }
+
+    /** race()의 작업 하나가 끝난 결과. 성공이면 value, 실패면 error가 있다. */
+    record Outcome<T>(T value, Throwable error) {
+
+        boolean succeeded() {
+            return error == null;
+        }
+
+        /** 규칙에 따른 거절(404·403·409). 이것이 아닌 실패(교착, 외래 키, 낙관적 락 등)는 예상 밖이다. */
+        boolean businessFailure() {
+            return error instanceof BusinessException;
+        }
+    }
+
+    /**
+     * 작업을 각자 스레드에서 같은 순간에 시작한다(CyclicBarrier). 같은 때에 들어오는 요청을 운에 맡기지 않고
+     * 한 번에 쏟는 용도다. 커넥션 풀이 10개라 작업은 8개 이하로 한다.
+     */
+    <T> List<Outcome<T>> race(List<Callable<T>> tasks) throws Exception {
+        if (tasks.size() > 8) {
+            throw new IllegalArgumentException("작업은 8개 이하여야 합니다.");
+        }
+        var executor = Executors.newFixedThreadPool(tasks.size());
+        try {
+            var barrier = new CyclicBarrier(tasks.size());
+            var futures = tasks.stream().map(task -> executor.submit(() -> {
+                barrier.await();
+                return task.call();
+            })).toList();
+            var outcomes = new ArrayList<Outcome<T>>();
+            for (var future : futures) {
+                try {
+                    outcomes.add(new Outcome<>(future.get(60, TimeUnit.SECONDS), null));
+                } catch (ExecutionException e) {
+                    outcomes.add(new Outcome<>(null, e.getCause()));
+                }
+            }
+            return outcomes;
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    /** 규칙에 따른 거절이 아닌 실패의 수. */
+    static <T> int unexpectedFailures(List<Outcome<T>> outcomes) {
+        return (int) outcomes.stream().filter(o -> !o.succeeded() && !o.businessFailure()).count();
+    }
+
+    /** 같은 글에서 둘째 이상으로 생긴 경기의 수. */
+    int duplicateGames() {
+        return jdbc.queryForObject(
+                "select coalesce(sum(c - 1), 0) from (select count(*) c from game group by post_id) t",
+                Number.class).intValue();
+    }
+
+    /** 같은 팀을 공유하는 두 예정 경기가 시간이 겹치는 쌍의 수. */
+    int overlappingScheduledPairs() {
+        return jdbc.queryForObject("""
+                select count(*) from game a join game b
+                  on a.id < b.id and a.status = 'SCHEDULED' and b.status = 'SCHEDULED'
+                 and a.match_at < b.end_at and b.match_at < a.end_at
+                 and (a.home_team_id in (b.home_team_id, b.away_team_id)
+                      or a.away_team_id in (b.home_team_id, b.away_team_id))""", Integer.class);
     }
 }

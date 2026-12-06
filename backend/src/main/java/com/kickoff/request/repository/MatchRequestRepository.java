@@ -45,17 +45,22 @@ public interface MatchRequestRepository extends JpaRepository<MatchRequest, Long
             where r.post.id = :postId and r.status = com.kickoff.request.domain.RequestStatus.PENDING""")
     int rejectPendingByPostId(long postId);
 
-    /** 팀을 지우기 전에 그 팀이 낸 신청을 지운다(FK). */
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("delete from MatchRequest r where r.applicantTeam.id = :teamId")
-    void deleteAllByApplicantTeamId(long teamId);
-
-    /** 팀을 지우기 전에 그 팀의 글에 온 신청을 지운다(FK). */
+    /** 팀을 지우거나 가리기 전에 그 팀이 낸 신청을 지운다(FK). 수락되어 경기가 된 신청은 기록으로 남는다. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
             delete from MatchRequest r
-            where r.post.id in (select p.id from MatchPost p where p.hostTeam.id = :teamId)""")
-    void deleteAllByHostTeamId(long teamId);
+            where r.applicantTeam.id = :teamId
+              and r.status <> com.kickoff.request.domain.RequestStatus.ACCEPTED""")
+    void deleteNotAcceptedByApplicantTeamId(long teamId);
+
+    /** 팀을 지우거나 가리기 전에, 경기가 생기지 않은 그 팀의 글에 온 신청을 지운다(FK). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            delete from MatchRequest r
+            where r.post.id in (select p.id from MatchPost p
+                                where p.hostTeam.id = :teamId
+                                  and not exists (select g.id from Game g where g.post.id = p.id))""")
+    void deleteAllWithoutGameByHostTeamId(long teamId);
 
     /** 글 id만 읽는다. 엔티티를 미리 읽으면 글을 잠근 뒤에도 옛 상태가 남는다. */
     @Query("select r.post.id from MatchRequest r where r.id = :requestId")

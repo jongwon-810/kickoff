@@ -32,8 +32,11 @@ public interface MatchPostRepository extends JpaRepository<MatchPost, Long> {
     @Query("select p from MatchPost p where p.hostTeam.id = :teamId")
     List<MatchPost> findAllByHostTeamIdForUpdate(long teamId);
 
-    /** 팀을 지우기 전에 그 팀의 글을 지운다(FK). */
+    /** 팀을 지우거나 가리기 전에 그 팀의 글 중 경기가 생기지 않은 글을 지운다(FK). 경기가 생긴 글은 기록으로 남는다. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("delete from MatchPost p where p.hostTeam.id = :teamId")
-    void deleteAllByHostTeamId(long teamId);
+    @Query("""
+            delete from MatchPost p
+            where p.hostTeam.id = :teamId
+              and not exists (select g.id from Game g where g.post.id = p.id)""")
+    void deleteAllWithoutGameByHostTeamId(long teamId);
 }
