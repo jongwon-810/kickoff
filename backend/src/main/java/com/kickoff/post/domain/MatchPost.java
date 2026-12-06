@@ -12,6 +12,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Version;
 import java.time.Instant;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -60,6 +61,10 @@ public class MatchPost {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** 낙관적 락. 같은 글을 읽은 두 요청이 모두 바꾸려 하면 늦은 쪽의 UPDATE가 실패한다. */
+    @Version
+    private long version;
+
     protected MatchPost() {
     }
 
@@ -83,6 +88,16 @@ public class MatchPost {
         this.durationMin = durationMin;
         this.feePolicy = feePolicy;
         this.note = note;
+    }
+
+    /** 수락으로 마감한다. 경기가 생긴 글이다. */
+    public void close() {
+        this.status = PostStatus.CLOSED;
+    }
+
+    /** 경기가 끝나는 시각(시작 + 진행 시간). 겹침 검사는 [시작, 종료) 구간으로 한다. */
+    public Instant endsAt() {
+        return matchAt.plusSeconds(durationMin * 60L);
     }
 
     /** 삭제. 행은 남기고 상태만 바꾼다. */

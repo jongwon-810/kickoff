@@ -1,5 +1,7 @@
 package com.kickoff.request.service;
 
+import com.kickoff.game.domain.Game;
+import com.kickoff.game.repository.GameRepository;
 import com.kickoff.global.error.BusinessException;
 import com.kickoff.global.error.ErrorCode;
 import com.kickoff.post.domain.MatchPost;
@@ -14,6 +16,7 @@ import com.kickoff.team.repository.TeamMemberRepository;
 import com.kickoff.team.repository.TeamRepository;
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.Stream;
 import org.hibernate.Hibernate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -37,13 +40,15 @@ public class RequestService {
     private final MatchPostRepository posts;
     private final TeamRepository teams;
     private final TeamMemberRepository teamMembers;
+    private final GameRepository games;
 
     public RequestService(MatchRequestRepository requests, MatchPostRepository posts, TeamRepository teams,
-            TeamMemberRepository teamMembers) {
+            TeamMemberRepository teamMembers, GameRepository games) {
         this.requests = requests;
         this.posts = posts;
         this.teams = teams;
         this.teamMembers = teamMembers;
+        this.games = games;
     }
 
     /**
@@ -97,6 +102,41 @@ public class RequestService {
         request.reject();
         initializeForResponse(request);
         return request;
+    }
+
+    /**
+     * 주최 팀장이 대기 신청을 수락한다. 신청 ACCEPTED, 글 CLOSED, 같은 글의 나머지 대기 신청 REJECTED, 경기 생성이
+     * 한 트랜잭션에서 일어난다. 주최 팀과 신청 팀 모두 시간이 겹치는 예정 경기가 없어야 한다.
+     * 단계 3: 팀 행(id 오름차순) → 글 행을 잠근 뒤에 신청을 읽고 확인한다. 잠금 순서가 정해져 있어 교착이 없고,
+     * 같은 팀이 낀 수락·팀 삭제·팀장 위임이 차례로 처리되므로 겹침 검사가 먼저 끝난 요청의 경기를 놓치지 않는다.
+     * 확인 순서는 404 → 403 → 신청 상태 → 글 상태 → 주최 팀 겹침 → 신청 팀 겹침이다.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Game accept(long memberId, long requestId) {
+        var keys = requests.findAcceptKeysById(requestId).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+        Stream.of(keys.getHostTeamId(), keys.getApplicantTeamId()).distinct().sorted()
+                .forEach(teamId -> teams.findByIdForUpdate(teamId)
+                        .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND)));
+        var post = posts.findByIdForUpdate(keys.getPostId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+        // 잠근 뒤에 읽는다. 잠금을 기다리는 동안 먼저 끝난 요청의 결과가 보인다(READ_COMMITTED).
+        var request = requests.findById(requestId).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+        var applicant = request.getApplicantTeam();
+        requireLeader(memberId, keys.getHostTeamId());
+        requirePending(request);
+        requireOpenAndNotStarted(post);
+        if (games.existsOverlapping(keys.getHostTeamId(), post.getMatchAt(), post.endsAt())) {
+            throw new BusinessException(ErrorCode.HOST_TIME_CONFLICT);
+        }
+        if (games.existsOverlapping(applicant.getId(), post.getMatchAt(), post.endsAt())) {
+            throw new BusinessException(ErrorCode.APPLICANT_TIME_CONFLICT);
+        }
+        request.accept();
+        post.close();
+        // 수락한 신청이 대기로 남은 채 일괄 거절에 걸리지 않도록 먼저 반영한다.
+        requests.flush();
+        requests.rejectPendingByPostId(post.getId());
+        return games.save(new Game(post, applicant));
     }
 
     /** 주최 팀의 팀장·운영진이 글의 신청을 최신순으로 본다. 없는 글 404, 권한 없음 403. */
