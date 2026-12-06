@@ -17,6 +17,7 @@ export const teamKeys = {
   detail: (id: number) => ['teams', id],
   members: (id: number) => ['teams', id, 'members'],
   inviteCode: (id: number) => ['teams', id, 'invite-code'],
+  reputation: (id: number) => ['teams', id, 'reputation'],
 }
 
 /** 누구나 볼 수 있는 팀 정보. */
@@ -28,6 +29,28 @@ export function useTeam(id: number, enabled = true) {
       return response.data
     },
     enabled,
+  })
+}
+
+/** 팀의 평판과 전적. 누구나 볼 수 있다. */
+export type TeamReputation = {
+  /** 매너 평균(소수 둘째 자리). 평가가 없으면 null. */
+  mannerScore: number | null
+  reviewCount: number
+  noShowCount: number
+  lateCancelCount: number
+  wins: number
+  draws: number
+  losses: number
+}
+
+export function useTeamReputation(id: number) {
+  return useQuery({
+    queryKey: teamKeys.reputation(id),
+    queryFn: async ({ signal }) => {
+      const response = await apiClient.get<TeamReputation>(`/teams/${id}/reputation`, { signal })
+      return response.data
+    },
   })
 }
 

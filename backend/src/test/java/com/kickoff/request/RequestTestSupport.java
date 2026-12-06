@@ -17,6 +17,7 @@ import com.kickoff.post.repository.MatchPostRepository;
 import com.kickoff.request.domain.MatchRequest;
 import com.kickoff.request.domain.RequestStatus;
 import com.kickoff.request.repository.MatchRequestRepository;
+import com.kickoff.review.repository.ReviewRepository;
 import com.kickoff.stadium.domain.Stadium;
 import com.kickoff.stadium.domain.StadiumSource;
 import com.kickoff.stadium.domain.Surface;
@@ -87,6 +88,9 @@ abstract class RequestTestSupport {
     GameRepository games;
 
     @Autowired
+    ReviewRepository reviews;
+
+    @Autowired
     MemberService memberService;
 
     @Autowired
@@ -101,11 +105,12 @@ abstract class RequestTestSupport {
     @Autowired
     MutableClock clock;
 
-    /** 외래 키 때문에 경기 → 신청 → 글 → 팀원 → 팀 → 구장 → 회원 순으로 지운다. */
+    /** 외래 키 때문에 평가 → 경기 → 신청 → 글 → 팀원 → 팀 → 구장 → 회원 순으로 지운다. */
     @BeforeEach
     @AfterEach
     void 데이터를_지운다() {
         clock.reset();
+        reviews.deleteAll();
         games.deleteAll();
         matchRequests.deleteAll();
         matchPosts.deleteAll();

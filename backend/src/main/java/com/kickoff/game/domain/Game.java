@@ -12,6 +12,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import java.time.Duration;
 import java.time.Instant;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -19,6 +20,9 @@ import org.hibernate.type.SqlTypes;
 /** 수락으로 확정된 경기. 홈은 모집한 팀, 원정은 신청한 팀이다. */
 @Entity
 public class Game {
+
+    /** 경기가 끝난 시각부터 이 기간 동안 평가를 남길 수 있다(서비스 설계 5.5). */
+    public static final Duration REVIEW_PERIOD = Duration.ofDays(3);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -98,6 +102,16 @@ public class Game {
     public boolean isResultProposable(Instant now) {
         return status == GameStatus.SCHEDULED && !now.isBefore(endAt)
                 && (resultStatus == ResultStatus.NONE || resultStatus == ResultStatus.DISPUTED);
+    }
+
+    /** 종료 시각 정각부터 끝난 경기다. */
+    public boolean hasEnded(Instant now) {
+        return !now.isBefore(endAt);
+    }
+
+    /** 종료 후 3일이 되는 시각 정각부터 평가를 남길 수 없다. */
+    public boolean isReviewPeriodOver(Instant now) {
+        return !now.isBefore(endAt.plus(REVIEW_PERIOD));
     }
 
     /** 제안된 스코어가 있는 예정 경기만 확인하거나 이의를 낼 수 있다. */

@@ -8,6 +8,7 @@ import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
 import { TeamFooter } from '../components/TeamFooter'
 import { TeamMembers } from '../components/TeamMembers'
+import { TeamReputation } from '../components/TeamReputation'
 import { SKILL_LABELS } from './teamRules'
 
 export function TeamDetailPage() {
@@ -52,6 +53,7 @@ function TeamDetail({ id }: { id: number }) {
         <p className="team-meta">
           {team.data.region} · {SKILL_LABELS[team.data.skillLevel]}
         </p>
+        <TeamReputation id={id} />
         {myTeams.isError && <LoadError error={myTeams.error} onRetry={() => myTeams.refetch()} />}
         {isMember && (
           <>

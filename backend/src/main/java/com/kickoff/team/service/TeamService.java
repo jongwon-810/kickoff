@@ -14,6 +14,7 @@ import com.kickoff.team.dto.CreateTeamRequest;
 import com.kickoff.team.dto.ChangeRoleRequest;
 import com.kickoff.team.dto.DelegateLeaderRequest;
 import com.kickoff.team.dto.JoinTeamRequest;
+import com.kickoff.team.dto.TeamReputationResponse;
 import com.kickoff.team.dto.UpdateTeamRequest;
 import com.kickoff.team.repository.TeamMemberRepository;
 import com.kickoff.team.repository.TeamRepository;
@@ -82,6 +83,13 @@ public class TeamService {
     public Team get(long teamId) {
         return teams.findById(teamId).filter(team -> team.getDeletedAt() == null)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+    }
+
+    /** 누구나 보는 팀의 평판과 전적. 없거나 가려진 팀은 404다. */
+    @Transactional(readOnly = true)
+    public TeamReputationResponse reputation(long teamId) {
+        var team = get(teamId);
+        return TeamReputationResponse.from(team, games.findRecordByTeamId(teamId));
     }
 
     @Transactional(readOnly = true)

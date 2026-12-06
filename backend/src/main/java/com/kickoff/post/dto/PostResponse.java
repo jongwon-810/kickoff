@@ -32,10 +32,8 @@ public record PostResponse(
             int reviewCount, int noShowCount, int lateCancelCount) {
 
         public static Host from(Team team) {
-            Double mannerScore = team.getReviewCount() == 0
-                    ? null
-                    : Math.round(team.getMannerScoreSum() * 100.0 / team.getReviewCount()) / 100.0;
-            return new Host(team.getId(), team.getName(), team.getRegion(), team.getSkillLevel(), mannerScore,
+            return new Host(team.getId(), team.getName(), team.getRegion(), team.getSkillLevel(),
+                    team.mannerScoreAverage(),
                     team.getReviewCount(), team.getNoShowCount(), team.getLateCancelCount());
         }
     }

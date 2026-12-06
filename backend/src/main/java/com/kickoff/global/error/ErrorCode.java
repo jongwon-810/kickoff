@@ -40,7 +40,12 @@ public enum ErrorCode {
     GAME_ALREADY_STARTED(HttpStatus.CONFLICT, "이미 시작한 경기는 취소할 수 없습니다."),
     GAME_NOT_ENDED(HttpStatus.CONFLICT, "경기가 끝난 뒤에 스코어를 입력할 수 있습니다."),
     RESULT_NOT_PROPOSABLE(HttpStatus.CONFLICT, "지금은 스코어를 입력할 수 없습니다."),
-    RESULT_NOT_PROPOSED(HttpStatus.CONFLICT, "확인할 스코어가 없습니다.");
+    RESULT_NOT_PROPOSED(HttpStatus.CONFLICT, "확인할 스코어가 없습니다."),
+
+    REVIEW_GAME_CANCELED(HttpStatus.CONFLICT, "취소된 경기에는 평가를 남길 수 없습니다."),
+    REVIEW_NOT_ENDED(HttpStatus.CONFLICT, "경기가 끝난 뒤에 평가를 남길 수 있습니다."),
+    REVIEW_PERIOD_OVER(HttpStatus.CONFLICT, "평가를 남길 수 있는 기간이 지났습니다."),
+    ALREADY_REVIEWED(HttpStatus.CONFLICT, "이미 평가를 남겼습니다.");
 
     private final HttpStatus status;
     private final String message;

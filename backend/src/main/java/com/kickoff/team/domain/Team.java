@@ -123,6 +123,11 @@ public class Team {
         return inviteCode;
     }
 
+    /** 매너 점수 평균을 소수 둘째 자리까지 반올림한 값. 평가가 없으면 null. */
+    public Double mannerScoreAverage() {
+        return reviewCount == 0 ? null : Math.round(mannerScoreSum * 100.0 / reviewCount) / 100.0;
+    }
+
     public int getMannerScoreSum() {
         return mannerScoreSum;
     }
