@@ -48,6 +48,26 @@ public interface MatchRequestRepository extends JpaRepository<MatchRequest, Long
             order by r.createdAt desc, r.id desc""")
     List<MatchRequest> findAllByPostIdAndManagerMemberId(long postId, long memberId, List<TeamRole> roles);
 
+    /**
+     * 팀이 주최한 글에 온 신청을 한 페이지 읽는다. 대기 중인 신청이 먼저, 그다음 최신순이다.
+     * 취소한 신청과 지운 글의 신청은 주최 팀이 볼 이유가 없어 뺀다. 연관은 위와 같이 함께 읽는다.
+     */
+    @Query(value = """
+            select r from MatchRequest r
+            join fetch r.applicantTeam
+            join fetch r.post p join fetch p.hostTeam join fetch p.stadium
+            where p.hostTeam.id = :teamId
+              and r.status <> com.kickoff.request.domain.RequestStatus.CANCELED
+              and p.status <> com.kickoff.post.domain.PostStatus.CANCELED
+            order by case when r.status = com.kickoff.request.domain.RequestStatus.PENDING then 0 else 1 end,
+                     r.createdAt desc, r.id desc""",
+            countQuery = """
+            select count(r) from MatchRequest r
+            where r.post.hostTeam.id = :teamId
+              and r.status <> com.kickoff.request.domain.RequestStatus.CANCELED
+              and r.post.status <> com.kickoff.post.domain.PostStatus.CANCELED""")
+    Page<MatchRequest> findPageReceivedByHostTeamId(long teamId, Pageable pageable);
+
     boolean existsByPostIdAndStatus(long postId, RequestStatus status);
 
     /**

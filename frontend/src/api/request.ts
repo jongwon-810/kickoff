@@ -32,6 +32,8 @@ export const requestKeys = {
   mineForPost: (postId: number, userId: string | null) => ['requests', 'mine', postId, userId],
   /** 한 팀이 보낸 신청. */
   forTeam: (teamId: number, userId: string | null) => ['requests', 'team', teamId, userId],
+  /** 한 팀(주최)의 글들에 온 신청. */
+  receivedByTeam: (teamId: number, userId: string | null) => ['requests', 'received', teamId, userId],
 }
 
 /** 주최 팀의 팀장·운영진이 보는 글의 신청 목록(최신순). */
@@ -67,6 +69,21 @@ export function useTeamRequests(teamId: number) {
     queryKey: requestKeys.forTeam(teamId, userId),
     queryFn: async ({ signal }) => {
       const response = await apiClient.get<Paged<MatchRequest>>(`/teams/${teamId}/requests`, {
+        params: { size: REQUEST_PAGE_SIZE },
+        signal,
+      })
+      return response.data
+    },
+  })
+}
+
+/** 한 팀의 글들에 온 신청(대기 중 먼저, 그다음 최신순). 그 팀의 팀장·운영진만 볼 수 있다. */
+export function useReceivedRequests(teamId: number) {
+  const userId = useSessionUserId()
+  return useQuery({
+    queryKey: requestKeys.receivedByTeam(teamId, userId),
+    queryFn: async ({ signal }) => {
+      const response = await apiClient.get<Paged<MatchRequest>>(`/teams/${teamId}/requests/received`, {
         params: { size: REQUEST_PAGE_SIZE },
         signal,
       })

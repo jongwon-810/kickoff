@@ -57,6 +57,15 @@ public class RequestController {
                 RequestResponse::from);
     }
 
+    /** 팀의 팀장·운영진이 보는 그 팀의 글에 온 신청 목록(대기 중 먼저, 그다음 최신순). */
+    @GetMapping("/api/v1/teams/{teamId}/requests/received")
+    public PagedResponse<RequestResponse> listReceivedForTeam(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable long teamId, @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return PagedResponse.from(requestService.listReceivedForTeam(memberId(jwt), teamId, page, size),
+                RequestResponse::from);
+    }
+
     /** 신청 취소. 행은 남고 상태만 CANCELED로 바뀐다. */
     @DeleteMapping("/api/v1/requests/{requestId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
