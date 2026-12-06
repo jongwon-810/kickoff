@@ -62,4 +62,24 @@ describe('확인 패널', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('이미 처리됐어요.')
   })
+
+  it('확인 버튼은 기본으로 경고 모양이고, primary면 일반 모양이다', () => {
+    const { unmount } = render(
+      <ConfirmPanel title="삭제할까요?" confirmLabel="삭제" busy={false} onConfirm={vi.fn()} onCancel={vi.fn()} />,
+    )
+    expect(screen.getByRole('button', { name: '삭제' })).toHaveClass('danger')
+    unmount()
+
+    render(
+      <ConfirmPanel
+        title="수락할까요?"
+        confirmLabel="수락"
+        tone="primary"
+        busy={false}
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    )
+    expect(screen.getByRole('button', { name: '수락' })).not.toHaveClass('danger')
+  })
 })

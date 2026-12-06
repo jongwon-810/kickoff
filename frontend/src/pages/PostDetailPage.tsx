@@ -6,6 +6,8 @@ import { BackHeader } from '../components/BackHeader'
 import { ConfirmPanel } from '../components/ConfirmPanel'
 import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
+import { PostApply } from '../components/PostApply'
+import { PostRequests } from '../components/PostRequests'
 import { StadiumMap } from '../components/StadiumMap'
 import { FEE_LABELS, formatMannerScore, formatMatchRange } from './postRules'
 import { SKILL_LABELS } from './teamRules'
@@ -94,13 +96,17 @@ function PostBody({ post }: { post: Post }) {
           <StadiumMap origin={null} stadiums={[stadium]} selectedId={stadium.id} onSelect={() => {}} />
         </section>
 
-        {open ? <Actions post={post} /> : <p role="status">모집이 마감됐어요.</p>}
+        {!open && <p role="status">모집이 마감됐어요.</p>}
+        <PostApply post={post} />
+        {post.canManage && <PostRequests post={post} />}
+        {open && post.canManage && <ManageActions post={post} />}
       </div>
     </>
   )
 }
 
-function Actions({ post }: { post: Post }) {
+/** 주최 팀의 팀장·운영진이 글을 고치거나 지운다. */
+function ManageActions({ post }: { post: Post }) {
   const navigate = useNavigate()
   const remove = useDeletePost(post.id)
   const [confirming, setConfirming] = useState(false)
@@ -108,14 +114,6 @@ function Actions({ post }: { post: Post }) {
   return (
     <div className="post-actions">
       {!confirming && (
-        <>
-          <button type="button" disabled>
-            신청하기
-          </button>
-          <p className="hint">신청 기능은 곧 열려요.</p>
-        </>
-      )}
-      {post.canManage && !confirming && (
         <div className="manage-row">
           <Link to={`/posts/${post.id}/edit`} className="button-link secondary">
             수정
@@ -134,7 +132,7 @@ function Actions({ post }: { post: Post }) {
           onConfirm={() => remove.mutate(undefined, { onSuccess: () => navigate('/') })}
           onCancel={() => setConfirming(false)}
         >
-          삭제하면 목록에서 사라져요.
+          삭제하면 목록에서 사라져요. 대기 중인 신청은 모두 거절돼요.
         </ConfirmPanel>
       )}
     </div>

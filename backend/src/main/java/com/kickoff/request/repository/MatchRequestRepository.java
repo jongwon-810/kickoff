@@ -2,6 +2,7 @@ package com.kickoff.request.repository;
 
 import com.kickoff.request.domain.MatchRequest;
 import com.kickoff.request.domain.RequestStatus;
+import com.kickoff.team.domain.TeamRole;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -32,6 +33,20 @@ public interface MatchRequestRepository extends JpaRepository<MatchRequest, Long
             order by r.createdAt desc, r.id desc""",
             countQuery = "select count(r) from MatchRequest r where r.applicantTeam.id = :teamId")
     Page<MatchRequest> findPageByApplicantTeamId(long teamId, Pageable pageable);
+
+    /**
+     * 글에 낸 신청 중 memberId가 roles 역할로 속한 팀의 신청을 최신순으로 읽는다. 연관은 위와 같이 함께 읽는다.
+     * 화면이 "이 글에 우리 팀이 이미 신청했나"를 팀마다 묻지 않고 한 번에 알기 위한 조회다.
+     */
+    @Query("""
+            select r from MatchRequest r
+            join fetch r.applicantTeam t
+            join fetch r.post p join fetch p.hostTeam join fetch p.stadium
+            where p.id = :postId
+              and exists (select tm.id from TeamMember tm
+                          where tm.team.id = t.id and tm.member.id = :memberId and tm.role in :roles)
+            order by r.createdAt desc, r.id desc""")
+    List<MatchRequest> findAllByPostIdAndManagerMemberId(long postId, long memberId, List<TeamRole> roles);
 
     boolean existsByPostIdAndStatus(long postId, RequestStatus status);
 

@@ -43,6 +43,12 @@ public class RequestController {
         return requestService.listForPost(memberId(jwt), postId).stream().map(RequestResponse::from).toList();
     }
 
+    /** 내가 팀장·운영진인 팀들이 이 글에 낸 신청(최신순). 글 상세에서 "이미 신청했나"를 한 번에 알아낸다. */
+    @GetMapping("/api/v1/posts/{postId}/requests/mine")
+    public List<RequestResponse> listMineForPost(@AuthenticationPrincipal Jwt jwt, @PathVariable long postId) {
+        return requestService.listMineForPost(memberId(jwt), postId).stream().map(RequestResponse::from).toList();
+    }
+
     /** 팀의 팀장·운영진이 보는 그 팀이 보낸 신청 목록(최신순). */
     @GetMapping("/api/v1/teams/{teamId}/requests")
     public PagedResponse<RequestResponse> listForTeam(@AuthenticationPrincipal Jwt jwt, @PathVariable long teamId,

@@ -141,6 +141,7 @@
 |---|---|---|
 | `POST /posts/{id}/requests` | 신청·재신청 `{applicantTeamId, message}` | 신청 팀의 팀장·운영진 |
 | `GET /posts/{id}/requests` | 글의 신청 목록(최신순) | 주최 팀의 팀장·운영진 |
+| `GET /posts/{id}/requests/mine` | 내가 팀장·운영진인 팀들이 이 글에 낸 신청(최신순, 없으면 빈 목록). 글 상세가 "이미 신청했나"를 한 번에 알아내는 용도 `[변경 2026-12-06, 09-3]` | 로그인한 회원 |
 | `GET /teams/{id}/requests` | 팀이 보낸 신청(글 요약과 상태, 최신순, 페이지) | 그 팀의 팀장·운영진 |
 | `DELETE /requests/{id}` | 신청 취소 | 신청 팀의 팀장·운영진, `PENDING`만 |
 | `POST /requests/{id}/reject` | 거절 | 주최 팀의 팀장 |

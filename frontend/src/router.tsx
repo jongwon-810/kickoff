@@ -10,6 +10,7 @@ import { NotFoundPage } from './pages/NotFoundPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { PostDetailPage } from './pages/PostDetailPage'
 import { PostCreatePage, PostEditPage } from './pages/PostFormPage'
+import { RequestsPage } from './pages/RequestsPage'
 import { SignupPage } from './pages/SignupPage'
 import { StadiumsPage } from './pages/StadiumsPage'
 import { TeamCreatePage } from './pages/TeamCreatePage'
@@ -25,7 +26,6 @@ export const routes: RouteObject[] = [
     errorElement: <ErrorPage />,
     children: [
       { index: true, element: <HomePage /> },
-      { path: 'requests', element: <PlaceholderPage title="보낸 신청" /> },
       { path: 'games', element: <PlaceholderPage title="경기" /> },
       { path: 'stadiums', element: <StadiumsPage /> },
       { path: 'posts/:postId', element: <PostDetailPage /> },
@@ -33,6 +33,7 @@ export const routes: RouteObject[] = [
       {
         element: <RequireAuth />,
         children: [
+          { path: 'requests', element: <RequestsPage /> },
           { path: 'me', element: <MePage /> },
           { path: 'posts/new', element: <PostCreatePage />, handle: { hideNav: true } },
           { path: 'posts/:postId/edit', element: <PostEditPage />, handle: { hideNav: true } },
