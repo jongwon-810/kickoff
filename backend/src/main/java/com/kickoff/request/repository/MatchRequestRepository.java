@@ -62,6 +62,22 @@ public interface MatchRequestRepository extends JpaRepository<MatchRequest, Long
                                   and not exists (select g.id from Game g where g.post.id = p.id))""")
     void deleteAllWithoutGameByHostTeamId(long teamId);
 
+    /** 수락이 잠글 대상의 id. 주최 팀·신청 팀·글은 바뀌지 않는 값(updatable = false)이라 잠그기 전에 읽어도 안전하다. */
+    interface AcceptKeys {
+
+        Long getPostId();
+
+        Long getHostTeamId();
+
+        Long getApplicantTeamId();
+    }
+
+    /** 수락할 신청의 글·팀 id만 읽는다. 엔티티를 읽으면 잠근 뒤에도 옛 상태가 남는다. */
+    @Query("""
+            select r.post.id as postId, r.post.hostTeam.id as hostTeamId, r.applicantTeam.id as applicantTeamId
+            from MatchRequest r where r.id = :requestId""")
+    Optional<AcceptKeys> findAcceptKeysById(long requestId);
+
     /** 글 id만 읽는다. 엔티티를 미리 읽으면 글을 잠근 뒤에도 옛 상태가 남는다. */
     @Query("select r.post.id from MatchRequest r where r.id = :requestId")
     Optional<Long> findPostIdById(long requestId);

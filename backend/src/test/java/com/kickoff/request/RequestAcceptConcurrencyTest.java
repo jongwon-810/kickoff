@@ -14,12 +14,13 @@ import com.kickoff.request.dto.ApplyRequest;
 import com.kickoff.request.service.RequestService;
 import com.kickoff.team.domain.SkillLevel;
 import com.kickoff.team.domain.Team;
+import com.kickoff.team.domain.TeamRole;
+import com.kickoff.team.dto.DelegateLeaderRequest;
 import com.kickoff.team.service.TeamService;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -84,7 +85,6 @@ class RequestAcceptConcurrencyTest extends RequestTestSupport {
     }
 
     @Test
-    @Disabled("3단계에서 켠다")
     void 취소가_먼저면_수락은_REQUEST_NOT_PENDING이고_경기는_없다() {
         var second = whileHolding(
                 () -> requestService.cancel(aLeaderId, requestOfA.getId()),
@@ -110,7 +110,6 @@ class RequestAcceptConcurrencyTest extends RequestTestSupport {
     }
 
     @Test
-    @Disabled("3단계에서 켠다")
     void 글_삭제가_먼저면_수락은_REQUEST_NOT_PENDING이고_경기는_없다() {
         var second = whileHolding(
                 () -> postService.cancel(hostLeaderId, post.getId()),
@@ -159,7 +158,6 @@ class RequestAcceptConcurrencyTest extends RequestTestSupport {
     }
 
     @Test
-    @Disabled("3단계에서 켠다")
     void 주최_팀_삭제가_먼저면_수락은_404이고_경기는_없다() {
         var second = whileHolding(
                 () -> teamService.delete(hostLeaderId, host.getId()),
@@ -168,5 +166,38 @@ class RequestAcceptConcurrencyTest extends RequestTestSupport {
         assertFailsWith(second, ErrorCode.NOT_FOUND);
         assertThat(games.count()).isZero();
         assertThat(teams.existsById(host.getId())).isFalse();
+    }
+
+    /** 수락이 주최 팀 행을 잠그므로 팀장 위임과 차례로 처리된다. 수락하는 순간 팀장이 바뀌는 일이 없다. */
+    @Test
+    void 수락이_먼저면_팀장_위임은_이어서_성공한다() throws Exception {
+        long newLeaderId = signup("next@example.com", "차기팀장", "01077778888");
+        addMember(host, newLeaderId, TeamRole.MANAGER);
+
+        var second = whileHolding(
+                () -> requestService.accept(hostLeaderId, requestOfA.getId()),
+                () -> {
+                    teamService.delegate(hostLeaderId, host.getId(), new DelegateLeaderRequest(newLeaderId));
+                    return null;
+                });
+
+        second.get(10, TimeUnit.SECONDS);
+        assertThat(games.count()).isEqualTo(1);
+        assertThat(teamMembers.findByTeamIdAndMemberId(host.getId(), newLeaderId).orElseThrow().getRole())
+                .isEqualTo(TeamRole.LEADER);
+    }
+
+    @Test
+    void 위임이_먼저면_옛_팀장의_수락은_FORBIDDEN이고_경기는_없다() {
+        long newLeaderId = signup("next@example.com", "차기팀장", "01077778888");
+        addMember(host, newLeaderId, TeamRole.MANAGER);
+
+        var second = whileHolding(
+                () -> teamService.delegate(hostLeaderId, host.getId(), new DelegateLeaderRequest(newLeaderId)),
+                () -> requestService.accept(hostLeaderId, requestOfA.getId()));
+
+        assertFailsWith(second, ErrorCode.FORBIDDEN);
+        assertThat(games.count()).isZero();
+        assertThat(statusOfRequest()).isEqualTo(RequestStatus.PENDING);
     }
 }

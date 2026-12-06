@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -86,7 +85,6 @@ class RequestAcceptRaceTest extends RequestTestSupport {
     }
 
     @Test
-    @Disabled("3단계에서 켠다")
     void 같은_글의_여러_신청을_동시에_수락해도_경기는_하나다() throws Exception {
         var host = team("host", "HOST2345");
         long hostLeaderId = leaderOf(host);
@@ -113,7 +111,6 @@ class RequestAcceptRaceTest extends RequestTestSupport {
     }
 
     @Test
-    @Disabled("3단계에서 켠다")
     void 같은_팀이_신청한_겹치는_두_글을_동시에_수락해도_하나만_확정된다() throws Exception {
         var hostA = team("hostA", "HOSA2345");
         var hostB = team("hostB", "HOSB2345");
@@ -137,7 +134,6 @@ class RequestAcceptRaceTest extends RequestTestSupport {
     }
 
     @Test
-    @Disabled("3단계에서 켠다")
     void 같은_팀이_주최한_겹치는_두_글을_동시에_수락해도_하나만_확정된다() throws Exception {
         var host = team("host", "HOST2345");
         var applicantA = team("applicantA", "APPA2345");
@@ -160,7 +156,6 @@ class RequestAcceptRaceTest extends RequestTestSupport {
     }
 
     @Test
-    @Disabled("3단계에서 켠다")
     void 서로_상대_팀의_글을_동시에_수락해도_교착_없이_하나만_확정된다() throws Exception {
         var teamA = team("teamA", "TEAA2345");
         var teamB = team("teamB", "TEAB2345");
