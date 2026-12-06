@@ -95,6 +95,11 @@ public class MatchPost {
         this.status = PostStatus.CLOSED;
     }
 
+    /** 시작 시각이 지날 때까지 수락되지 않아 모집을 마감한다. */
+    public void expire() {
+        this.status = PostStatus.EXPIRED;
+    }
+
     /** 경기가 끝나는 시각(시작 + 진행 시간). 겹침 검사는 [시작, 종료) 구간으로 한다. */
     public Instant endsAt() {
         return matchAt.plusSeconds(durationMin * 60L);

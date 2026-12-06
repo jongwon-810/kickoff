@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { MyTeam } from '../api/team'
+import { makeGameDetail } from '../test/gameFixtures'
 import { makePost } from '../test/postFixtures'
 import { makeMyTeam, makeRequest } from '../test/requestFixtures'
 import { renderRoute } from '../test/renderRoute'
@@ -113,29 +114,28 @@ describe('받은 신청', () => {
     expect(await screen.findByRole('tab', { name: '받은 신청, 답하지 않은 신청 2건' })).toHaveTextContent('2')
   })
 
-  it('수락을 누르면 확인 패널이 나오고, 확인하면 수락한다', async () => {
+  it('수락을 누르면 확인 패널이 나오고, 확인하면 수락하고 경기 화면으로 이동한다', async () => {
     loginAs([makeMyTeam()])
-    let items = [makeRequest({ post: ourPost(), applicant: applicant(30, '천둥FC') })]
+    const items = [makeRequest({ post: ourPost(), applicant: applicant(30, '천둥FC') })]
     let accepted = false
     server.use(
       http.get('*/api/v1/teams/20/requests/received', () => HttpResponse.json(paged(items))),
       http.post('*/api/v1/requests/500/accept', () => {
         accepted = true
-        items = [makeRequest({ status: 'ACCEPTED', post: ourPost(), applicant: applicant(30, '천둥FC') })]
         return HttpResponse.json({ gameId: 9, matchAt: '2026-12-05T21:00:00Z', endAt: '2026-12-05T23:00:00Z' })
       }),
+      http.get('*/api/v1/games/9', () => HttpResponse.json(makeGameDetail({ id: 9 }))),
     )
-    renderRoute('/requests')
+    const { router } = renderRoute('/requests')
 
     await userEvent.click(await screen.findByRole('button', { name: '수락' }))
     const sheet = screen.getByRole('alertdialog', { name: '천둥FC의 신청을 수락할까요?' })
     expect(sheet).toHaveAccessibleDescription('경기가 확정되고 다른 신청은 거절돼요.')
     await userEvent.click(within(sheet).getByRole('button', { name: '수락' }))
 
-    expect(await screen.findByText('경기가 확정됐어요.')).toBeInTheDocument()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/games/9'))
     expect(accepted).toBe(true)
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '수락' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: '번개FC vs 새벽FC' })).toBeInTheDocument()
   })
 
   it('수락 확인에서 취소하면 아무것도 보내지 않고, Escape로도 닫힌다', async () => {
@@ -229,7 +229,7 @@ describe('받은 신청', () => {
     renderRoute('/requests')
 
     expect(await screen.findByText('수락됨')).toBeInTheDocument()
-    expect(screen.getByText('경기가 확정됐어요.')).toBeInTheDocument()
+    expect(screen.getByText(/수락된 신청이에요/)).toBeInTheDocument()
     expect(screen.getByText('거절됨')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '수락' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '거절' })).not.toBeInTheDocument()
@@ -287,7 +287,7 @@ describe('보낸 신청', () => {
     expect(screen.getByText('수락됨')).toBeInTheDocument()
     expect(screen.getByText('거절됨')).toBeInTheDocument()
     expect(screen.getByText('잘 부탁드려요')).toBeInTheDocument()
-    expect(screen.getByText('경기가 확정됐어요.')).toBeInTheDocument()
+    expect(screen.getByText(/수락된 신청이에요/)).toBeInTheDocument()
     expect(screen.getAllByText('12/6 일 06:00 – 08:00')).toHaveLength(3)
     // 대기 중인 신청만 취소할 수 있다.
     expect(screen.getAllByRole('button', { name: '신청 취소' })).toHaveLength(1)

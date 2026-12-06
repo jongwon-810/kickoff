@@ -1,0 +1,158 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiClient } from "./client";
+import { postKeys, type Post, type PostHost } from "./post";
+import type { Paged } from "./stadium";
+import type { TeamRole } from "./team";
+import { useSessionUserId } from "./useSession";
+
+export type GameStatus = "SCHEDULED" | "FINISHED" | "CANCELED" | "NO_SHOW";
+export type ResultStatus = "NONE" | "PROPOSED" | "DISPUTED" | "CONFIRMED";
+/** ACTIVE는 예정 경기(끝났지만 결과가 확정되지 않은 경기 포함), PAST는 끝났거나 취소된 경기. */
+export type GameScope = "ACTIVE" | "PAST";
+
+/** 경기 목록의 한 건. 전화번호는 오지 않는다. */
+export type Game = {
+  id: number;
+  status: GameStatus;
+  resultStatus: ResultStatus;
+  /** UTC ISO 시각. */
+  matchAt: string;
+  endAt: string;
+  home: PostHost;
+  away: PostHost;
+  stadium: Post["stadium"];
+  homeScore: number | null;
+  awayScore: number | null;
+};
+
+/** 보는 사람이 속한 팀과 그 팀에서의 역할, 지금 할 수 있는 동작. 서버가 계산해서 준다. */
+export type GameViewer = {
+  teamId: number;
+  role: TeamRole;
+  canCancel: boolean;
+  canPropose: boolean;
+  canConfirm: boolean;
+  canDispute: boolean;
+};
+
+export type GameDetail = Game & {
+  postId: number;
+  /** 마지막으로 스코어를 제안한 팀 id. */
+  resultProposedBy: number | null;
+  resultProposedAt: string | null;
+  canceledByTeamId: number | null;
+  canceledAt: string | null;
+  viewer: GameViewer;
+  /** 상대 팀장 연락처. 볼 수 없는 사람이거나 기간이 지났으면 null. */
+  opponentContact: { nickname: string; phone: string } | null;
+};
+
+/** 한 번에 받는 건수. 서버 상한이다. */
+export const GAME_PAGE_SIZE = 50;
+
+/** 경기 조회 키는 모두 'games'로 시작해, 경기가 바뀌면 all 하나로 다시 불러온다. 회원마다 달라 회원 id를 키에 둔다. */
+export const gameKeys = {
+  all: ["games"],
+  forTeam: (teamId: number, scope: GameScope, userId: string | null) => [
+    "games",
+    "team",
+    teamId,
+    scope,
+    userId,
+  ],
+  detail: (id: number, userId: string | null) => [
+    "games",
+    "detail",
+    id,
+    userId,
+  ],
+};
+
+/** 한 팀의 경기(팀원만 볼 수 있다). */
+export function useTeamGames(teamId: number, scope: GameScope) {
+  const userId = useSessionUserId();
+  return useQuery({
+    queryKey: gameKeys.forTeam(teamId, scope, userId),
+    queryFn: async ({ signal }) => {
+      const response = await apiClient.get<Paged<Game>>(
+        `/teams/${teamId}/games`,
+        {
+          params: { scope, size: GAME_PAGE_SIZE },
+          signal,
+        },
+      );
+      return response.data;
+    },
+  });
+}
+
+/** 경기 상세. 두 팀의 팀원만 볼 수 있다. */
+export function useGame(id: number) {
+  const userId = useSessionUserId();
+  return useQuery({
+    queryKey: gameKeys.detail(id, userId),
+    queryFn: async ({ signal }) => {
+      const response = await apiClient.get<GameDetail>(`/games/${id}`, {
+        signal,
+      });
+      return response.data;
+    },
+  });
+}
+
+/**
+ * 경기가 바뀌면 경기 목록·상세와 모집글(주최 팀의 당일 취소 횟수가 글에 보인다)을 다시 불러온다.
+ * 실패했을 때도(상대가 먼저 바꿨을 수 있다) 같이 다시 불러와 화면이 서버와 어긋나지 않게 한다.
+ */
+export function useRefreshGames() {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: gameKeys.all }),
+      queryClient.invalidateQueries({ queryKey: postKeys.all }),
+    ]);
+}
+
+/** 시작 전의 경기를 취소한다(두 팀 중 한 팀의 팀장). 행은 남고 상태만 바뀐다. */
+export function useCancelGame(gameId: number) {
+  const refresh = useRefreshGames();
+  return useMutation({
+    mutationFn: async () => {
+      await apiClient.post(`/games/${gameId}/cancel`);
+    },
+    onSettled: refresh,
+  });
+}
+
+/** 끝난 경기의 스코어를 제안한다(두 팀 중 한 팀의 팀장). 이의 중인 경기에는 어느 쪽이든 다시 제안할 수 있다. */
+export function useProposeResult(gameId: number) {
+  const refresh = useRefreshGames();
+  return useMutation({
+    mutationFn: async (score: { homeScore: number; awayScore: number }) => {
+      await apiClient.post(`/games/${gameId}/result`, score);
+    },
+    onSettled: refresh,
+  });
+}
+
+/** 상대가 제안한 스코어를 확인해 확정한다. */
+export function useConfirmResult(gameId: number) {
+  const refresh = useRefreshGames();
+  return useMutation({
+    mutationFn: async () => {
+      await apiClient.post(`/games/${gameId}/result/confirm`);
+    },
+    onSettled: refresh,
+  });
+}
+
+/** 상대가 제안한 스코어에 이의를 낸다. */
+export function useDisputeResult(gameId: number) {
+  const refresh = useRefreshGames();
+  return useMutation({
+    mutationFn: async () => {
+      await apiClient.post(`/games/${gameId}/result/dispute`);
+    },
+    onSettled: refresh,
+  });
+}

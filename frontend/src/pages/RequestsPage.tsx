@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { AcceptedNote } from '../components/AcceptedNote'
 import { ApplicantRow } from '../components/ApplicantRow'
 import { ConfirmPanel } from '../components/ConfirmPanel'
 import { LoadError } from '../components/LoadError'
@@ -213,7 +214,7 @@ function SentRequest({ request }: { request: MatchRequest }) {
       <p className="team-meta">{formatMatchRange(post.matchAt, post.durationMin)}</p>
       <p className="team-meta">{post.stadium.name}</p>
       {request.message && <p className="info-note">{request.message}</p>}
-      {request.status === 'ACCEPTED' && <p role="status">경기가 확정됐어요.</p>}
+      {request.status === 'ACCEPTED' && <AcceptedNote />}
       {request.status === 'PENDING' && !confirming && (
         <button type="button" className="secondary small" onClick={() => setConfirming(true)}>
           신청 취소

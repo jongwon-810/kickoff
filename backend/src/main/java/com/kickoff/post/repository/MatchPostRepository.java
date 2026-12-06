@@ -2,9 +2,11 @@ package com.kickoff.post.repository;
 
 import com.kickoff.post.domain.MatchPost;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -39,4 +41,11 @@ public interface MatchPostRepository extends JpaRepository<MatchPost, Long> {
             where p.hostTeam.id = :teamId
               and not exists (select g.id from Game g where g.post.id = p.id)""")
     void deleteAllWithoutGameByHostTeamId(long teamId);
+
+    /** 시작 시각이 지났는데 아직 모집 중인 글의 id를 시작이 이른 순으로 읽는다. 만료 작업이 건별로 잠그고 처리한다. */
+    @Query("""
+            select p.id from MatchPost p
+            where p.status = com.kickoff.post.domain.PostStatus.OPEN and p.matchAt <= :now
+            order by p.matchAt, p.id""")
+    List<Long> findExpiredOpenIds(Instant now, Pageable pageable);
 }

@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useAcceptRequest, useRejectRequest, type MatchRequest } from '../api/request'
 import { formatMannerScore, formatMatchTime } from '../pages/postRules'
 import { STATUS_LABELS } from '../pages/requestRules'
 import { SKILL_LABELS } from '../pages/teamRules'
+import { AcceptedNote } from './AcceptedNote'
 import { ConfirmPanel } from './ConfirmPanel'
 
 type Decision = 'accept' | 'reject'
@@ -14,6 +15,7 @@ type Decision = 'accept' | 'reject'
  */
 export function ApplicantRow({ request, canDecide }: { request: MatchRequest; canDecide: boolean }) {
   const { applicant } = request
+  const navigate = useNavigate()
   const accept = useAcceptRequest()
   const reject = useRejectRequest()
   const [deciding, setDeciding] = useState<Decision | null>(null)
@@ -44,7 +46,7 @@ export function ApplicantRow({ request, canDecide }: { request: MatchRequest; ca
       </p>
       {request.message && <p className="info-note">{request.message}</p>}
       <p className="hint">{formatMatchTime(request.createdAt)} 신청</p>
-      {request.status === 'ACCEPTED' && <p role="status">경기가 확정됐어요.</p>}
+      {request.status === 'ACCEPTED' && <AcceptedNote />}
 
       {canDecide && request.status === 'PENDING' && deciding === null && (
         <div className="applicant-actions">
@@ -63,7 +65,14 @@ export function ApplicantRow({ request, canDecide }: { request: MatchRequest; ca
           tone="primary"
           busy={accept.isPending}
           error={accept.error}
-          onConfirm={() => accept.mutate(request.id, { onSuccess: () => setDeciding(null) })}
+          onConfirm={() =>
+            accept.mutate(request.id, {
+              onSuccess: (game) => {
+                setDeciding(null)
+                navigate(`/games/${game.gameId}`)
+              },
+            })
+          }
           onCancel={() => setDeciding(null)}
         >
           경기가 확정되고 다른 신청은 거절돼요.

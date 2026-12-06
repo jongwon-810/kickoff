@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.kickoff.game.domain.Game;
 import com.kickoff.game.domain.GameStatus;
+import com.kickoff.game.domain.ResultStatus;
 import com.kickoff.game.repository.GameRepository;
 import com.kickoff.global.error.BusinessException;
 import com.kickoff.global.security.TokenService;
@@ -20,6 +21,8 @@ import com.kickoff.stadium.domain.Stadium;
 import com.kickoff.stadium.domain.StadiumSource;
 import com.kickoff.stadium.domain.Surface;
 import com.kickoff.stadium.repository.StadiumRepository;
+import com.kickoff.support.MutableClock;
+import com.kickoff.support.MutableClockConfig;
 import com.kickoff.support.TestcontainersConfig;
 import com.kickoff.team.domain.SkillLevel;
 import com.kickoff.team.domain.Team;
@@ -56,7 +59,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** 신청 테스트의 공통 준비. 회원·팀·구장·글·신청을 만들고, 테스트 앞뒤로 데이터를 지운다. */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(TestcontainersConfig.class)
+@Import({TestcontainersConfig.class, MutableClockConfig.class})
 abstract class RequestTestSupport {
 
     @Autowired
@@ -95,10 +98,14 @@ abstract class RequestTestSupport {
     @Autowired
     PlatformTransactionManager transactionManager;
 
+    @Autowired
+    MutableClock clock;
+
     /** 외래 키 때문에 경기 → 신청 → 글 → 팀원 → 팀 → 구장 → 회원 순으로 지운다. */
     @BeforeEach
     @AfterEach
     void 데이터를_지운다() {
+        clock.reset();
         games.deleteAll();
         matchRequests.deleteAll();
         matchPosts.deleteAll();
@@ -163,6 +170,20 @@ abstract class RequestTestSupport {
     /** 글의 주최 팀을 홈으로, away를 원정으로 하는 예정 경기를 저장한다. */
     Game newGame(MatchPost post, Team away) {
         return games.save(new Game(post, away));
+    }
+
+    /** 결과 상태와 점수·제안 정보를 직접 넣는다(상태 전이를 거치지 않고 원하는 상태에서 시작하려고). */
+    void setGameResult(Game game, ResultStatus status, Integer homeScore, Integer awayScore, Team proposedBy,
+            Instant proposedAt) {
+        jdbc.update("update game set result_status = ?, home_score = ?, away_score = ?, result_proposed_by = ?,"
+                + " result_proposed_at = ? where id = ?", status.name(), homeScore, awayScore,
+                proposedBy == null ? null : proposedBy.getId(),
+                proposedAt == null ? null : java.time.LocalDateTime.ofInstant(proposedAt, java.time.ZoneOffset.UTC),
+                game.getId());
+    }
+
+    Game reload(Game game) {
+        return games.findById(game.getId()).orElseThrow();
     }
 
     void setGameStatus(Game game, GameStatus status) {

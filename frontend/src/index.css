@@ -1317,3 +1317,101 @@ button.chip[aria-pressed='true'] {
   gap: 0.5rem;
   margin-top: 0.5rem;
 }
+
+/* 경기 목록과 상세 */
+.games-page,
+.game-detail {
+  display: grid;
+  gap: 1rem;
+}
+
+.game-panel {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.game-panel > p {
+  margin: 0;
+}
+
+.game-group > h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.game-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.game-card {
+  background: var(--panel);
+  border-radius: 1rem;
+}
+
+.game-card-link {
+  display: grid;
+  gap: 0.5rem;
+  padding: 1rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.game-card-link p,
+.game-detail p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.game-score {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.game-team {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.5rem 0;
+}
+
+.request-status.status-finished {
+  color: var(--paper);
+  background: var(--slate);
+  border-color: var(--slate);
+}
+
+.request-status.status-canceled {
+  text-decoration: line-through;
+}
+
+.game-actions {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.score-form {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  background: var(--panel);
+  border-radius: 1rem;
+}
+
+.score-form p {
+  margin: 0;
+}
+
+.score-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.score-inputs label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+}
