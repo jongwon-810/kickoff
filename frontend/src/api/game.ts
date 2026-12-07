@@ -35,8 +35,21 @@ export type GameViewer = {
   canDispute: boolean;
   /** 내가 팀장이고 평가 기간 안이며 우리 팀이 아직 안 썼다. */
   canReview: boolean;
-  /** 우리 팀이 상대에게 남긴 매너 점수. 받은 점수는 오지 않는다. */
+  /** 우리 팀이 상대에게 남긴 매너 점수. 받은 점수는 오지 않는다. 노쇼를 신고한 팀도 null이다. */
   myMannerScore: number | null;
+  /** 내가 팀장이고 시작한 경기이며 스코어가 없고 아직 신고가 없다. */
+  canReportNoShow: boolean;
+  /** 내가 신고받은 팀의 팀장이고 반박 기간 안이다. */
+  canDisputeNoShow: boolean;
+};
+
+/** 경기의 노쇼 신고. 마감 시각 정각부터는 반박할 수 없고, 반박이 없으면 노쇼로 확정된다. */
+export type NoShowReport = {
+  /** 신고한 팀 id. 노쇼가 된 쪽은 상대 팀이다. */
+  reportedByTeamId: number;
+  reportedAt: string;
+  disputeDeadline: string;
+  disputedAt: string | null;
 };
 
 export type GameDetail = Game & {
@@ -49,6 +62,7 @@ export type GameDetail = Game & {
   viewer: GameViewer;
   /** 상대 팀장 연락처. 볼 수 없는 사람이거나 기간이 지났으면 null. */
   opponentContact: { nickname: string; phone: string } | null;
+  noShowReport: NoShowReport | null;
 };
 
 /** 한 번에 받는 건수. 서버 상한이다. */
@@ -156,6 +170,28 @@ export function useDisputeResult(gameId: number) {
   return useMutation({
     mutationFn: async () => {
       await apiClient.post(`/games/${gameId}/result/dispute`);
+    },
+    onSettled: refresh,
+  });
+}
+
+/** 시작한 경기의 상대 팀을 노쇼로 신고한다(두 팀 중 한 팀의 팀장). 상대가 72시간 안에 반박하지 않으면 노쇼로 확정된다. */
+export function useReportNoShow(gameId: number) {
+  const refresh = useRefreshGames();
+  return useMutation({
+    mutationFn: async () => {
+      await apiClient.post(`/games/${gameId}/no-show`);
+    },
+    onSettled: refresh,
+  });
+}
+
+/** 신고받은 팀의 팀장이 노쇼 신고에 반박한다. 반박하면 아무것도 집계하지 않는다. */
+export function useDisputeNoShow(gameId: number) {
+  const refresh = useRefreshGames();
+  return useMutation({
+    mutationFn: async () => {
+      await apiClient.post(`/games/${gameId}/no-show/dispute`);
     },
     onSettled: refresh,
   });

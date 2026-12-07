@@ -76,6 +76,18 @@ public class GameController {
         return gameService.review(memberId(jwt), gameId, request);
     }
 
+    /** 두 팀 중 한 팀의 팀장이 시작한 경기의 상대 팀을 노쇼로 신고한다. */
+    @PostMapping("/api/v1/games/{gameId}/no-show")
+    public GameDetailResponse reportNoShow(@AuthenticationPrincipal Jwt jwt, @PathVariable long gameId) {
+        return gameService.reportNoShow(memberId(jwt), gameId);
+    }
+
+    /** 신고받은 팀의 팀장이 노쇼 신고에 반박한다. */
+    @PostMapping("/api/v1/games/{gameId}/no-show/dispute")
+    public GameDetailResponse disputeNoShow(@AuthenticationPrincipal Jwt jwt, @PathVariable long gameId) {
+        return gameService.disputeNoShow(memberId(jwt), gameId);
+    }
+
     private static long memberId(Jwt jwt) {
         return Long.parseLong(jwt.getSubject());
     }

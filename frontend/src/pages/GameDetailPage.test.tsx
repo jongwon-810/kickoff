@@ -189,6 +189,8 @@ describe("경기 취소", () => {
         canDispute: false,
         canReview: false,
         myMannerScore: null,
+        canReportNoShow: false,
+        canDisputeNoShow: false,
       },
       ...overrides,
     });
@@ -340,6 +342,8 @@ describe("스코어", () => {
     canDispute: false,
     canReview: false,
     myMannerScore: null,
+    canReportNoShow: false,
+    canDisputeNoShow: false,
     ...overrides,
   });
 
@@ -607,6 +611,8 @@ describe("평가", () => {
     canDispute: false,
     canReview: true,
     myMannerScore: null,
+    canReportNoShow: false,
+    canDisputeNoShow: false,
     ...overrides,
   });
 
@@ -758,5 +764,236 @@ describe("평가", () => {
     expect(
       screen.queryByRole("button", { name: "평가 남기기" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("노쇼", () => {
+  const started = () => vi.setSystemTime(new Date("2026-12-10T02:00:00Z"));
+  const viewerOf = (
+    overrides: Partial<GameDetail["viewer"]> = {},
+  ): GameDetail["viewer"] => ({
+    teamId: 20,
+    role: "LEADER",
+    canCancel: false,
+    canPropose: false,
+    canConfirm: false,
+    canDispute: false,
+    canReview: false,
+    myMannerScore: null,
+    canReportNoShow: false,
+    canDisputeNoShow: false,
+    ...overrides,
+  });
+  // 번개FC(10)가 새벽FC(20)를 신고한 기본 신고. 마감은 신고 후 72시간.
+  const report = (
+    overrides: Partial<NonNullable<GameDetail["noShowReport"]>> = {},
+  ): NonNullable<GameDetail["noShowReport"]> => ({
+    reportedByTeamId: 10,
+    reportedAt: "2026-12-10T01:30:00Z",
+    disputeDeadline: "2026-12-13T01:30:00Z",
+    disputedAt: null,
+    ...overrides,
+  });
+
+  it("canReportNoShow면 노쇼 신고 버튼이 있고 아니면 없다", async () => {
+    started();
+    loginWith(makeGameDetail({ viewer: viewerOf({ canReportNoShow: true }) }));
+    const { unmount } = renderRoute("/games/700");
+
+    expect(
+      await screen.findByRole("button", { name: "노쇼 신고" }),
+    ).toBeInTheDocument();
+    unmount();
+
+    loginWith(makeGameDetail({ viewer: viewerOf() }));
+    renderRoute("/games/700");
+    await screen.findByRole("heading", { level: 1, name: "번개FC vs 새벽FC" });
+    expect(
+      screen.queryByRole("button", { name: "노쇼 신고" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("신고하면 확인 패널을 거쳐 POST가 가고 신고 대기 안내로 바뀐다", async () => {
+    started();
+    let detail = makeGameDetail({
+      viewer: viewerOf({ canReportNoShow: true }),
+    });
+    let posted = 0;
+    loginWith(detail);
+    server.use(
+      http.get("*/api/v1/games/700", () => HttpResponse.json(detail)),
+      http.post("*/api/v1/games/700/no-show", () => {
+        posted += 1;
+        detail = makeGameDetail({
+          viewer: viewerOf(),
+          noShowReport: report({ reportedByTeamId: 20 }),
+        });
+        return HttpResponse.json(detail);
+      }),
+    );
+    renderRoute("/games/700");
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "노쇼 신고" }),
+    );
+    const panel = screen.getByRole("alertdialog", {
+      name: "노쇼를 신고할까요?",
+    });
+    expect(panel).toHaveAccessibleDescription(
+      /72시간 안에 반박하지 않으면 노쇼로 확정/,
+    );
+    expect(panel).toHaveAccessibleDescription(/평가를 남길 수 없고/);
+    expect(panel).toHaveAccessibleDescription(/스코어도 입력할 수 없어요/);
+    expect(posted).toBe(0);
+    await userEvent.click(
+      within(panel).getByRole("button", { name: "노쇼 신고" }),
+    );
+
+    expect(await screen.findByText(/노쇼를 신고했어요/)).toBeInTheDocument();
+    expect(posted).toBe(1);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("노쇼 신고 대기");
+  });
+
+  it("서버가 거절하면 패널 안에 서버 문구를 보이고 패널을 닫지 않는다", async () => {
+    started();
+    loginWith(makeGameDetail({ viewer: viewerOf({ canReportNoShow: true }) }));
+    server.use(
+      http.post("*/api/v1/games/700/no-show", () =>
+        HttpResponse.json(
+          {
+            code: "NO_SHOW_ALREADY_REPORTED",
+            message: "이미 노쇼가 신고된 경기입니다.",
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    renderRoute("/games/700");
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "노쇼 신고" }),
+    );
+    const panel = screen.getByRole("alertdialog");
+    await userEvent.click(
+      within(panel).getByRole("button", { name: "노쇼 신고" }),
+    );
+
+    expect(
+      await within(panel).findByText("이미 노쇼가 신고된 경기입니다."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  });
+
+  it("패널에서 취소하면 아무것도 보내지 않고 닫는다", async () => {
+    started();
+    let posted = 0;
+    loginWith(makeGameDetail({ viewer: viewerOf({ canReportNoShow: true }) }));
+    server.use(
+      http.post("*/api/v1/games/700/no-show", () => {
+        posted += 1;
+        return HttpResponse.json({});
+      }),
+    );
+    renderRoute("/games/700");
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "노쇼 신고" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "취소" }));
+
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(posted).toBe(0);
+  });
+
+  it("신고받은 팀은 반박 버튼과 마감 안내를 보고 반박하면 반박 안내로 바뀐다", async () => {
+    started();
+    let detail = makeGameDetail({
+      viewer: viewerOf({ canDisputeNoShow: true }),
+      noShowReport: report(),
+    });
+    let posted = 0;
+    loginWith(detail);
+    server.use(
+      http.get("*/api/v1/games/700", () => HttpResponse.json(detail)),
+      http.post("*/api/v1/games/700/no-show/dispute", () => {
+        posted += 1;
+        detail = makeGameDetail({
+          viewer: viewerOf(),
+          noShowReport: report({ disputedAt: "2026-12-10T02:00:00Z" }),
+        });
+        return HttpResponse.json(detail);
+      }),
+    );
+    renderRoute("/games/700");
+
+    expect(
+      await screen.findByText(/상대 팀이 노쇼를 신고했어요/),
+    ).toHaveTextContent(/12\/13/);
+    expect(screen.getByRole("status")).toHaveTextContent("노쇼 신고 대기");
+    expect(
+      screen.queryByText("스코어를 입력해 주세요."),
+    ).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "노쇼 반박" }));
+    const panel = screen.getByRole("alertdialog", {
+      name: "노쇼 신고에 반박할까요?",
+    });
+    expect(posted).toBe(0);
+    await userEvent.click(
+      within(panel).getByRole("button", { name: "반박하기" }),
+    );
+
+    expect(
+      await screen.findByText(/노쇼 신고에 반박이 있었어요/),
+    ).toBeInTheDocument();
+    expect(posted).toBe(1);
+    expect(
+      screen.queryByRole("button", { name: "노쇼 반박" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("신고한 팀은 반박 버튼 없이 반박을 기다린다는 안내만 본다", async () => {
+    started();
+    loginWith(
+      makeGameDetail({
+        viewer: viewerOf({ teamId: 10 }),
+        noShowReport: report({ reportedByTeamId: 10 }),
+      }),
+    );
+    renderRoute("/games/700");
+
+    expect(
+      await screen.findByText(/노쇼를 신고했어요.*반박하지 않으면/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "노쇼 반박" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("노쇼로 확정된 경기는 노쇼가 된 팀을 알려 준다", async () => {
+    started();
+    loginWith(
+      makeGameDetail({
+        status: "NO_SHOW",
+        viewer: viewerOf(),
+        noShowReport: report({ reportedByTeamId: 10 }),
+      }),
+    );
+    renderRoute("/games/700");
+
+    expect(
+      await screen.findByText("새벽FC의 노쇼로 확정됐어요."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("노쇼");
+  });
+
+  it("신고가 없으면 노쇼 안내가 없다", async () => {
+    started();
+    loginWith(makeGameDetail({ viewer: viewerOf() }));
+    renderRoute("/games/700");
+
+    await screen.findByRole("heading", { level: 1, name: "번개FC vs 새벽FC" });
+    expect(screen.queryByText(/노쇼를 신고/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/노쇼 신고에/)).not.toBeInTheDocument();
   });
 });

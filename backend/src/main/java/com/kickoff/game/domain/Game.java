@@ -24,6 +24,9 @@ public class Game {
     /** 경기가 끝난 시각부터 이 기간 동안 평가를 남길 수 있다(서비스 설계 5.5). */
     public static final Duration REVIEW_PERIOD = Duration.ofDays(3);
 
+    /** 시작 시각부터 이 기간 동안 노쇼를 신고할 수 있다(서비스 설계 5.5). */
+    public static final Duration NO_SHOW_REPORT_PERIOD = Duration.ofDays(7);
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -109,6 +112,16 @@ public class Game {
         return !now.isBefore(endAt);
     }
 
+    /** 시작 시각 정각부터 시작한 경기다. */
+    public boolean hasStarted(Instant now) {
+        return !now.isBefore(matchAt);
+    }
+
+    /** 시작 후 7일이 되는 시각 정각부터 노쇼를 신고할 수 없다. */
+    public boolean isNoShowReportPeriodOver(Instant now) {
+        return !now.isBefore(matchAt.plus(NO_SHOW_REPORT_PERIOD));
+    }
+
     /** 종료 후 3일이 되는 시각 정각부터 평가를 남길 수 없다. */
     public boolean isReviewPeriodOver(Instant now) {
         return !now.isBefore(endAt.plus(REVIEW_PERIOD));
@@ -139,6 +152,11 @@ public class Game {
     public void confirm() {
         this.resultStatus = ResultStatus.CONFIRMED;
         this.status = GameStatus.FINISHED;
+    }
+
+    /** 노쇼로 확정한다. 신고받은 팀의 횟수는 호출한 쪽이 올린다. 호출 전에 예정 경기인지 확인한다. */
+    public void markNoShow() {
+        this.status = GameStatus.NO_SHOW;
     }
 
     /** 제안된 스코어에 이의를 낸다. 점수는 남겨 "이의가 제기된 스코어"로 보여 준다. */

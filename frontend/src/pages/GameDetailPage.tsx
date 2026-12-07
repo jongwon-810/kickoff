@@ -11,6 +11,7 @@ import {
   AUTO_CONFIRM_HOURS,
   durationMin,
   isAwaitingResult,
+  isNoShowPending,
   scoreText,
   statusText,
 } from "./gameRules";
@@ -73,6 +74,7 @@ function GameBody({ game }: { game: GameDetail }) {
   const [now] = useState(() => new Date());
   const { home, away, stadium } = game;
   const score = scoreText(game);
+  const noShowPending = isNoShowPending(game);
   const canceledBy =
     game.canceledByTeamId === home.id
       ? home
@@ -89,7 +91,7 @@ function GameBody({ game }: { game: GameDetail }) {
           role="status"
           className={`request-status status-${game.status.toLowerCase()}`}
         >
-          {statusText(game, now)}
+          {noShowPending ? "노쇼 신고 대기" : statusText(game, now)}
         </p>
         {game.status === "CANCELED" && canceledBy && game.canceledAt && (
           <p>{`취소한 팀: ${canceledBy.name} · ${formatMatchTime(game.canceledAt)}`}</p>
@@ -101,8 +103,10 @@ function GameBody({ game }: { game: GameDetail }) {
           </>
         )}
         {game.status === "SCHEDULED" &&
+          !noShowPending &&
           isAwaitingResult(game, now) &&
           game.resultStatus === "NONE" && <p>스코어를 입력해 주세요.</p>}
+        <NoShowNote game={game} />
         {game.status === "SCHEDULED" && (
           <ResultNote game={game} score={score} />
         )}
@@ -169,6 +173,36 @@ function GameBody({ game }: { game: GameDetail }) {
         )}
       </div>
     </>
+  );
+}
+
+/**
+ * 노쇼 신고의 진행 안내. 대기 중이면 신고한 팀과 신고받은 팀에 서로 다른 문구를, 반박됐으면 그 사실을,
+ * 노쇼로 확정됐으면 노쇼가 된 팀(신고한 팀의 상대)을 알린다.
+ */
+function NoShowNote({ game }: { game: GameDetail }) {
+  const report = game.noShowReport;
+  if (!report) {
+    return null;
+  }
+  if (game.status === "NO_SHOW") {
+    const noShowTeam =
+      report.reportedByTeamId === game.home.id ? game.away : game.home;
+    return <p>{`${noShowTeam.name}의 노쇼로 확정됐어요.`}</p>;
+  }
+  if (report.disputedAt !== null) {
+    return (
+      <p>노쇼 신고에 반박이 있었어요. 경기는 그대로 진행되고 노쇼로 집계되지 않아요.</p>
+    );
+  }
+  if (game.status !== "SCHEDULED") {
+    return null;
+  }
+  const deadline = formatMatchTime(report.disputeDeadline);
+  return report.reportedByTeamId === game.viewer.teamId ? (
+    <p>{`노쇼를 신고했어요. 상대 팀이 ${deadline}까지 반박하지 않으면 노쇼로 확정돼요.`}</p>
+  ) : (
+    <p>{`상대 팀이 노쇼를 신고했어요. ${deadline}까지 반박하지 않으면 노쇼로 확정되고, 반박해야 스코어와 평가를 남길 수 있어요.`}</p>
   );
 }
 

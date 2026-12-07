@@ -54,8 +54,11 @@ export function makeGameDetail(
       canDispute: false,
       canReview: false,
       myMannerScore: null,
+      canReportNoShow: false,
+      canDisputeNoShow: false,
     },
     opponentContact: null,
+    noShowReport: null,
     ...overrides,
   };
 }

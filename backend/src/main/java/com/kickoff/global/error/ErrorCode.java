@@ -45,7 +45,16 @@ public enum ErrorCode {
     REVIEW_GAME_CANCELED(HttpStatus.CONFLICT, "취소된 경기에는 평가를 남길 수 없습니다."),
     REVIEW_NOT_ENDED(HttpStatus.CONFLICT, "경기가 끝난 뒤에 평가를 남길 수 있습니다."),
     REVIEW_PERIOD_OVER(HttpStatus.CONFLICT, "평가를 남길 수 있는 기간이 지났습니다."),
-    ALREADY_REVIEWED(HttpStatus.CONFLICT, "이미 평가를 남겼습니다.");
+    ALREADY_REVIEWED(HttpStatus.CONFLICT, "이미 평가를 남겼습니다."),
+    REVIEW_GAME_NO_SHOW(HttpStatus.CONFLICT, "노쇼로 확정된 경기에는 평가를 남길 수 없습니다."),
+
+    NO_SHOW_NOT_STARTED(HttpStatus.CONFLICT, "경기가 시작된 뒤에 노쇼를 신고할 수 있습니다."),
+    NO_SHOW_PERIOD_OVER(HttpStatus.CONFLICT, "노쇼를 신고할 수 있는 기간이 지났습니다."),
+    NO_SHOW_RESULT_PROPOSED(HttpStatus.CONFLICT, "스코어가 입력된 경기는 노쇼를 신고할 수 없습니다."),
+    NO_SHOW_ALREADY_REPORTED(HttpStatus.CONFLICT, "이미 노쇼가 신고된 경기입니다."),
+    NO_SHOW_PENDING(HttpStatus.CONFLICT, "노쇼 신고가 처리되기 전에는 할 수 없습니다."),
+    NO_SHOW_NOT_REPORTED(HttpStatus.CONFLICT, "반박할 노쇼 신고가 없습니다."),
+    NO_SHOW_DISPUTE_PERIOD_OVER(HttpStatus.CONFLICT, "노쇼 신고에 반박할 수 있는 기간이 지났습니다.");
 
     private final HttpStatus status;
     private final String message;

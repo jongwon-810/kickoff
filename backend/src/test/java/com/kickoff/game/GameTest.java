@@ -88,4 +88,25 @@ class GameTest {
         assertThat(game.isReviewPeriodOver(reviewEnd.minusSeconds(1))).isFalse();
         assertThat(game.isReviewPeriodOver(reviewEnd)).isTrue();
     }
+
+    @Test
+    void 시작_시각_정각부터_시작한_경기이고_시작_후_7일_정각부터는_노쇼를_신고할_수_없다() {
+        var game = newGame();
+
+        assertThat(game.hasStarted(START.minusSeconds(1))).isFalse();
+        assertThat(game.hasStarted(START)).isTrue();
+        assertThat(game.isNoShowReportPeriodOver(START.plus(Duration.ofDays(7)).minusSeconds(1))).isFalse();
+        assertThat(game.isNoShowReportPeriodOver(START.plus(Duration.ofDays(7)))).isTrue();
+    }
+
+    @Test
+    void 노쇼로_확정하면_상태가_NO_SHOW가_되고_예정_경기가_아니다() {
+        var game = newGame();
+
+        game.markNoShow();
+
+        assertThat(game.getStatus()).isEqualTo(com.kickoff.game.domain.GameStatus.NO_SHOW);
+        assertThat(game.isCancelable(START.minusSeconds(1))).isFalse();
+        assertThat(game.isResultProposable(END)).isFalse();
+    }
 }
