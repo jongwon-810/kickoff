@@ -2,6 +2,7 @@ package com.kickoff.game.service;
 
 import com.kickoff.game.domain.Game;
 import com.kickoff.game.domain.GameStatus;
+import com.kickoff.game.domain.ResultStatus;
 import com.kickoff.game.dto.GameDetailResponse;
 import com.kickoff.game.dto.GameResponse;
 import com.kickoff.game.dto.ResultRequest;
@@ -19,6 +20,7 @@ import com.kickoff.team.repository.TeamRepository;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -99,11 +101,20 @@ public class GameService {
                 || !game.getResultProposedBy().getId().equals(viewerTeam.getId());
         boolean canAnswer = leader && game.isResultConfirmable() && notProposer;
         var myReview = reviews.findByGameIdAndWriterTeamId(game.getId(), viewerTeam.getId());
-        boolean canReview = leader && game.getStatus() != GameStatus.CANCELED && game.hasEnded(now)
-                && !game.isReviewPeriodOver(now) && myReview.isEmpty();
+        var report = reviews.findFirstByGameIdAndNoShowTrue(game.getId());
+        boolean scheduled = game.getStatus() == GameStatus.SCHEDULED;
+        // 신고 대기 중: 스코어를 낼 수 없고, 신고받은 팀은 반박해야 평가할 수 있다.
+        boolean pending = scheduled && report.filter(Review::isPending).isPresent();
+        boolean viewerReported = report.filter(r -> r.getTargetTeamId() == viewerTeam.getId()).isPresent();
+        boolean canReview = leader && game.getStatus() != GameStatus.CANCELED && game.getStatus() != GameStatus.NO_SHOW
+                && game.hasEnded(now) && !game.isReviewPeriodOver(now) && myReview.isEmpty()
+                && !(pending && viewerReported);
+        boolean canReportNoShow = leader && scheduled && game.hasStarted(now) && !game.isNoShowReportPeriodOver(now)
+                && game.getResultStatus() == ResultStatus.NONE && report.isEmpty() && myReview.isEmpty();
+        boolean canDisputeNoShow = leader && pending && viewerReported && !report.get().isDisputePeriodOver(now);
         var viewer = new GameDetailResponse.Viewer(viewerTeam.getId(), role, leader && game.isCancelable(now),
-                leader && game.isResultProposable(now), canAnswer, canAnswer, canReview,
-                myReview.map(Review::getMannerScore).orElse(null));
+                leader && game.isResultProposable(now) && !pending, canAnswer, canAnswer, canReview,
+                myReview.map(Review::getMannerScore).orElse(null), canReportNoShow, canDisputeNoShow);
 
         GameDetailResponse.Contact contact = null;
         if (role != TeamRole.MEMBER && contactVisible(game, now)) {
@@ -111,7 +122,7 @@ public class GameService {
                     .map(tm -> new GameDetailResponse.Contact(tm.getMember().getNickname(), tm.getMember().getPhone()))
                     .orElse(null);
         }
-        return GameDetailResponse.from(game, viewer, contact);
+        return GameDetailResponse.from(game, viewer, contact, report.map(GameDetailResponse.NoShowReport::from).orElse(null));
     }
 
     /** 취소되지 않았고 종료 시각 + 7일이 지나지 않았을 때만 연락처를 준다(서비스 설계 5.2). */
@@ -153,7 +164,7 @@ public class GameService {
     /**
      * 두 팀 중 한 팀의 팀장이 끝난 경기의 스코어를 제안한다. 아직 제안이 없거나 이의가 난 경기에서만 되고, 이의 뒤에는
      * 어느 쪽이든 다시 제안할 수 있다. 경기 행을 잠근 뒤 404 → 403 → 409(예정 경기가 아님 → 아직 안 끝남 →
-     * 제안할 수 없는 상태) 순으로 확인한다.
+     * 노쇼 신고 대기 중 → 제안할 수 없는 상태) 순으로 확인한다.
      */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public GameDetailResponse propose(long memberId, long gameId, ResultRequest request) {
@@ -165,6 +176,9 @@ public class GameService {
         var now = clock.instant();
         if (now.isBefore(game.getEndAt())) {
             throw new BusinessException(ErrorCode.GAME_NOT_ENDED);
+        }
+        if (pendingReport(game).isPresent()) {
+            throw new BusinessException(ErrorCode.NO_SHOW_PENDING);
         }
         if (!game.isResultProposable(now)) {
             throw new BusinessException(ErrorCode.RESULT_NOT_PROPOSABLE);
@@ -221,6 +235,9 @@ public class GameService {
         if (game.getStatus() == GameStatus.CANCELED) {
             throw new BusinessException(ErrorCode.REVIEW_GAME_CANCELED);
         }
+        if (game.getStatus() == GameStatus.NO_SHOW) {
+            throw new BusinessException(ErrorCode.REVIEW_GAME_NO_SHOW);
+        }
         var now = clock.instant();
         if (!game.hasEnded(now)) {
             throw new BusinessException(ErrorCode.REVIEW_NOT_ENDED);
@@ -231,10 +248,100 @@ public class GameService {
         if (reviews.findByGameIdAndWriterTeamId(game.getId(), writer.getId()).isPresent()) {
             throw new BusinessException(ErrorCode.ALREADY_REVIEWED);
         }
+        // 신고받은 팀은 반박해야 평가를 쓸 수 있다. 신고한 팀은 신고로 평가를 이미 썼으므로 위에서 걸린다.
+        if (pendingReport(game).filter(r -> r.getTargetTeamId() == writer.getId()).isPresent()) {
+            throw new BusinessException(ErrorCode.NO_SHOW_PENDING);
+        }
         var target = writer.getId().equals(game.getHomeTeam().getId()) ? game.getAwayTeam() : game.getHomeTeam();
         reviews.save(new Review(game, writer.getId(), target.getId(), request.mannerScore(), now));
         teams.addReview(target.getId(), request.mannerScore());
         return toDetail(game, memberId);
+    }
+
+    /**
+     * 두 팀 중 한 팀의 팀장이 시작한 경기의 상대 팀을 노쇼로 신고한다. 신고는 점수 없는 평가 한 건이라 우리 팀이 이미
+     * 평가했으면 쓸 수 없고, 경기당 신고는 한 건뿐이다. 경기 행을 잠근 뒤 404 → 403 → 409(예정 경기가 아님 → 시작 전 →
+     * 7일 지남 → 스코어 제안됨 → 이미 신고됨 → 이미 평가함) 순으로 확인한다. 집계는 바꾸지 않는다.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public GameDetailResponse reportNoShow(long memberId, long gameId) {
+        var game = games.findByIdForUpdate(gameId).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+        var writer = requireLeaderSide(game, memberId);
+        if (game.getStatus() != GameStatus.SCHEDULED) {
+            throw new BusinessException(ErrorCode.GAME_NOT_SCHEDULED);
+        }
+        var now = clock.instant();
+        if (!game.hasStarted(now)) {
+            throw new BusinessException(ErrorCode.NO_SHOW_NOT_STARTED);
+        }
+        if (game.isNoShowReportPeriodOver(now)) {
+            throw new BusinessException(ErrorCode.NO_SHOW_PERIOD_OVER);
+        }
+        if (game.getResultStatus() != ResultStatus.NONE) {
+            throw new BusinessException(ErrorCode.NO_SHOW_RESULT_PROPOSED);
+        }
+        if (reviews.findFirstByGameIdAndNoShowTrue(game.getId()).isPresent()) {
+            throw new BusinessException(ErrorCode.NO_SHOW_ALREADY_REPORTED);
+        }
+        if (reviews.findByGameIdAndWriterTeamId(game.getId(), writer.getId()).isPresent()) {
+            throw new BusinessException(ErrorCode.ALREADY_REVIEWED);
+        }
+        var target = writer.getId().equals(game.getHomeTeam().getId()) ? game.getAwayTeam() : game.getHomeTeam();
+        reviews.save(Review.noShowReport(game, writer.getId(), target.getId(), now));
+        return toDetail(game, memberId);
+    }
+
+    /**
+     * 신고받은 팀의 팀장이 노쇼 신고에 반박한다. 반박하면 아무것도 집계하지 않고 경기는 예정으로 남아 스코어를 낼 수
+     * 있다. 경기 행을 잠근 뒤 404 → 403(팀장 아님) → 409(예정 경기가 아님 → 반박할 신고 없음) → 403(내 팀이 한 신고)
+     * → 409(반박 기간 지남) 순으로 확인한다.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public GameDetailResponse disputeNoShow(long memberId, long gameId) {
+        var game = games.findByIdForUpdate(gameId).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+        var actor = requireLeaderSide(game, memberId);
+        if (game.getStatus() != GameStatus.SCHEDULED) {
+            throw new BusinessException(ErrorCode.GAME_NOT_SCHEDULED);
+        }
+        var report = pendingReport(game).orElseThrow(() -> new BusinessException(ErrorCode.NO_SHOW_NOT_REPORTED));
+        if (report.getWriterTeamId() == actor.getId()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+        var now = clock.instant();
+        if (report.isDisputePeriodOver(now)) {
+            throw new BusinessException(ErrorCode.NO_SHOW_DISPUTE_PERIOD_OVER);
+        }
+        report.dispute(now);
+        return toDetail(game, memberId);
+    }
+
+    /**
+     * 주기 작업이 부르는 노쇼 자동 확정. 경기 행을 잠근 뒤 아직 예정 경기이고 반박 없는 신고가 있으며 반박 기간(72시간)이
+     * 지났는지 다시 확인한다. 그 사이 반박이 났거나 이미 처리됐으면 아무것도 하지 않고 false를 돌려준다(서버가 둘이어도
+     * 안전하다). 확정하면 경기를 NO_SHOW로 바꾸고 신고받은 팀의 노쇼 횟수를 DB에서 1 올린다.
+     */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public boolean autoNoShow(long gameId) {
+        var game = games.findByIdForUpdate(gameId).orElse(null);
+        if (game == null || game.getStatus() != GameStatus.SCHEDULED) {
+            return false;
+        }
+        var now = clock.instant();
+        var report = pendingReport(game).filter(r -> r.isDisputePeriodOver(now)).orElse(null);
+        if (report == null) {
+            return false;
+        }
+        game.markNoShow();
+        teams.incrementNoShowCount(report.getTargetTeamId());
+        return true;
+    }
+
+    /** 신고 대기 중인 신고(예정 경기이고 반박이 없는 노쇼 신고). 경기 행을 잠근 뒤에 부른다. */
+    private Optional<Review> pendingReport(Game game) {
+        if (game.getStatus() != GameStatus.SCHEDULED) {
+            return Optional.empty();
+        }
+        return reviews.findFirstByGameIdAndNoShowTrue(game.getId()).filter(Review::isPending);
     }
 
     /**

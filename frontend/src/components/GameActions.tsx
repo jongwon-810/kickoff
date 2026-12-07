@@ -2,14 +2,17 @@ import { useState, type FormEvent } from "react";
 import {
   useCancelGame,
   useConfirmResult,
+  useDisputeNoShow,
   useDisputeResult,
   useProposeResult,
+  useReportNoShow,
   useReviewGame,
   type GameDetail,
 } from "../api/game";
 import {
   isLateCancel,
   MANNER_SCORES,
+  NO_SHOW_DISPUTE_HOURS,
   REVIEW_DAYS,
   scoreError,
   scoreText,
@@ -18,7 +21,7 @@ import { ConfirmPanel } from "./ConfirmPanel";
 
 /**
  * 경기 상세에서 내가 할 수 있는 동작. 서버가 계산한 viewer의 can* 값을 따른다.
- * 취소, 스코어 제안, 상대가 제안한 스코어의 확인·이의, 상대 팀 평가.
+ * 취소, 스코어 제안, 상대가 제안한 스코어의 확인·이의, 상대 팀 평가, 노쇼 신고·반박.
  */
 export function GameActions({ game }: { game: GameDetail }) {
   const { viewer } = game;
@@ -27,7 +30,9 @@ export function GameActions({ game }: { game: GameDetail }) {
     !viewer.canPropose &&
     !viewer.canConfirm &&
     !viewer.canDispute &&
-    !viewer.canReview
+    !viewer.canReview &&
+    !viewer.canReportNoShow &&
+    !viewer.canDisputeNoShow
   ) {
     return null;
   }
@@ -36,6 +41,8 @@ export function GameActions({ game }: { game: GameDetail }) {
       {viewer.canPropose && <ProposeResult game={game} />}
       {(viewer.canConfirm || viewer.canDispute) && <ReviewResult game={game} />}
       {viewer.canReview && <WriteReview game={game} />}
+      {viewer.canDisputeNoShow && <DisputeNoShow game={game} />}
+      {viewer.canReportNoShow && <ReportNoShow game={game} />}
       {viewer.canCancel && <CancelGame game={game} />}
     </div>
   );
@@ -204,6 +211,76 @@ function CancelGame({ game }: { game: GameDetail }) {
       {isLateCancel(game, now)
         ? "시작 24시간 이내에 취소하면 우리 팀의 당일 취소 횟수가 올라가요. 취소하면 되돌릴 수 없어요."
         : "취소하면 되돌릴 수 없어요."}
+    </ConfirmPanel>
+  );
+}
+
+/** 노쇼 신고. 신고하면 우리 팀은 이 경기의 평가를 쓸 수 없으므로 확인 패널에서 먼저 알린다. */
+function ReportNoShow({ game }: { game: GameDetail }) {
+  const report = useReportNoShow(game.id);
+  const [confirming, setConfirming] = useState(false);
+
+  if (!confirming) {
+    return (
+      <button
+        type="button"
+        className="secondary"
+        onClick={() => {
+          report.reset();
+          setConfirming(true);
+        }}
+      >
+        노쇼 신고
+      </button>
+    );
+  }
+  return (
+    <ConfirmPanel
+      title="노쇼를 신고할까요?"
+      confirmLabel="노쇼 신고"
+      busy={report.isPending}
+      error={report.error}
+      onConfirm={() =>
+        report.mutate(undefined, { onSuccess: () => setConfirming(false) })
+      }
+      onCancel={() => setConfirming(false)}
+    >
+      {`상대 팀이 ${NO_SHOW_DISPUTE_HOURS}시간 안에 반박하지 않으면 노쇼로 확정돼요. 신고하면 우리 팀은 이 경기의 평가를 남길 수 없고, 반박이 있기 전에는 스코어도 입력할 수 없어요.`}
+    </ConfirmPanel>
+  );
+}
+
+/** 노쇼 신고에 대한 반박. 반박하면 노쇼로 집계되지 않고 경기는 그대로 진행된다. */
+function DisputeNoShow({ game }: { game: GameDetail }) {
+  const dispute = useDisputeNoShow(game.id);
+  const [confirming, setConfirming] = useState(false);
+
+  if (!confirming) {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          dispute.reset();
+          setConfirming(true);
+        }}
+      >
+        노쇼 반박
+      </button>
+    );
+  }
+  return (
+    <ConfirmPanel
+      title="노쇼 신고에 반박할까요?"
+      confirmLabel="반박하기"
+      tone="primary"
+      busy={dispute.isPending}
+      error={dispute.error}
+      onConfirm={() =>
+        dispute.mutate(undefined, { onSuccess: () => setConfirming(false) })
+      }
+      onCancel={() => setConfirming(false)}
+    >
+      반박하면 노쇼로 집계되지 않고, 두 팀 모두 스코어를 입력할 수 있어요.
     </ConfirmPanel>
   );
 }

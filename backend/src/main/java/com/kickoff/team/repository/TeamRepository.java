@@ -37,4 +37,9 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
     @Query("update Team t set t.mannerScoreSum = t.mannerScoreSum + :score, t.reviewCount = t.reviewCount + 1"
             + " where t.id = :teamId")
     int addReview(long teamId, int score);
+
+    /** 노쇼 횟수를 DB에서 원자적으로 1 올린다. 영속성 컨텍스트를 비우지 않으므로 이미 읽어 둔 팀 엔티티는 옛 값이다. */
+    @Modifying
+    @Query("update Team t set t.noShowCount = t.noShowCount + 1 where t.id = :teamId")
+    int incrementNoShowCount(long teamId);
 }

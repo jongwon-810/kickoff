@@ -7,6 +7,7 @@ import com.kickoff.game.repository.GameRepository;
 import com.kickoff.game.service.GameService;
 import com.kickoff.post.repository.MatchPostRepository;
 import com.kickoff.post.service.PostExpiryService;
+import com.kickoff.review.repository.ReviewRepository;
 import java.time.Clock;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,7 @@ class SchedulingConfigTest {
     final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withUserConfiguration(SchedulingConfig.class)
             .withBean(GameRepository.class, () -> mock(GameRepository.class))
+            .withBean(ReviewRepository.class, () -> mock(ReviewRepository.class))
             .withBean(GameService.class, () -> mock(GameService.class))
             .withBean(MatchPostRepository.class, () -> mock(MatchPostRepository.class))
             .withBean(PostExpiryService.class, () -> mock(PostExpiryService.class))

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { makeGame } from "../test/gameFixtures";
+import { makeGameDetail } from "../test/gameFixtures";
 import {
   isLateCancel,
+  isNoShowPending,
   scoreError,
   scoreText,
   splitActive,
@@ -107,5 +109,33 @@ describe("scoreError", () => {
     expect(scoreError("1e1", "1")).toBe(
       "점수는 0부터 99까지의 정수로 입력해 주세요.",
     );
+  });
+});
+
+describe("isNoShowPending", () => {
+  const report = {
+    reportedByTeamId: 10,
+    reportedAt: "2026-12-10T01:30:00Z",
+    disputeDeadline: "2026-12-13T01:30:00Z",
+    disputedAt: null,
+  };
+
+  it("예정 경기에 반박 없는 신고가 있을 때만 대기 중이다", () => {
+    expect(isNoShowPending(makeGameDetail({ noShowReport: report }))).toBe(
+      true,
+    );
+    expect(isNoShowPending(makeGameDetail())).toBe(false);
+    expect(
+      isNoShowPending(
+        makeGameDetail({
+          noShowReport: { ...report, disputedAt: "2026-12-10T02:00:00Z" },
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      isNoShowPending(
+        makeGameDetail({ status: "NO_SHOW", noShowReport: report }),
+      ),
+    ).toBe(false);
   });
 });

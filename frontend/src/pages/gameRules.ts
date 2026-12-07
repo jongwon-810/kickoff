@@ -1,5 +1,5 @@
 // 경기 판정과 표시 문구. 서버(game/domain, game/service)의 규칙과 같게 유지한다.
-import type { Game, GameStatus } from "../api/game";
+import type { Game, GameDetail, GameStatus } from "../api/game";
 
 /** 상대가 응답하지 않으면 제안 후 이 시간이 지나 자동 확정된다. 서버와 같다. */
 export const AUTO_CONFIRM_HOURS = 72;
@@ -12,6 +12,9 @@ export const MANNER_SCORES = [1, 2, 3, 4, 5];
 
 /** 경기가 끝난 뒤 평가를 남길 수 있는 기간(일). 서버와 같다. */
 export const REVIEW_DAYS = 3;
+
+/** 노쇼 신고에 반박할 수 있는 시간. 이 시간이 지나도록 반박이 없으면 노쇼로 확정된다. 서버와 같다. */
+export const NO_SHOW_DISPUTE_HOURS = 72;
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -45,6 +48,17 @@ export function splitActive(games: Game[], now: Date) {
     (isAwaitingResult(game, now) ? awaiting : upcoming).push(game);
   }
   return { awaiting, upcoming };
+}
+
+/** 반박 없는 노쇼 신고가 있는 예정 경기. 스코어를 낼 수 없고 신고받은 팀은 평가할 수 없다. */
+export function isNoShowPending(
+  game: Pick<GameDetail, "status" | "noShowReport">,
+) {
+  return (
+    game.status === "SCHEDULED" &&
+    game.noShowReport !== null &&
+    game.noShowReport.disputedAt === null
+  );
 }
 
 /** 시작까지 24시간 이내(정각 포함)면 당일 취소다. */
