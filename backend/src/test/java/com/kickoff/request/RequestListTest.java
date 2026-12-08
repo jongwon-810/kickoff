@@ -318,6 +318,139 @@ class RequestListTest extends RequestTestSupport {
         assertThat(result).bodyJson().extractingPath("$.page").isEqualTo(1);
     }
 
+    // ---- 시작 전 경기만 ----
+
+    @Test
+    void 보낸_신청에는_시작한_글의_신청이_나오지_않는다() {
+        var applicant = applicantTeam("FC 일번");
+        var started = newPost(applicantTeam("FC 지난주최"), stadium, inHours(-1));
+        var upcoming = newPost(applicantTeam("FC 앞주최"), stadium, inHours(5));
+        newRequest(started, applicant);
+        newRequest(upcoming, applicant);
+
+        var result = teamRequests(leaderOf(applicant), applicant, "");
+
+        assertThat(result).hasStatusOk();
+        assertThat(result).bodyJson().extractingPath("$.totalElements").isEqualTo(1);
+        assertThat(result).bodyJson().extractingPath("$.items[0].post.id").isEqualTo(upcoming.getId().intValue());
+    }
+
+    @Test
+    void 정각에_시작하는_글의_신청은_빠지고_1초_전은_나온다() {
+        var now = inHours(0);
+        clock.set(now);
+        var applicant = applicantTeam("FC 일번");
+        var atNow = newPost(applicantTeam("FC 정각"), stadium, now);
+        var secondBefore = newPost(host, stadium, now.plusSeconds(1));
+        newRequest(atNow, applicant);
+        newRequest(secondBefore, applicant);
+        newRequest(newPost(host, stadium, now), applicantTeam("FC 정각신청"));
+        var other = newRequest(secondBefore, applicantTeam("FC 곧신청"));
+
+        var sent = teamRequests(leaderOf(applicant), applicant, "");
+        var received = received(hostLeaderId, host, "");
+
+        assertThat(sent).bodyJson().extractingPath("$.totalElements").isEqualTo(1);
+        assertThat(sent).bodyJson().extractingPath("$.items[0].post.id").isEqualTo(secondBefore.getId().intValue());
+        assertThat(received).bodyJson().extractingPath("$.totalElements").isEqualTo(2);
+        assertThat(received).bodyJson().extractingPath("$.items[0].post.id")
+                .isEqualTo(secondBefore.getId().intValue());
+        assertThat(other.getId()).isNotNull();
+    }
+
+    @Test
+    void 받은_신청도_시작_전_글만_나오고_건수와_쪽_나누기가_같다() {
+        var past = newPost(host, stadium, inHours(-3));
+        for (int i = 0; i < 3; i++) {
+            newRequest(past, applicantTeam("FC 지난" + i));
+        }
+        newRequest(post, applicantTeam("FC 앞일"));
+        newRequest(post, applicantTeam("FC 앞이"));
+
+        var result = received(hostLeaderId, host, "?size=1&page=1");
+
+        assertThat(result).hasStatusOk();
+        assertThat(result).bodyJson().extractingPath("$.totalElements").isEqualTo(2);
+        assertThat(result).bodyJson().extractingPath("$.items.length()").isEqualTo(1);
+    }
+
+    // ---- 경기 id ----
+
+    @Test
+    void 수락된_신청에는_경기_id가_있고_나머지는_null이다() {
+        var applicant = applicantTeam("FC 일번");
+        var accepted = newPost(applicantTeam("FC 수락주최"), stadium, inHours(5));
+        var pending = newPost(applicantTeam("FC 대기주최"), stadium, inHours(6));
+        var rejected = newPost(applicantTeam("FC 거절주최"), stadium, inHours(7));
+        setRequestStatus(newRequest(accepted, applicant), RequestStatus.ACCEPTED);
+        var game = newGame(accepted, applicant);
+        newRequest(pending, applicant);
+        setRequestStatus(newRequest(rejected, applicant), RequestStatus.REJECTED);
+
+        var result = teamRequests(leaderOf(applicant), applicant, "");
+
+        assertThat(result).hasStatusOk();
+        assertThat(result).bodyJson().extractingPath("$.items[?(@.status=='ACCEPTED')].gameId")
+                .isEqualTo(java.util.List.of(game.getId().intValue()));
+        assertThat(result).bodyJson().extractingPath("$.items[?(@.status!='ACCEPTED')].gameId")
+                .isEqualTo(java.util.Arrays.asList(null, null));
+    }
+
+    @Test
+    void 받은_신청과_글의_신청_목록에도_글마다_맞는_경기_id가_붙는다() {
+        var secondPost = newPost(host, newStadium("연희구장", "서울 서대문구", 37.5791, 126.9368), inHours(72));
+        var teamA = applicantTeam("FC 에이");
+        var teamB = applicantTeam("FC 비");
+        setRequestStatus(newRequest(post, teamA), RequestStatus.ACCEPTED);
+        setRequestStatus(newRequest(secondPost, teamB), RequestStatus.ACCEPTED);
+        var gameA = newGame(post, teamA);
+        var gameB = newGame(secondPost, teamB);
+
+        var received = received(hostLeaderId, host, "");
+        var forPost = postRequests(hostLeaderId);
+
+        assertThat(received).bodyJson().extractingPath("$.items[?(@.applicant.name=='FC 에이')].gameId")
+                .isEqualTo(java.util.List.of(gameA.getId().intValue()));
+        assertThat(received).bodyJson().extractingPath("$.items[?(@.applicant.name=='FC 비')].gameId")
+                .isEqualTo(java.util.List.of(gameB.getId().intValue()));
+        assertThat(forPost).bodyJson().extractingPath("$[0].gameId").isEqualTo(gameA.getId().intValue());
+    }
+
+    @Test
+    void 수락된_신청이_늘어도_목록_조회_횟수는_늘지_않는다() {
+        var applicant = applicantTeam("FC 일번");
+        var caller = leaderOf(applicant);
+        sendAcceptedRequests(applicant, 1);
+        var statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+
+        statistics.clear();
+        assertThat(teamRequests(caller, applicant, "")).hasStatusOk();
+        long withOne = statistics.getPrepareStatementCount();
+
+        sendAcceptedRequests(applicant, 4);
+        statistics.clear();
+        assertThat(teamRequests(caller, applicant, "")).hasStatusOk();
+        long withFive = statistics.getPrepareStatementCount();
+
+        assertThat(withFive).isEqualTo(withOne);
+    }
+
+    @Test
+    void 신청과_거절_응답의_gameId는_null이다() {
+        var applicant = applicantTeam("FC 일번");
+        var applied = call(HttpMethod.POST, "/api/v1/posts/" + post.getId() + "/requests", leaderOf(applicant),
+                "{\"applicantTeamId\":" + applicant.getId() + "}");
+        assertThat(applied).hasStatus(HttpStatus.CREATED);
+        assertThat(applied).bodyJson().extractingPath("$.gameId").isNull();
+        var pendingRequest = newRequest(post, applicantTeam("FC 이번"));
+
+        var rejected = call(HttpMethod.POST, "/api/v1/requests/" + pendingRequest.getId() + "/reject", hostLeaderId, null);
+
+        assertThat(rejected).hasStatusOk();
+        assertThat(rejected).bodyJson().extractingPath("$.gameId").isNull();
+    }
+
     // ---- 조회 횟수 ----
 
     @Test
@@ -361,6 +494,17 @@ class RequestListTest extends RequestTestSupport {
     private void addApplicantsTo(MatchPost target, int count) {
         for (int i = 0; i < count; i++) {
             newRequest(target, applicantTeam("신청팀" + (seq + 1)));
+        }
+    }
+
+    /** 서로 다른 주최 팀의 글마다 수락된 신청과 경기를 하나씩 만든다. */
+    private void sendAcceptedRequests(Team applicant, int count) {
+        for (int i = 0; i < count; i++) {
+            var otherHost = applicantTeam("수락주최" + (seq + 1));
+            var otherStadium = newStadium("수락구장" + seq, "서울 중구", 37.55 + seq * 0.0001, 126.97);
+            var otherPost = newPost(otherHost, otherStadium, inHours(10 + seq));
+            setRequestStatus(newRequest(otherPost, applicant), RequestStatus.ACCEPTED);
+            newGame(otherPost, applicant);
         }
     }
 

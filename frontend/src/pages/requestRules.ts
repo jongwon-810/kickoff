@@ -37,3 +37,36 @@ export function groupByPost(requests: MatchRequest[]): PostGroup[] {
   }
   return [...groups.values()]
 }
+
+/** 한 경기 묶음이 신청 탭에서 놓이는 자리. 답할 신청이 있으면 위, 확정은 그다음, 모두 거절됐으면 맨 뒤. */
+function receivedRank(group: PostGroup) {
+  if (group.requests.some((request) => request.status === 'PENDING')) return 0
+  if (group.requests.some((request) => request.status === 'ACCEPTED')) return 1
+  return 2
+}
+
+const startsAt = (post: MatchRequest['post']) => Date.parse(post.matchAt)
+
+/** 받은 신청 묶음 정렬: 답할 신청 → 확정 → 모두 거절, 각각 시작이 빠른 순. */
+export function sortReceivedGroups(groups: PostGroup[]): PostGroup[] {
+  return [...groups].sort(
+    (a, b) => receivedRank(a) - receivedRank(b) || startsAt(a.post) - startsAt(b.post) || a.post.id - b.post.id,
+  )
+}
+
+const SENT_RANK: Record<RequestStatus, number> = { PENDING: 0, ACCEPTED: 1, REJECTED: 2, CANCELED: 3 }
+
+/** 보낸 신청 정렬: 대기 중 → 수락됨 → 거절됨, 각각 시작이 빠른 순. 취소한 신청은 뺀다. */
+export function sortSent(requests: MatchRequest[]): MatchRequest[] {
+  return requests
+    .filter((request) => request.status !== 'CANCELED')
+    .sort(
+      (a, b) =>
+        SENT_RANK[a.status] - SENT_RANK[b.status] || startsAt(a.post) - startsAt(b.post) || a.id - b.id,
+    )
+}
+
+/** 아직 답하지 않은(대기 중인) 신청의 수. */
+export function pendingCount(requests: MatchRequest[]): number {
+  return requests.filter((request) => request.status === 'PENDING').length
+}

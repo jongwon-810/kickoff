@@ -20,6 +20,7 @@ export function makeRequest(overrides: Partial<MatchRequest> = {}): MatchRequest
       lateCancelCount: 1,
     },
     post: makePost(),
+    gameId: null,
     ...overrides,
   }
 }

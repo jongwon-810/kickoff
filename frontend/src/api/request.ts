@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from './client'
 import { postKeys, type Post, type PostHost } from './post'
 import type { Paged } from './stadium'
@@ -15,6 +15,8 @@ export type MatchRequest = {
   createdAt: string
   applicant: PostHost
   post: Post
+  /** 수락돼 경기가 생긴 신청이면 그 경기 id. 목록 응답에서만 채워진다. */
+  gameId: number | null
 }
 
 /** 보낸 신청 목록에서 한 번에 받는 건수. 서버 상한이다. */
@@ -62,34 +64,33 @@ export function useMyPostRequests(postId: number, enabled: boolean) {
   })
 }
 
-/** 한 팀이 보낸 신청(최신순). 그 팀의 팀장·운영진만 볼 수 있다. */
-export function useTeamRequests(teamId: number) {
-  const userId = useSessionUserId()
-  return useQuery({
-    queryKey: requestKeys.forTeam(teamId, userId),
-    queryFn: async ({ signal }) => {
-      const response = await apiClient.get<Paged<MatchRequest>>(`/teams/${teamId}/requests`, {
-        params: { size: REQUEST_PAGE_SIZE },
-        signal,
-      })
-      return response.data
-    },
+async function fetchTeamRequests(path: 'requests' | 'requests/received', teamId: number, signal?: AbortSignal) {
+  const response = await apiClient.get<Paged<MatchRequest>>(`/teams/${teamId}/${path}`, {
+    params: { size: REQUEST_PAGE_SIZE },
+    signal,
   })
+  return response.data
 }
 
-/** 한 팀의 글들에 온 신청(대기 중 먼저, 그다음 최신순). 그 팀의 팀장·운영진만 볼 수 있다. */
-export function useReceivedRequests(teamId: number) {
+/**
+ * 내가 팀장·운영진인 팀들의 받은 신청과 보낸 신청(시작 전 경기만). 팀마다 요청 하나씩이라 한 팀이 실패해도
+ * 나머지는 그대로 보인다. 결과는 teamIds와 같은 순서다.
+ */
+export function useTeamsRequests(teamIds: number[]) {
   const userId = useSessionUserId()
-  return useQuery({
-    queryKey: requestKeys.receivedByTeam(teamId, userId),
-    queryFn: async ({ signal }) => {
-      const response = await apiClient.get<Paged<MatchRequest>>(`/teams/${teamId}/requests/received`, {
-        params: { size: REQUEST_PAGE_SIZE },
-        signal,
-      })
-      return response.data
-    },
+  const received = useQueries({
+    queries: teamIds.map((teamId) => ({
+      queryKey: requestKeys.receivedByTeam(teamId, userId),
+      queryFn: ({ signal }: { signal?: AbortSignal }) => fetchTeamRequests('requests/received', teamId, signal),
+    })),
   })
+  const sent = useQueries({
+    queries: teamIds.map((teamId) => ({
+      queryKey: requestKeys.forTeam(teamId, userId),
+      queryFn: ({ signal }: { signal?: AbortSignal }) => fetchTeamRequests('requests', teamId, signal),
+    })),
+  })
+  return { received, sent }
 }
 
 /**

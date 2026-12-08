@@ -73,17 +73,24 @@ function ApplyForTeams({ post }: { post: Post }) {
   }
 
   return (
-    <section className="team-section" aria-labelledby="apply-title">
-      <h2 id="apply-title">신청</h2>
-      {sent.length > 0 && (
-        <ul className="request-list">
-          {sent.map((request) => (
-            <SentRequest key={request.id} request={request} />
-          ))}
-        </ul>
+    <>
+      {open && available.length > 0 && (
+        <section className="team-section req-box" aria-labelledby="apply-title">
+          <h2 id="apply-title">이 경기에 신청하기</h2>
+          <ApplyForm postId={post.id} teams={available} />
+        </section>
       )}
-      {open && available.length > 0 && <ApplyForm postId={post.id} teams={available} />}
-    </section>
+      {sent.length > 0 && (
+        <section className="team-section req-box" aria-labelledby="sent-title">
+          <h2 id="sent-title">이미 보낸 신청</h2>
+          <ul className="request-list">
+            {sent.map((request) => (
+              <SentRequest key={request.id} request={request} />
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   )
 }
 
@@ -119,7 +126,7 @@ function SentRequest({ request }: { request: MatchRequest }) {
         </span>
       </div>
       {request.message && <p className="info-note">{request.message}</p>}
-      {request.status === 'ACCEPTED' && <AcceptedNote />}
+      {request.status === 'ACCEPTED' && <AcceptedNote gameId={request.gameId} />}
       {request.status === 'REJECTED' && <p className="hint">이 글에는 다시 신청할 수 없어요.</p>}
       {request.status === 'PENDING' && !confirming && (
         <button type="button" className="secondary small" onClick={() => setConfirming(true)}>
@@ -128,8 +135,9 @@ function SentRequest({ request }: { request: MatchRequest }) {
       )}
       {confirming && (
         <ConfirmPanel
-          title="신청을 취소할까요?"
+          title={`${request.post.host.name}에 보낸 신청을 취소할까요?`}
           confirmLabel="신청 취소"
+          tone="neutral"
           busy={cancel.isPending}
           error={cancel.error}
           onConfirm={() => cancel.mutate(request.id, { onSuccess: () => setConfirming(false) })}
@@ -214,7 +222,7 @@ function ApplyForm({ postId, teams }: { postId: number; teams: MyTeam[] }) {
           {apply.error.message}
         </p>
       )}
-      <button type="submit" disabled={apply.isPending}>
+      <button type="submit" className="primary apply-submit" disabled={apply.isPending}>
         신청하기
       </button>
     </form>

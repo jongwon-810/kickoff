@@ -1196,7 +1196,7 @@ button.chip[aria-pressed='true'] {
   margin: 0;
 }
 
-/* 신청 화면: 팀 칩, 탭, 경기별 묶음 */
+/* 신청 화면: 탭, 경기별 카드 */
 .team-chips {
   display: flex;
   flex-wrap: wrap;
@@ -1258,25 +1258,6 @@ button.chip[aria-pressed='true'] {
   gap: 0.25rem;
 }
 
-.game-head {
-  display: grid;
-  padding: 0.75rem 1rem;
-  color: var(--ink);
-  background: var(--panel);
-  border-radius: 0.875rem;
-  text-decoration: none;
-}
-
-.game-head h2 {
-  margin: 0;
-  font-size: 1rem;
-}
-
-.game-head span {
-  font-size: 0.875rem;
-  color: var(--sub);
-}
-
 .applicant-list {
   display: grid;
   margin: 0;
@@ -1286,8 +1267,8 @@ button.chip[aria-pressed='true'] {
 
 .applicant {
   display: grid;
-  gap: 0.25rem;
-  padding: 0.875rem 0.25rem;
+  gap: 0.5rem;
+  padding: 0.875rem 1rem;
   border-top: 1px solid var(--line);
 }
 
@@ -1300,22 +1281,63 @@ button.chip[aria-pressed='true'] {
   overflow-wrap: anywhere;
 }
 
-.applicant-head {
+.applicant-top {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
 }
 
-.applicant-head .team-link {
+.applicant-id {
+  display: grid;
+  min-width: 0;
+}
+
+.applicant-name {
+  display: inline-flex;
+  text-decoration: none;
+  align-items: center;
+  min-height: 2.75rem;
   font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.applicant-stats {
+  display: flex;
+  flex: none;
+  gap: 1rem;
+}
+
+.stat {
+  display: grid;
+  justify-items: end;
+  line-height: 1.2;
+}
+
+.stat-label {
+  font-size: 0.75rem;
+  color: var(--sub);
+}
+
+.stat-value {
+  font-size: 1.25rem;
+  font-weight: 900;
+}
+
+.stat-danger {
+  color: var(--danger);
+}
+
+.applicant-message {
+  padding: 0.625rem 0.75rem;
+  background: var(--panel);
+  border-radius: 0.625rem;
 }
 
 .applicant-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  justify-content: flex-end;
   gap: 0.5rem;
-  margin-top: 0.5rem;
 }
 
 /* 경기 목록과 상세 */
@@ -1464,4 +1486,256 @@ button.chip[aria-pressed='true'] {
 .score-choice:focus-within {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
+}
+
+/* 신청 화면의 경기 카드 */
+button.primary,
+.button-link.primary {
+  color: var(--yellow-ink);
+  background: var(--yellow);
+}
+
+button.neutral {
+  color: var(--paper);
+  background: var(--ink);
+}
+
+.date-block {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-content: center;
+  width: 3.5rem;
+  min-height: 3.5rem;
+  color: var(--paper);
+  background: var(--ink);
+  border-radius: 0.75rem;
+  line-height: 1.2;
+}
+
+.date-block.muted {
+  color: var(--sub);
+  background: var(--line);
+}
+
+.date-block-day {
+  font-size: 1.375rem;
+  font-weight: 900;
+}
+
+.date-block-caption {
+  font-size: 0.6875rem;
+}
+
+.req-card {
+  overflow: hidden;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+}
+
+.req-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-height: 2.75rem;
+  padding: 0.875rem 1rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.req-card-info {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.req-card-title {
+  overflow: hidden;
+  font-size: 1.125rem;
+  font-weight: 900;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.req-card-badge {
+  justify-self: start;
+  margin-top: 0.25rem;
+}
+
+.req-card-me {
+  padding: 0 0.25rem;
+  margin: 0 -0.25rem;
+  background: linear-gradient(transparent 55%, var(--yellow, #ffd84d) 55%);
+}
+
+.req-card-open {
+  color: var(--sub);
+}
+
+.req-card-meta {
+  font-size: 0.875rem;
+  color: var(--sub);
+}
+
+.req-card-arrow {
+  flex: none;
+  font-size: 1.5rem;
+  color: var(--field-border);
+}
+
+.req-card-note {
+  margin: 0;
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  background: var(--yellow-soft);
+}
+
+.req-card-body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+}
+
+.req-card-body p {
+  margin: 0;
+}
+
+.req-card-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
+.req-card-confirmed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  font-weight: 700;
+  color: var(--paper);
+  text-decoration: none;
+  background: var(--ink);
+}
+
+.result-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  font-size: 0.875rem;
+  color: var(--muted, #5c6670);
+  text-decoration: none;
+  background: var(--panel);
+  border-radius: 0.75rem;
+}
+
+.result-row.accepted {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.result-row-date {
+  flex: none;
+}
+
+.result-row-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.result-row-state {
+  flex: none;
+}
+
+.req-error {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding: 1rem;
+  background: var(--panel);
+  border-radius: 1rem;
+}
+
+.req-error p {
+  margin: 0;
+}
+
+.req-error-title {
+  font-weight: 700;
+}
+
+.state-card {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+  padding: 2rem 1rem;
+  text-align: center;
+}
+
+.state-card > .button-link {
+  align-self: stretch;
+}
+
+.state-picture {
+  width: 7.5rem;
+  color: var(--field-border);
+}
+
+.state-title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.state-body {
+  margin: 0;
+  color: var(--sub);
+}
+
+.req-skeleton {
+  display: grid;
+  gap: 1rem;
+}
+
+.skeleton-card {
+  height: 7rem;
+  background: var(--line);
+  border-radius: 1rem;
+  animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-card {
+    animation: none;
+  }
+}
+
+/* 모집글 상세의 신청 영역 카드 */
+.req-box {
+  padding: 1rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+}
+
+.req-box .applicant {
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.apply-submit {
+  min-height: 3.25rem;
 }

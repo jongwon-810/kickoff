@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { makePost } from '../test/postFixtures'
 import { makeRequest } from '../test/requestFixtures'
-import { groupByPost } from './requestRules'
+import { groupByPost, pendingCount, sortReceivedGroups, sortSent } from './requestRules'
+
+const post = (id: number, matchAt: string) => makePost({ id, matchAt })
+const request = (id: number, postId: number, matchAt: string, status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELED') =>
+  makeRequest({ id, status, post: post(postId, matchAt) })
 
 describe('받은 신청 묶기', () => {
   it('같은 글의 신청을 한 묶음으로 모으고, 받은 순서를 지킨다', () => {
@@ -18,5 +22,56 @@ describe('받은 신청 묶기', () => {
 
   it('신청이 없으면 묶음도 없다', () => {
     expect(groupByPost([])).toEqual([])
+  })
+})
+
+describe('sortReceivedGroups', () => {
+  it('답할 신청이 있는 경기, 확정된 경기, 모두 거절된 경기 순이고 각각 시작이 빠른 순이다', () => {
+    const groups = groupByPost([
+      request(1, 10, '2026-12-20T05:00:00Z', 'REJECTED'),
+      request(2, 11, '2026-12-13T05:00:00Z', 'ACCEPTED'),
+      request(3, 12, '2026-12-14T05:00:00Z', 'PENDING'),
+      request(4, 13, '2026-12-12T05:00:00Z', 'PENDING'),
+      request(5, 14, '2026-12-09T05:00:00Z', 'ACCEPTED'),
+    ])
+
+    expect(sortReceivedGroups(groups).map((group) => group.post.id)).toEqual([13, 12, 14, 11, 10])
+  })
+
+  it('받은 묶음 배열을 바꾸지 않는다', () => {
+    const groups = groupByPost([
+      request(1, 10, '2026-12-20T05:00:00Z', 'REJECTED'),
+      request(2, 11, '2026-12-13T05:00:00Z', 'PENDING'),
+    ])
+
+    sortReceivedGroups(groups)
+
+    expect(groups.map((group) => group.post.id)).toEqual([10, 11])
+  })
+})
+
+describe('sortSent', () => {
+  it('대기 중, 수락됨, 거절됨 순이고 각각 시작이 빠른 순이며 취소한 신청은 빠진다', () => {
+    const sorted = sortSent([
+      request(1, 10, '2026-12-09T05:00:00Z', 'REJECTED'),
+      request(2, 11, '2026-12-20T05:00:00Z', 'PENDING'),
+      request(3, 12, '2026-12-13T05:00:00Z', 'ACCEPTED'),
+      request(4, 13, '2026-12-12T05:00:00Z', 'PENDING'),
+      request(5, 14, '2026-12-08T05:00:00Z', 'CANCELED'),
+    ])
+
+    expect(sorted.map((item) => item.id)).toEqual([4, 2, 3, 1])
+  })
+})
+
+describe('pendingCount', () => {
+  it('대기 중인 신청만 센다', () => {
+    expect(
+      pendingCount([
+        request(1, 10, '2026-12-09T05:00:00Z', 'PENDING'),
+        request(2, 11, '2026-12-09T05:00:00Z', 'REJECTED'),
+        request(3, 12, '2026-12-09T05:00:00Z', 'PENDING'),
+      ]),
+    ).toBe(2)
   })
 })

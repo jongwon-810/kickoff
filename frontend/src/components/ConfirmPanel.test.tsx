@@ -82,4 +82,19 @@ describe('확인 패널', () => {
     )
     expect(screen.getByRole('button', { name: '수락' })).not.toHaveClass('danger')
   })
+
+  it('확인 버튼 모양은 tone으로 정한다', () => {
+    const { unmount } = render(
+      <ConfirmPanel title="t" confirmLabel="확인" busy={false} onConfirm={() => {}} onCancel={() => {}} />,
+    )
+    expect(screen.getByRole('button', { name: '확인' })).toHaveClass('danger')
+    unmount()
+    for (const tone of ['primary', 'neutral'] as const) {
+      const view = render(
+        <ConfirmPanel title="t" confirmLabel="확인" tone={tone} busy={false} onConfirm={() => {}} onCancel={() => {}} />,
+      )
+      expect(screen.getByRole('button', { name: '확인' })).toHaveClass(tone)
+      view.unmount()
+    }
+  })
 })

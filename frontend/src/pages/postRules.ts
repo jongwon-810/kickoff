@@ -40,6 +40,12 @@ export function formatMatchTime(iso: string) {
   return `${date.getUTCMonth() + 1}/${date.getUTCDate()} ${WEEKDAYS[date.getUTCDay()]} ${clock(date)}`
 }
 
+/** 카드의 날짜 블록. `{ day: '6', caption: '12월 일' }` (한국 시간). */
+export function formatMatchDay(iso: string) {
+  const date = kst(iso)
+  return { day: String(date.getUTCDate()), caption: `${date.getUTCMonth() + 1}월 ${WEEKDAYS[date.getUTCDay()]}` }
+}
+
 /** "06:00 – 08:00" (한국 시간). 자정을 넘으면 끝 시각이 다음 날 시각이다. */
 export function formatDuration(startIso: string, durationMin: number) {
   const start = kst(startIso)

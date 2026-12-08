@@ -3,6 +3,7 @@ package com.kickoff.request.repository;
 import com.kickoff.request.domain.MatchRequest;
 import com.kickoff.request.domain.RequestStatus;
 import com.kickoff.team.domain.TeamRole;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -24,15 +25,20 @@ public interface MatchRequestRepository extends JpaRepository<MatchRequest, Long
             order by r.createdAt desc, r.id desc""")
     List<MatchRequest> findAllByPostIdWithTeams(long postId);
 
-    /** 팀이 보낸 신청을 최신순으로 한 페이지 읽는다. 연관은 위와 같이 함께 읽는다. */
+    /**
+     * 팀이 보낸 신청 중 아직 시작하지 않은 글(now 이후)의 것을 최신순으로 한 페이지 읽는다. 시작한 글은 경기 탭에서 본다.
+     * 연관은 위와 같이 함께 읽는다.
+     */
     @Query(value = """
             select r from MatchRequest r
             join fetch r.applicantTeam
             join fetch r.post p join fetch p.hostTeam join fetch p.stadium
-            where r.applicantTeam.id = :teamId
+            where r.applicantTeam.id = :teamId and p.matchAt > :now
             order by r.createdAt desc, r.id desc""",
-            countQuery = "select count(r) from MatchRequest r where r.applicantTeam.id = :teamId")
-    Page<MatchRequest> findPageByApplicantTeamId(long teamId, Pageable pageable);
+            countQuery = """
+            select count(r) from MatchRequest r
+            where r.applicantTeam.id = :teamId and r.post.matchAt > :now""")
+    Page<MatchRequest> findPageByApplicantTeamId(long teamId, Instant now, Pageable pageable);
 
     /**
      * 글에 낸 신청 중 memberId가 roles 역할로 속한 팀의 신청을 최신순으로 읽는다. 연관은 위와 같이 함께 읽는다.
@@ -50,23 +56,24 @@ public interface MatchRequestRepository extends JpaRepository<MatchRequest, Long
 
     /**
      * 팀이 주최한 글에 온 신청을 한 페이지 읽는다. 대기 중인 신청이 먼저, 그다음 최신순이다.
-     * 취소한 신청과 지운 글의 신청은 주최 팀이 볼 이유가 없어 뺀다. 연관은 위와 같이 함께 읽는다.
+     * 취소한 신청과 지운 글의 신청은 주최 팀이 볼 이유가 없어 빼고, 이미 시작한 글(matchAt이 now 이하)도 뺀다.
+     * 연관은 위와 같이 함께 읽는다.
      */
     @Query(value = """
             select r from MatchRequest r
             join fetch r.applicantTeam
             join fetch r.post p join fetch p.hostTeam join fetch p.stadium
-            where p.hostTeam.id = :teamId
+            where p.hostTeam.id = :teamId and p.matchAt > :now
               and r.status <> com.kickoff.request.domain.RequestStatus.CANCELED
               and p.status <> com.kickoff.post.domain.PostStatus.CANCELED
             order by case when r.status = com.kickoff.request.domain.RequestStatus.PENDING then 0 else 1 end,
                      r.createdAt desc, r.id desc""",
             countQuery = """
             select count(r) from MatchRequest r
-            where r.post.hostTeam.id = :teamId
+            where r.post.hostTeam.id = :teamId and r.post.matchAt > :now
               and r.status <> com.kickoff.request.domain.RequestStatus.CANCELED
               and r.post.status <> com.kickoff.post.domain.PostStatus.CANCELED""")
-    Page<MatchRequest> findPageReceivedByHostTeamId(long teamId, Pageable pageable);
+    Page<MatchRequest> findPageReceivedByHostTeamId(long teamId, Instant now, Pageable pageable);
 
     boolean existsByPostIdAndStatus(long postId, RequestStatus status);
 
