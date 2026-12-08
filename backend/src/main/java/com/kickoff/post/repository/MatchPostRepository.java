@@ -15,6 +15,13 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface MatchPostRepository extends JpaRepository<MatchPost, Long> {
 
+    /** 팀 id 묶음 중, 지금 모집 중인 글(시작 전)이 있는 팀의 id. */
+    @Query("""
+            select distinct p.hostTeam.id from MatchPost p
+            where p.hostTeam.id in :teamIds and p.status = com.kickoff.post.domain.PostStatus.OPEN
+              and p.matchAt > :now""")
+    List<Long> findRecruitingTeamIds(Collection<Long> teamIds, Instant now);
+
     /** 상세와 응답 변환에 필요한 팀과 구장을 한 번에 읽는다(트랜잭션 밖에서는 지연 로딩이 안 된다). */
     @Query("select p from MatchPost p join fetch p.hostTeam join fetch p.stadium where p.id = :id")
     Optional<MatchPost> findWithHostAndStadiumById(long id);

@@ -78,7 +78,8 @@ public class PostController {
     public PostResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable long postId) {
         var post = postService.get(postId);
         var memberId = jwt == null ? null : Long.valueOf(jwt.getSubject());
-        return PostResponse.from(post, null, postService.canManage(memberId, post));
+        return PostResponse.from(post, null, postService.canManage(memberId, post))
+                .withRequestCount(postService.requestCount(postId));
     }
 
     private static long memberId(Jwt jwt) {

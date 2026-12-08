@@ -5,6 +5,7 @@ import { routes } from './router'
 import { LOGIN_HEADING, SIGNUP_HEADING } from './test/headings'
 import { renderRoute } from './test/renderRoute'
 import { server } from './test/server'
+import { teamProfile } from './test/teamFixtures'
 import { fakeToken } from './test/token'
 
 describe('라우팅', () => {
@@ -96,7 +97,7 @@ describe('라우팅', () => {
     renderRoute('/games')
     const menu = await screen.findByRole('navigation', { name: '주 메뉴' })
 
-    for (const name of ['모집', '신청', '경기', '내 정보']) {
+    for (const name of ['모집', '신청', '경기', '팀', '내 정보']) {
       const link = within(menu).getByRole('link', { name })
       expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
     }
@@ -163,7 +164,7 @@ describe('라우팅', () => {
       http.post('*/api/v1/auth/reissue', () =>
         HttpResponse.json({ accessToken: fakeToken('1'), expiresIn: 1800 }),
       ),
-      http.get('*/api/v1/teams/7', () => HttpResponse.json(team)),
+      http.get('*/api/v1/teams/7/profile', () => HttpResponse.json(teamProfile())),
       http.get('*/api/v1/members/me/teams', () => HttpResponse.json([{ ...team, role: 'LEADER' }])),
     )
 

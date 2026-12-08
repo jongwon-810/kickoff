@@ -56,7 +56,7 @@ function JoinForm() {
     setError(undefined)
     join.mutate(
       { inviteCode },
-      { onSuccess: (team) => navigate(`/teams/${team.id}`, { replace: true }) },
+      { onSuccess: (team) => navigate(`/me/teams/${team.id}`, { replace: true }) },
     )
   }
 

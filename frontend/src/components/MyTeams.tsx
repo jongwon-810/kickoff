@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import type { useMyTeams } from '../api/team'
+import { teamInitial } from '../pages/postRules'
 import { ROLE_LABELS } from '../pages/teamRules'
 
 /** 내 정보의 내 팀 목록. 팀이 없으면 팀 시작 화면으로 안내한다. */
@@ -42,11 +43,29 @@ export function MyTeams({ query }: { query: ReturnType<typeof useMyTeams> }) {
       <ul className="team-cards">
         {data.map((team) => (
           <li key={team.id}>
-            <Link to={`/teams/${team.id}`} className="team-card">
-              <strong>{team.name}</strong>
-              <span>
-                {ROLE_LABELS[team.role]} · {team.region}
+            <Link to={`/me/teams/${team.id}`} className="team-card">
+              <span className="team-card-initial" aria-hidden="true">
+                {teamInitial(team.name)}
               </span>
+              <span className="team-card-text">
+                <strong>{team.name}</strong>
+                <span>
+                  {ROLE_LABELS[team.role]} · {team.region}
+                </span>
+              </span>
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M9 6l6 6-6 6" />
+              </svg>
             </Link>
           </li>
         ))}

@@ -29,7 +29,7 @@ export function TeamMembers({ teamId, members, myId, isLeader }: Props) {
     return null
   }
   return (
-    <section className="team-section" aria-labelledby="members-title">
+    <section className="team-section team-members" aria-labelledby="members-title">
       <h2 id="members-title">팀원 {members.data.length}명</h2>
       <ul className="member-list">
         {members.data.map((member) => {
@@ -39,7 +39,7 @@ export function TeamMembers({ teamId, members, myId, isLeader }: Props) {
             <li key={member.memberId}>
               <div className="member-row">
                 <span>{member.nickname}</span>
-                <span className="member-role">{ROLE_LABELS[member.role]}</span>
+                <span className={member.role === 'LEADER' ? 'member-role is-leader' : 'member-role'}>{ROLE_LABELS[member.role]}</span>
                 {canManage && (
                   <button
                     type="button"

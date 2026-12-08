@@ -2,7 +2,11 @@ package com.kickoff.team.repository;
 
 import com.kickoff.team.domain.Team;
 import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.util.Optional;
+import com.kickoff.team.domain.SkillLevel;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -42,4 +46,41 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
     @Modifying
     @Query("update Team t set t.noShowCount = t.noShowCount + 1 where t.id = :teamId")
     int incrementNoShowCount(long teamId);
+
+    /**
+     * 누구나 보는 팀 목록. 가려진 팀은 뺀다. q는 이름이나 지역에 들어 있는 글자, region은 지역의 앞부분,
+     * formation은 11인·6인 어느 쪽이든 고른 포메이션이다. openOnly면 지금 모집 중인 글이 있는 팀만 본다.
+     * 매너 평균이 높은 순이고, 평가가 없는 팀은 맨 뒤에 둔다.
+     */
+    @Query(value = """
+            select t from Team t
+            where t.deletedAt is null
+              and (:q is null or t.name like concat('%', :q, '%') or t.region like concat('%', :q, '%'))
+              and (:region is null or t.region like concat(:region, '%'))
+              and (:skillLevel is null or t.skillLevel = :skillLevel)
+              and (:formation is null
+                   or concat(',', coalesce(t.formationsEleven, ''), ',', coalesce(t.formationsSix, ''), ',')
+                      like concat('%,', :formation, ',%'))
+              and (:openOnly = false or exists (
+                   select p.id from MatchPost p
+                   where p.hostTeam.id = t.id and p.status = com.kickoff.post.domain.PostStatus.OPEN
+                     and p.matchAt > :now))
+            order by case when t.reviewCount = 0 then 1 else 0 end,
+                     (case when t.reviewCount = 0 then 0.0 else (t.mannerScoreSum * 1.0 / t.reviewCount) end) desc,
+                     t.id""",
+            countQuery = """
+            select count(t) from Team t
+            where t.deletedAt is null
+              and (:q is null or t.name like concat('%', :q, '%') or t.region like concat('%', :q, '%'))
+              and (:region is null or t.region like concat(:region, '%'))
+              and (:skillLevel is null or t.skillLevel = :skillLevel)
+              and (:formation is null
+                   or concat(',', coalesce(t.formationsEleven, ''), ',', coalesce(t.formationsSix, ''), ',')
+                      like concat('%,', :formation, ',%'))
+              and (:openOnly = false or exists (
+                   select p.id from MatchPost p
+                   where p.hostTeam.id = t.id and p.status = com.kickoff.post.domain.PostStatus.OPEN
+                     and p.matchAt > :now))""")
+    Page<Team> search(String q, String region, SkillLevel skillLevel, String formation, boolean openOnly, Instant now,
+            Pageable pageable);
 }

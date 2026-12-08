@@ -33,8 +33,9 @@ public class SecurityConfig {
                                 AUTH_PATH + "signup", AUTH_PATH + "login",
                                 AUTH_PATH + "reissue", AUTH_PATH + "logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/hello").permitAll()
-                        // 팀 상세와 평판·전적만 공개한다. "*"는 한 단계라서 명단과 초대 코드에는 적용되지 않는다.
-                        .requestMatchers(HttpMethod.GET, "/api/v1/teams/*", "/api/v1/teams/*/reputation").permitAll()
+                        // 팀 목록·상세·프로필과 평판·전적만 공개한다. "*"는 한 단계라서 명단과 초대 코드에는 적용되지 않는다.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/teams", "/api/v1/teams/*", "/api/v1/teams/*/reputation",
+                                "/api/v1/teams/*/profile").permitAll()
                         // 구장 검색과 상세만 공개한다. 하위 경로에는 적용되지 않는다.
                         .requestMatchers(HttpMethod.GET, "/api/v1/stadiums", "/api/v1/stadiums/*").permitAll()
                         // 모집글 목록과 상세만 공개한다. 하위 경로에는 적용되지 않는다.

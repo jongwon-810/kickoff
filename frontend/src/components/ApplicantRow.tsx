@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { useAcceptRequest, useRejectRequest, type MatchRequest } from '../api/request'
 import { formatMannerScore } from '../pages/postRules'
 import { STATUS_LABELS } from '../pages/requestRules'
 import { SKILL_LABELS } from '../pages/teamRules'
 import { AcceptedNote } from './AcceptedNote'
 import { ConfirmPanel } from './ConfirmPanel'
+import { TeamPopupButton } from './TeamPopupButton'
 
 type Decision = 'accept' | 'reject'
 
@@ -30,10 +31,10 @@ export function ApplicantRow({ request, canDecide }: { request: MatchRequest; ca
     <li className="applicant">
       <div className="applicant-top">
         <div className="applicant-id">
-          <Link to={`/teams/${applicant.id}`} className="team-link applicant-name">
+          <TeamPopupButton team={applicant} className="applicant-name">
             {applicant.name}
             <span aria-hidden="true"> ›</span>
-          </Link>
+          </TeamPopupButton>
           <p className="team-meta">
             {SKILL_LABELS[applicant.skillLevel]} / {applicant.region}
           </p>

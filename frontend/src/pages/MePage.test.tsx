@@ -87,7 +87,7 @@ describe('내 정보 화면', () => {
       await openMyPage()
 
       const team = await screen.findByRole('link', { name: /FC 번개/ })
-      expect(team).toHaveAttribute('href', '/teams/7')
+      expect(team).toHaveAttribute('href', '/me/teams/7')
       expect(team).toHaveTextContent('팀장 · 서울 마포구')
       expect(screen.getByRole('link', { name: '팀 추가' })).toHaveAttribute('href', '/teams/join')
     })

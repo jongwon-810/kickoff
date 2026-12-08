@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-export type NavIconName = 'home' | 'requests' | 'games' | 'me'
+export type NavIconName = 'home' | 'requests' | 'games' | 'teams' | 'me'
 
 const SHAPES: Record<NavIconName, ReactNode> = {
   home: <path d="M4 11l8-7 8 7v9H4z" />,
@@ -16,6 +16,7 @@ const SHAPES: Record<NavIconName, ReactNode> = {
       <path d="M4 10h16M8 3v4M16 3v4" />
     </>
   ),
+  teams: <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z" />,
   me: (
     <>
       <circle cx="12" cy="8" r="4" />

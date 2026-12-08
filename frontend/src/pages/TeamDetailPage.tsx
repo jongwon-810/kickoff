@@ -1,17 +1,20 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Navigate, useParams } from 'react-router'
 import { ApiError } from '../api/error'
-import { useInviteCode, useMyTeams, useReissueInviteCode, useTeam, useTeamMembers } from '../api/team'
-import { useSession, useSessionUserId } from '../api/useSession'
+import { useInviteCode, useMyTeams, useReissueInviteCode, useTeamMembers, useTeamProfile } from '../api/team'
+import { useSessionUserId } from '../api/useSession'
+import { BackHeader } from '../components/BackHeader'
 import { ConfirmPanel } from '../components/ConfirmPanel'
 import { LoadError } from '../components/LoadError'
-import { PageHeader } from '../components/PageHeader'
-import { TeamFooter } from '../components/TeamFooter'
+import { TeamManageMenu } from '../components/TeamManageMenu'
 import { TeamMembers } from '../components/TeamMembers'
-import { TeamReputation } from '../components/TeamReputation'
-import { teamInitial } from './postRules'
-import { ROLE_LABELS, SKILL_LABELS } from './teamRules'
+import { TeamProfileBody } from '../components/TeamProfileBody'
+import { TeamNotFound } from './TeamProfilePage'
 
+/**
+ * 내 정보에서 고른 내 팀. 팀 탭의 팀 상세와 같은 본문 아래에 팀원만 보는 관리(초대 코드, 팀원, 수정·탈퇴)가 붙는다.
+ * 팀원이 아니면 팀 탭의 팀 상세로 보낸다.
+ */
 export function TeamDetailPage() {
   const { teamId } = useParams()
   const id = Number(teamId)
@@ -23,55 +26,61 @@ export function TeamDetailPage() {
 }
 
 function TeamDetail({ id }: { id: number }) {
-  const team = useTeam(id)
+  const profile = useTeamProfile(id)
   // 팀원인지는 403을 받아 보고 정하지 않고, 내 팀 목록으로 정한다. 팀원이 아니면 명단 요청을 보내지 않는다.
-  const loggedIn = useSession() === 'authenticated'
-  const myTeams = useMyTeams({ enabled: loggedIn })
-  const myRole = loggedIn ? myTeams.data?.find((mine) => mine.id === id)?.role : undefined
+  const myTeams = useMyTeams()
+  const myRole = myTeams.data?.find((mine) => mine.id === id)?.role
   const isMember = myRole !== undefined
   const isLeader = myRole === 'LEADER'
   const myId = useSessionUserId()
   // 명단은 이 화면에서 한 번만 구독해 아래 두 곳에 내려 준다. 따로 구독하면 실패한 조회가 다시 요청된다.
   const members = useTeamMembers(id, isMember)
 
-  if (team.isError) {
-    if (team.error instanceof ApiError && team.error.status === 404) {
+  if (profile.isError) {
+    if (profile.error instanceof ApiError && profile.error.status === 404) {
       return <TeamNotFound />
     }
     return (
       <div className="page-body">
-        <LoadError error={team.error} onRetry={() => team.refetch()} />
+        <LoadError error={profile.error} onRetry={() => profile.refetch()} />
       </div>
     )
   }
-  if (!team.data) {
+  if (myTeams.isError) {
+    return (
+      <div className="page-body">
+        <LoadError error={myTeams.error} onRetry={() => myTeams.refetch()} />
+      </div>
+    )
+  }
+  if (!profile.data || !myTeams.data) {
     return <p className="page-body">불러오는 중…</p>
+  }
+  if (!isMember) {
+    return <Navigate to={`/teams/${id}`} replace />
   }
   return (
     <>
+      <BackHeader
+        to="/me"
+        label="뒤로"
+        title="팀"
+        action={<TeamManageMenu teamId={id} role={myRole} memberCount={members.data?.length} />}
+      />
       <div className="page-body team-detail">
-        <section className="team-hero" aria-label="팀 소개">
-          <svg className="team-hero-pitch" aria-hidden="true" width="200" height="200" viewBox="0 0 200 200" fill="none">
-            <circle cx="100" cy="100" r="72" />
-            <circle cx="100" cy="100" r="4" fill="currentColor" />
-          </svg>
-          <span className="team-hero-initial" aria-hidden="true">
-            {teamInitial(team.data.name)}
-          </span>
-          <h1>{team.data.name}</h1>
-          <p className="team-hero-meta">
-            {team.data.region} · {SKILL_LABELS[team.data.skillLevel]}
+        <TeamProfileBody profile={profile.data} editable={isLeader} />
+        <div className="section-title team-manage-title">
+          <h2>팀 관리</h2>
+          <span>팀원에게만 보여요</span>
+        </div>
+        <InviteCode id={id} isLeader={isLeader} />
+        <TeamMembers teamId={id} members={members} myId={myId} isLeader={isLeader} />
+        {isLeader && (
+          <p className="hint">
+            {members.data?.length === 1
+              ? '팀원이 들어오면 위임할 수 있어요. 그만두려면 팀을 삭제하세요.'
+              : '팀장은 위임해야 나갈 수 있어요.'}
           </p>
-          {myRole && <span className="team-hero-role">우리 팀 · {ROLE_LABELS[myRole]}</span>}
-        </section>
-        <TeamReputation id={id} />
-        {myTeams.isError && <LoadError error={myTeams.error} onRetry={() => myTeams.refetch()} />}
-        {isMember && (
-          <>
-            <InviteCode id={id} isLeader={isLeader} />
-            <TeamMembers teamId={id} members={members} myId={myId} isLeader={isLeader} />
-            <TeamFooter teamId={id} role={myRole} memberCount={members.data?.length} />
-          </>
         )}
       </div>
     </>
@@ -98,17 +107,23 @@ function InviteCode({ id, isLeader }: { id: number; isLeader: boolean }) {
   }
 
   return (
-    <section className="team-section" aria-labelledby="invite-code-title">
-      <h2 id="invite-code-title">초대 코드</h2>
+    <section className="team-section team-invite" aria-labelledby="invite-code-title">
       {isError && <LoadError error={error} onRetry={() => refetch()} />}
-      {data && (
-        <div className="invite-code">
-          <code>{data}</code>
-          <button type="button" className="secondary" onClick={() => copy(data)}>
-            복사
-          </button>
+      <div className="invite-code">
+        <div className="invite-code-text">
+          <h2 id="invite-code-title">초대 코드</h2>
+          {data && <code>{data}</code>}
         </div>
-      )}
+        {data && (
+          <button type="button" className="secondary copy-button" onClick={() => copy(data)}>
+            복사
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="11" height="11" rx="2" />
+              <path d="M5 15V6a2 2 0 012-2h9" />
+            </svg>
+          </button>
+        )}
+      </div>
       {isLeader && data && !confirming && (
         <button type="button" className="secondary" onClick={() => setConfirming(true)}>
           코드 재발급
@@ -133,17 +148,5 @@ function InviteCode({ id, isLeader }: { id: number; isLeader: boolean }) {
         </p>
       )}
     </section>
-  )
-}
-
-function TeamNotFound() {
-  return (
-    <>
-      <PageHeader title="팀을 찾을 수 없어요" />
-      <div className="page-body">
-        <p>주소가 바뀌었거나 잘못 입력됐습니다.</p>
-        <Link to="/">홈으로</Link>
-      </div>
-    </>
   )
 }

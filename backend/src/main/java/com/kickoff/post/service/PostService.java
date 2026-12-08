@@ -165,6 +165,12 @@ public class PostService {
      * 글마다 받은 신청 수(취소 제외)와 답하지 않은(대기 중) 신청 수를 붙인다. 신청 수는 글 id 묶음으로 한 번에 센다.
      * 권한이 없으면 FORBIDDEN, 페이지 값이 올바르지 않으면 INVALID_INPUT이다.
      */
+    /** 글에 들어온 신청 수. 취소한 신청은 세지 않는다. */
+    @Transactional(readOnly = true)
+    public long requestCount(long postId) {
+        return requests.countByPostIds(List.of(postId)).stream().mapToLong(row -> row.getTotal()).sum();
+    }
+
     @Transactional(readOnly = true)
     public Page<TeamPostView> listForTeam(long memberId, long teamId, int page, int size) {
         requireManager(memberId, teamId);

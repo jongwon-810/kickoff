@@ -44,6 +44,8 @@ export type Post = {
   stadium: PostStadium;
   distanceMeters?: number;
   canManage?: boolean;
+  /** 받은 신청 수(취소 제외). 상세 응답에만 있다. */
+  requestCount?: number;
 };
 
 /** 우리 팀 글 목록의 한 건. 받은 신청 수는 취소한 신청을 뺀 값이고, pendingCount는 그중 답하지 않은 수다. */

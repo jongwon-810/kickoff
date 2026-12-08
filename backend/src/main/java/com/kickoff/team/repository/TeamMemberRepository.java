@@ -11,6 +11,19 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface TeamMemberRepository extends JpaRepository<TeamMember, Long> {
 
+    /** 팀과 그 팀의 팀원 수. 팀원이 없는 팀은 결과에 없다. */
+    interface TeamCount {
+        Long getTeamId();
+
+        long getTotal();
+    }
+
+    /** 팀 id 묶음의 팀원 수를 한 번에 센다(목록에서 팀마다 쿼리가 늘지 않게 한다). */
+    @Query("select tm.team.id as teamId, count(tm) as total from TeamMember tm where tm.team.id in :teamIds group by tm.team.id")
+    List<TeamCount> countByTeamIds(Collection<Long> teamIds);
+
+    long countByTeamId(long teamId);
+
     boolean existsByTeamIdAndMemberId(long teamId, long memberId);
 
     // 응답에 닉네임이 필요한 호출이 있어 회원을 함께 읽는다(트랜잭션 밖에서는 지연 로딩이 안 된다).

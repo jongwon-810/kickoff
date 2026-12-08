@@ -112,6 +112,8 @@ public class TeamService {
     public Team update(long memberId, long teamId, UpdateTeamRequest request) {
         var team = lockAsLeader(memberId, teamId);
         team.changeInfo(request.name(), request.region(), request.skillLevel());
+        team.changeProfile(request.intro(), request.formationsEleven(), request.formationsSix(), request.playDays(),
+                request.playTimes());
         return team;
     }
 

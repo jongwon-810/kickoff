@@ -69,24 +69,23 @@ describe("모집글 상세", () => {
       await screen.findByRole("heading", { level: 1, name: "모집글" }),
     ).toBeInTheDocument();
     expect(screen.getByText("12월 6일 일요일")).toBeInTheDocument();
-    expect(screen.getByText("06:00")).toBeInTheDocument();
-    expect(screen.getByText("– 08:00")).toBeInTheDocument();
-    expect(screen.getByText("2시간 진행")).toBeInTheDocument();
+    expect(screen.getByText("06:00 – 08:00 · 2시간")).toBeInTheDocument();
     expect(screen.getByText("손기정체육공원")).toBeInTheDocument();
     expect(screen.getByText("서울특별시 중구 청파로 456")).toBeInTheDocument();
-    expect(screen.getByText("11:11")).toBeInTheDocument();
-    expect(screen.getByText("반반")).toBeInTheDocument();
+    expect(screen.getByText("11 vs 11 · 중급")).toBeInTheDocument();
+    expect(screen.getByText("비용 반반")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "번개FC가 상대를 찾아요" }),
+    ).toBeInTheDocument();
 
     expect(screen.getByText("번개FC")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "팀 보기" })).toHaveAttribute(
-      "href",
-      "/teams/10",
-    );
+    expect(screen.getByRole("button", { name: "팀 보기" })).toBeInTheDocument();
     expect(screen.getByText("서울 마포구 · 중급")).toBeInTheDocument();
-    expect(screen.getByText("4.6")).toBeInTheDocument();
-    expect(screen.getByText("평가 5건")).toBeInTheDocument();
-    expect(screen.getByText("노쇼 1")).toBeInTheDocument();
-    expect(screen.getByText("당일 취소 2")).toBeInTheDocument();
+    const host = screen.getByRole("region", { name: "주최 팀" });
+    expect(host).toHaveTextContent("매너4.6");
+    expect(host).toHaveTextContent("평가5건");
+    expect(host).toHaveTextContent("노쇼1");
+    expect(host).toHaveTextContent("당일 취소2");
 
     expect(screen.getByText("아침 같이 먹어요")).toBeInTheDocument();
     expect(screen.getByTestId("map")).toHaveAttribute(
@@ -120,6 +119,106 @@ describe("모집글 상세", () => {
     expect(await screen.findByText("내일")).toBeInTheDocument();
   });
 
+  it("팀 보기를 누르면 화면을 옮기지 않고 팀 정보 팝업이 뜨며, 닫으면 글 상세로 돌아온다", async () => {
+    server.use(
+      http.get("*/api/v1/teams/10/reputation", () =>
+        HttpResponse.json({
+          mannerScore: 4.5,
+          reviewCount: 2,
+          noShowCount: 0,
+          lateCancelCount: 0,
+          wins: 3,
+          draws: 1,
+          losses: 0,
+        }),
+      ),
+    );
+    postApi(makePost({ canManage: false }));
+    renderRoute("/posts/1");
+
+    await userEvent.click(await screen.findByRole("button", { name: "팀 보기" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "번개FC" });
+    expect(await within(dialog).findByText("승")).toBeInTheDocument();
+    expect(dialog).toHaveTextContent("매너4.5");
+    expect(dialog).toHaveTextContent("승3무1패0");
+    expect(dialog).toHaveTextContent("약속을 잘 지켜요");
+    expect(dialog).toHaveTextContent("4경기 · 승률 75%");
+    expect(screen.getByRole("heading", { level: 1, name: "모집글" })).toBeInTheDocument();
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "팀 보기" })).toHaveFocus();
+  });
+
+  it("팀 정보 팝업은 노쇼나 당일 취소가 있으면 약속을 잘 지킨다고 하지 않고 횟수를 알린다", async () => {
+    server.use(
+      http.get("*/api/v1/teams/10/reputation", () =>
+        HttpResponse.json({
+          mannerScore: 3.5,
+          reviewCount: 2,
+          noShowCount: 1,
+          lateCancelCount: 2,
+          wins: 0,
+          draws: 1,
+          losses: 1,
+        }),
+      ),
+    );
+    postApi(makePost({ canManage: false }));
+    renderRoute("/posts/1");
+
+    await userEvent.click(await screen.findByRole("button", { name: "팀 보기" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "번개FC" });
+    expect(await within(dialog).findByText("노쇼 1 · 당일 취소 2")).toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent("약속을 잘 지켜요");
+    expect(dialog).toHaveTextContent("2경기 · 승률 0%");
+  });
+
+  it("경기가 없는 팀의 팝업에는 약속 요약과 승률을 그리지 않는다", async () => {
+    server.use(
+      http.get("*/api/v1/teams/10/reputation", () =>
+        HttpResponse.json({
+          mannerScore: null,
+          reviewCount: 0,
+          noShowCount: 0,
+          lateCancelCount: 0,
+          wins: 0,
+          draws: 0,
+          losses: 0,
+        }),
+      ),
+    );
+    postApi(makePost({ canManage: false }));
+    renderRoute("/posts/1");
+
+    await userEvent.click(await screen.findByRole("button", { name: "팀 보기" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "번개FC" });
+    expect(await within(dialog).findByText("아직 경기가 없어요.")).toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent("약속을 잘 지켜요");
+    expect(dialog).not.toHaveTextContent("승률");
+  });
+
+  it("받은 신청 수가 있으면 맨 위 띠에 보여 주고, 없으면 그리지 않는다", async () => {
+    postApi(makePost({ canManage: false, requestCount: 3 }));
+
+    renderRoute("/posts/1");
+
+    expect(await screen.findByText("신청 3팀")).toBeInTheDocument();
+  });
+
+  it("신청 수가 오지 않으면 신청 수를 그리지 않는다", async () => {
+    postApi(makePost({ canManage: false }));
+
+    renderRoute("/posts/1");
+    await screen.findByRole("heading", { level: 1, name: "모집글" });
+
+    expect(screen.queryByText(/^신청 \d+팀$/)).not.toBeInTheDocument();
+  });
+
   it("평가가 없는 팀은 점수 대신 안내를 보여 준다", async () => {
     postApi(
       makePost({
@@ -131,7 +230,7 @@ describe("모집글 상세", () => {
     renderRoute("/posts/1");
 
     expect(await screen.findByText("평가 없음")).toBeInTheDocument();
-    expect(screen.queryByText(/평가 \d+건/)).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "주최 팀" })).toHaveTextContent("평가0건");
   });
 
   it("메모가 없으면 메모 칸을 그리지 않는다", async () => {
@@ -140,7 +239,7 @@ describe("모집글 상세", () => {
     renderRoute("/posts/1");
     await screen.findByRole("heading", { level: 1, name: "모집글" });
 
-    expect(screen.queryByText("메모")).not.toBeInTheDocument();
+    expect(document.querySelector(".post-hero-note")).toBeNull();
   });
 
   it("관리할 수 없는 사람에게는 글 관리 메뉴와 받은 신청이 없다", async () => {
@@ -545,7 +644,8 @@ describe("모집글 상세 - 신청", () => {
     expect(
       await screen.findByText("팀장이나 운영진만 신청할 수 있어요."),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    // 팀 보기 버튼은 있지만, 신청하는 버튼은 없다.
+    expect(screen.queryByRole("button", { name: /신청/ })).not.toBeInTheDocument();
   });
 
   it("신청할 수 있으면 수락 안내와 신청 버튼이 있고, 폼은 시트 안에 있다", async () => {

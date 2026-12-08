@@ -7,8 +7,14 @@ import com.kickoff.team.dto.InviteCodeResponse;
 import com.kickoff.team.dto.JoinTeamRequest;
 import com.kickoff.team.dto.TeamMemberResponse;
 import com.kickoff.team.dto.TeamReputationResponse;
+import com.kickoff.team.dto.TeamListItemResponse;
+import com.kickoff.team.dto.TeamProfileResponse;
 import com.kickoff.team.dto.TeamResponse;
 import com.kickoff.team.dto.UpdateTeamRequest;
+import com.kickoff.global.page.PagedResponse;
+import com.kickoff.team.domain.SkillLevel;
+import com.kickoff.team.repository.TeamSearch;
+import com.kickoff.team.service.TeamBrowseService;
 import com.kickoff.team.service.TeamService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -22,6 +28,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -30,9 +37,25 @@ import org.springframework.web.bind.annotation.RestController;
 public class TeamController {
 
     private final TeamService teamService;
+    private final TeamBrowseService teamBrowse;
 
-    public TeamController(TeamService teamService) {
+    public TeamController(TeamService teamService, TeamBrowseService teamBrowse) {
         this.teamService = teamService;
+        this.teamBrowse = teamBrowse;
+    }
+
+    /**
+     * 팀 탭 목록. 로그인 없이 볼 수 있다(SecurityConfig). q는 이름이나 지역에 들어 있는 글자, region은 지역의 앞부분,
+     * open=true면 지금 모집 중인 글이 있는 팀만, formation은 고른 포메이션이다. 매너 높은 순이다.
+     */
+    @GetMapping
+    public PagedResponse<TeamListItemResponse> list(@RequestParam(required = false) String q,
+            @RequestParam(required = false) String region, @RequestParam(required = false) SkillLevel skillLevel,
+            @RequestParam(defaultValue = "false") boolean open, @RequestParam(required = false) String formation,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        var search = new TeamSearch(blankToNull(q), blankToNull(region), skillLevel, open, blankToNull(formation), page,
+                size);
+        return PagedResponse.from(teamBrowse.search(search), item -> item);
     }
 
     @PostMapping
@@ -50,6 +73,12 @@ public class TeamController {
     @GetMapping("/{teamId}")
     public TeamResponse get(@PathVariable long teamId) {
         return TeamResponse.from(teamService.get(teamId));
+    }
+
+    /** 팀 상세(소개·포메이션·활동·팀원 수·최근 경기). 로그인 없이 볼 수 있다(SecurityConfig). */
+    @GetMapping("/{teamId}/profile")
+    public TeamProfileResponse profile(@PathVariable long teamId) {
+        return teamBrowse.profile(teamId);
     }
 
     /** 평판과 전적. 로그인 없이 볼 수 있다(SecurityConfig). */
@@ -104,6 +133,10 @@ public class TeamController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@AuthenticationPrincipal Jwt jwt, @PathVariable long teamId) {
         teamService.delete(memberId(jwt), teamId);
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
     }
 
     private static long memberId(Jwt jwt) {

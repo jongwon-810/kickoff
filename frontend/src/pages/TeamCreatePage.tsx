@@ -60,7 +60,7 @@ function CreateForm({ me }: { me: Member }) {
       }
       return createTeam.mutateAsync(input.team)
     },
-    onSuccess: (team) => navigate(`/teams/${team.id}`, { replace: true }),
+    onSuccess: (team) => navigate(`/me/teams/${team.id}`, { replace: true }),
     onError: (error) => {
       // 다른 곳에서 번호를 지웠다면 내 정보를 다시 불러와 번호 칸을 띄운다.
       if (error instanceof ApiError && error.code === 'PHONE_REQUIRED') {

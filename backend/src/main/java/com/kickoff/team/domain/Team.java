@@ -7,7 +7,11 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
+import java.util.function.Function;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -55,6 +59,24 @@ public class Team {
     @Column(nullable = false)
     private int noShowCount;
 
+    @Column(length = 80)
+    private String intro;
+
+    /** 11인 포메이션을 쉼표로 이은 값. 먼저 오는 것이 대표다. 없으면 null. */
+    @Column(length = 30)
+    private String formationsEleven;
+
+    @Column(length = 30)
+    private String formationsSix;
+
+    /** 주로 뛰는 요일(DayOfWeek 이름)을 쉼표로 이은 값. */
+    @Column(length = 70)
+    private String playDays;
+
+    /** 주로 뛰는 시간대(PlayTime 이름)를 쉼표로 이은 값. */
+    @Column(length = 40)
+    private String playTimes;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -87,6 +109,37 @@ public class Team {
         }
     }
 
+    /**
+     * 소개와 프로필을 바꾼다. null인 항목은 바꾸지 않고, 빈 목록이나 빈 소개는 비운다.
+     * 값이 올바른지는 요청에서 이미 확인했다.
+     */
+    public void changeProfile(String intro, List<String> formationsEleven, List<String> formationsSix,
+            List<DayOfWeek> playDays, List<PlayTime> playTimes) {
+        if (intro != null) {
+            this.intro = intro.isBlank() ? null : intro.strip();
+        }
+        if (formationsEleven != null) {
+            this.formationsEleven = join(formationsEleven, Function.identity());
+        }
+        if (formationsSix != null) {
+            this.formationsSix = join(formationsSix, Function.identity());
+        }
+        if (playDays != null) {
+            this.playDays = join(playDays, DayOfWeek::name);
+        }
+        if (playTimes != null) {
+            this.playTimes = join(playTimes, PlayTime::name);
+        }
+    }
+
+    private static <T> String join(List<T> values, Function<T, String> name) {
+        return values.isEmpty() ? null : String.join(",", values.stream().map(name).toList());
+    }
+
+    private static <T> List<T> split(String joined, Function<String, T> parse) {
+        return joined == null ? List.of() : Arrays.stream(joined.split(",")).map(parse).toList();
+    }
+
     public void changeInviteCode(String inviteCode) {
         this.inviteCode = inviteCode;
     }
@@ -117,6 +170,36 @@ public class Team {
 
     public SkillLevel getSkillLevel() {
         return skillLevel;
+    }
+
+    public String getIntro() {
+        return intro;
+    }
+
+    public List<String> formationsEleven() {
+        return split(formationsEleven, Function.identity());
+    }
+
+    public List<String> formationsSix() {
+        return split(formationsSix, Function.identity());
+    }
+
+    public List<DayOfWeek> playDays() {
+        return split(playDays, DayOfWeek::valueOf);
+    }
+
+    public List<PlayTime> playTimes() {
+        return split(playTimes, PlayTime::valueOf);
+    }
+
+    /** 목록에 보여 줄 대표 포메이션. 11인을 먼저 보고, 없으면 6인. 정하지 않았으면 null. */
+    public String mainFormation() {
+        var eleven = formationsEleven();
+        if (!eleven.isEmpty()) {
+            return eleven.get(0);
+        }
+        var six = formationsSix();
+        return six.isEmpty() ? null : six.get(0);
     }
 
     public String getInviteCode() {

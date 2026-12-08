@@ -1,10 +1,11 @@
 import { useState, type SubmitEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError } from '../api/error'
-import { useMyTeams, useTeam, useUpdateTeam, type SkillLevel, type Team } from '../api/team'
+import { useMyTeams, useTeamProfile, useUpdateTeam, type SkillLevel, type TeamProfile } from '../api/team'
 import { BackHeader } from '../components/BackHeader'
 import { LoadError } from '../components/LoadError'
 import { TeamFields } from '../components/TeamFields'
+import { TeamProfileFields, type ProfileDraft } from '../components/TeamProfileFields'
 import { readTeamForm } from './teamRules'
 
 export function TeamEditPage() {
@@ -18,7 +19,7 @@ export function TeamEditPage() {
 }
 
 function TeamEdit({ id }: { id: number }) {
-  const team = useTeam(id)
+  const team = useTeamProfile(id)
   const myTeams = useMyTeams()
 
   if (team.isError && team.error instanceof ApiError && team.error.status === 404) {
@@ -47,7 +48,7 @@ function TeamEdit({ id }: { id: number }) {
       ) : (
         <>
           <p>팀장만 수정할 수 있어요.</p>
-          <Link to={`/teams/${id}`}>팀으로 돌아가기</Link>
+          <Link to={`/me/teams/${id}`}>팀으로 돌아가기</Link>
         </>
       )}
     </EditShell>
@@ -67,7 +68,7 @@ function EditShell({
   const valid = Number.isSafeInteger(id) && id > 0
   return (
     <>
-      <BackHeader to={valid ? `/teams/${id}` : '/'} label="뒤로" />
+      <BackHeader to={valid ? `/me/teams/${id}` : '/'} label="뒤로" />
       <header className="page-header">
         <h1>{title}</h1>
       </header>
@@ -83,10 +84,17 @@ function EditShell({
   )
 }
 
-function EditForm({ team }: { team: Team }) {
+function EditForm({ team }: { team: TeamProfile }) {
   const navigate = useNavigate()
   const update = useUpdateTeam(team.id)
   const [errors, setErrors] = useState<ReturnType<typeof readTeamForm>['errors']>({})
+  const [draft, setDraft] = useState<ProfileDraft>({
+    intro: team.intro ?? '',
+    formations: { ELEVEN: team.formationsEleven, SIX: team.formationsSix },
+    playDays: team.playDays,
+    playTimes: team.playTimes,
+  })
+  const back = `/me/teams/${team.id}`
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -95,23 +103,40 @@ function EditForm({ team }: { team: Team }) {
     update.reset()
     if (!Object.values(nextErrors).some(Boolean)) {
       update.mutate(
-        { name: values.name, region: values.region, skillLevel: values.skillLevel as SkillLevel },
-        { onSuccess: () => navigate(`/teams/${team.id}`) },
+        {
+          name: values.name,
+          region: values.region,
+          skillLevel: values.skillLevel as SkillLevel,
+          // 빈 소개와 빈 목록은 서버에서 비움을 뜻한다.
+          intro: draft.intro.trim(),
+          formationsEleven: draft.formations.ELEVEN,
+          formationsSix: draft.formations.SIX,
+          playDays: draft.playDays,
+          playTimes: draft.playTimes,
+        },
+        { onSuccess: () => navigate(back) },
       )
     }
   }
 
   return (
-    <form className="form" noValidate onSubmit={handleSubmit}>
+    <form className="form team-edit-form" noValidate onSubmit={handleSubmit}>
       <TeamFields errors={errors} defaults={team} />
+      <hr className="form-divider" />
+      <TeamProfileFields draft={draft} onChange={setDraft} />
       {update.isError && (
         <p role="alert" className="alert">
           {update.error.message}
         </p>
       )}
-      <button type="submit" disabled={update.isPending}>
-        저장
-      </button>
+      <div className="form-bar">
+        <Link to={back} className="button-link secondary">
+          취소
+        </Link>
+        <button type="submit" disabled={update.isPending}>
+          저장
+        </button>
+      </div>
     </form>
   )
 }

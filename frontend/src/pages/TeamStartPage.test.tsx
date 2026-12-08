@@ -5,6 +5,7 @@ import { gate } from '../test/gate'
 import { LOGIN_HEADING, TEAM_START_HEADING } from '../test/headings'
 import { renderRoute } from '../test/renderRoute'
 import { server } from '../test/server'
+import { NO_REPUTATION, teamProfile } from '../test/teamFixtures'
 import { fakeToken } from '../test/token'
 
 const REISSUE = '*/api/v1/auth/reissue'
@@ -38,7 +39,8 @@ describe('팀 시작 화면', () => {
   beforeEach(() => {
     server.use(
       http.post(REISSUE, () => HttpResponse.json({ accessToken: fakeToken('1'), expiresIn: 1800 })),
-      http.get('*/api/v1/teams/7', () => HttpResponse.json(LIGHTNING)),
+      http.get('*/api/v1/teams/7/profile', () => HttpResponse.json(teamProfile())),
+      http.get('*/api/v1/teams/7/reputation', () => HttpResponse.json(NO_REPUTATION)),
       http.get('*/api/v1/teams/7/members', () =>
         HttpResponse.json([{ memberId: 1, nickname: '골키퍼', role: 'MEMBER' }]),
       ),
@@ -69,7 +71,14 @@ describe('팀 시작 화면', () => {
   })
 
   it('코드로_가입하면_팀_상세로', async () => {
-    const bodies = joinApi(() => HttpResponse.json(LIGHTNING))
+    let joined = false
+    server.use(
+      http.get(MY_TEAMS, () => HttpResponse.json(joined ? [{ ...LIGHTNING, role: 'MEMBER' }] : [])),
+    )
+    const bodies = joinApi(() => {
+      joined = true
+      return HttpResponse.json(LIGHTNING)
+    })
     const { router } = await openStart()
 
     await userEvent.type(codeField(), ' abcd 2345 ')
@@ -78,7 +87,7 @@ describe('팀 시작 화면', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'FC 번개' }),
     ).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/teams/7')
+    expect(router.state.location.pathname).toBe('/me/teams/7')
     expect(bodies).toEqual([{ inviteCode: 'ABCD2345' }])
   })
 
@@ -95,8 +104,8 @@ describe('팀 시작 화면', () => {
       joined = true
       return HttpResponse.json(LIGHTNING)
     })
-    // 가입 전에 팀 상세를 봐서, 내 팀(팀원 아님)이 캐시에 남은 상태를 만든다.
-    const { router } = renderRoute('/teams/7')
+    // 가입 전에 내 팀 화면을 열어 보아, 내 팀(팀원 아님)이 캐시에 남은 상태를 만든다. 팀원이 아니라서 팀 탭의 팀 상세로 간다.
+    const { router } = renderRoute('/me/teams/7')
     await screen.findByRole('heading', { level: 1, name: 'FC 번개' })
     await waitFor(() => expect(myTeamsCalls).toBe(1))
     await router.navigate('/teams/join')
