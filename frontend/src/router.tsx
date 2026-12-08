@@ -6,6 +6,7 @@ import { ErrorPage } from './pages/ErrorPage'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { MePage } from './pages/MePage'
+import { MyPostsPage } from './pages/MyPostsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { PostDetailPage } from './pages/PostDetailPage'
 import { PostCreatePage, PostEditPage } from './pages/PostFormPage'
@@ -28,7 +29,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <HomePage /> },
       { path: 'stadiums', element: <StadiumsPage /> },
-      { path: 'posts/:postId', element: <PostDetailPage /> },
+      { path: 'posts/:postId', element: <PostDetailPage />, handle: { hideNav: true } },
       { path: 'teams/:teamId', element: <TeamDetailPage /> },
       {
         element: <RequireAuth />,
@@ -37,6 +38,7 @@ export const routes: RouteObject[] = [
           { path: 'games', element: <GamesPage /> },
           { path: 'games/:gameId', element: <GameDetailPage /> },
           { path: 'me', element: <MePage /> },
+          { path: 'posts/mine', element: <MyPostsPage /> },
           { path: 'posts/new', element: <PostCreatePage />, handle: { hideNav: true } },
           { path: 'posts/:postId/edit', element: <PostEditPage />, handle: { hideNav: true } },
           { path: 'teams/join', element: <TeamStartPage />, handle: { hideNav: true } },

@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -20,6 +21,23 @@ public interface MatchPostRepository extends JpaRepository<MatchPost, Long> {
 
     @Query("select p from MatchPost p join fetch p.hostTeam join fetch p.stadium where p.id in :ids")
     List<MatchPost> findAllWithHostAndStadiumByIdIn(Collection<Long> ids);
+
+    /**
+     * 팀이 주최한 글 중 모집 중인 글과, closedSince 이후에 시작한 마감(수락된) 글을 시작이 이른 순으로 한 페이지 읽는다.
+     * 삭제·만료된 글은 빼고, 팀과 구장을 함께 읽는다(N+1 방지).
+     */
+    @Query(value = """
+            select p from MatchPost p join fetch p.hostTeam join fetch p.stadium
+            where p.hostTeam.id = :teamId
+              and (p.status = com.kickoff.post.domain.PostStatus.OPEN
+                   or (p.status = com.kickoff.post.domain.PostStatus.CLOSED and p.matchAt >= :closedSince))
+            order by p.matchAt, p.id""",
+            countQuery = """
+            select count(p) from MatchPost p
+            where p.hostTeam.id = :teamId
+              and (p.status = com.kickoff.post.domain.PostStatus.OPEN
+                   or (p.status = com.kickoff.post.domain.PostStatus.CLOSED and p.matchAt >= :closedSince))""")
+    Page<MatchPost> findPageByHostTeamId(long teamId, Instant closedSince, Pageable pageable);
 
     /** 글 행을 잠그고 읽는다. 수정·삭제가 같은 글에서 차례로 처리되게 한다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

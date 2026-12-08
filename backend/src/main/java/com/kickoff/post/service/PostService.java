@@ -17,8 +17,11 @@ import com.kickoff.stadium.repository.StadiumRepository;
 import com.kickoff.team.domain.TeamRole;
 import com.kickoff.team.repository.TeamMemberRepository;
 import com.kickoff.team.repository.TeamRepository;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.hibernate.Hibernate;
@@ -36,6 +39,9 @@ public class PostService {
     private static final List<TeamRole> MANAGER_ROLES = List.of(TeamRole.LEADER, TeamRole.MANAGER);
 
     private static final int MAX_PAGE_SIZE = 50;
+
+    /** 마감된 글을 팀의 글 목록에서 계속 보여 주는 기간(경기 시작 시각부터). */
+    private static final Duration CLOSED_VISIBLE_DAYS = Duration.ofDays(30);
 
     private final MatchPostRepository posts;
     private final MatchPostQueryRepository postQueries;
@@ -152,6 +158,36 @@ public class PostService {
                 .map(row -> new PostWithDistance(byId.get(row.id()), row.distanceMeters()))
                 .toList();
         return new PageImpl<>(items, PageRequest.of(search.page(), search.size()), found.total());
+    }
+
+    /**
+     * 팀의 팀장·운영진이 보는 그 팀의 글 목록. 모집 중인 글과 최근 30일 안에 시작한 마감 글을 시작이 이른 순으로 돌려주고,
+     * 글마다 받은 신청 수(취소 제외)와 답하지 않은(대기 중) 신청 수를 붙인다. 신청 수는 글 id 묶음으로 한 번에 센다.
+     * 권한이 없으면 FORBIDDEN, 페이지 값이 올바르지 않으면 INVALID_INPUT이다.
+     */
+    @Transactional(readOnly = true)
+    public Page<TeamPostView> listForTeam(long memberId, long teamId, int page, int size) {
+        requireManager(memberId, teamId);
+        if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        var found = posts.findPageByHostTeamId(teamId, Instant.now().minus(CLOSED_VISIBLE_DAYS), PageRequest.of(page, size));
+        var ids = found.getContent().stream().map(MatchPost::getId).toList();
+        Map<Long, long[]> counts = new HashMap<>();
+        if (!ids.isEmpty()) {
+            for (var row : requests.countByPostIds(ids)) {
+                var count = counts.computeIfAbsent(row.getPostId(), id -> new long[2]);
+                count[0] += row.getTotal();
+                if (row.getStatus() == RequestStatus.PENDING) {
+                    count[1] += row.getTotal();
+                }
+            }
+        }
+        var views = found.getContent().stream().map(post -> {
+            var count = counts.getOrDefault(post.getId(), new long[2]);
+            return new TeamPostView(post, count[0], count[1]);
+        }).toList();
+        return new PageImpl<>(views, found.getPageable(), found.getTotalElements());
     }
 
     /** 이 사람이 글을 고치고 지울 수 있는지(주최 팀의 팀장·운영진인지). memberId가 null이면 로그인하지 않은 것이다. */

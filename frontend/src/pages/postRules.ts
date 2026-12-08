@@ -1,5 +1,5 @@
 // 모집글 입력 규칙과 표시 이름. 서버(post/dto, post/domain)와 같게 유지한다.
-import type { FeePolicy, PostSort } from '../api/post'
+import type { FeePolicy, Post, PostHost, PostSort, TeamPost } from '../api/post'
 import type { SkillLevel } from '../api/team'
 
 export const FEE_LABELS: Record<FeePolicy, string> = {
@@ -58,6 +58,63 @@ export function formatMatchRange(startIso: string, durationMin: number) {
   return `${formatMatchTime(startIso)} – ${formatDuration(startIso, durationMin).split(' – ')[1]}`
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** 한국 시간 날짜의 자정(UTC로 표현한 값). 날짜 차이를 셀 때 쓴다. */
+function kstMidnight(date: Date) {
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+}
+
+/** 팀 이니셜: 이름에서 FC를 빼고 공백을 정리한 첫 글자. 남는 글자가 없으면 이름의 첫 글자. */
+export function teamInitial(name: string) {
+  const first = (text: string) => Array.from(text.trim())[0] ?? ''
+  return first(name.replace(/fc/gi, '')) || first(name)
+}
+
+/** 경기가 오늘부터 며칠 뒤인지(한국 시간 날짜 기준): 오늘, 내일, 모레, D-n. 지난 날짜는 빈 문자열. */
+export function relativeDayLabel(matchIso: string, now: Date) {
+  const days = Math.round((kstMidnight(kst(matchIso)) - kstMidnight(kst(now.toISOString()))) / DAY_MS)
+  if (days < 0) return ''
+  if (days === 0) return '오늘'
+  if (days === 1) return '내일'
+  if (days === 2) return '모레'
+  return `D-${days}`
+}
+
+/** "12월 9일 수요일" (한국 시간). */
+export function formatMatchDate(iso: string) {
+  const date = kst(iso)
+  return `${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 ${WEEKDAYS[date.getUTCDay()]}요일`
+}
+
+/** 이어진 같은 날(한국 시간)의 글끼리 묶는다. 입력 순서를 그대로 지킨다. */
+export function groupPostsByDay(posts: Post[]) {
+  const groups: { date: string; label: string; posts: Post[] }[] = []
+  for (const post of posts) {
+    const { date } = toKstInputs(post.matchAt)
+    const last = groups.at(-1)
+    if (last && last.date === date) {
+      last.posts.push(post)
+    } else {
+      groups.push({ date, label: formatMatchDate(post.matchAt), posts: [post] })
+    }
+  }
+  return groups
+}
+
+/** 카드의 매너 칩 글자. */
+export function mannerChip(score: number | null) {
+  return score === null ? '매너 평가 전' : `매너 ${score.toFixed(1)}`
+}
+
+/** 카드의 기록 칩. 노쇼나 당일 취소가 하나라도 있으면 경고 모양이다. */
+export function recordChip(host: Pick<PostHost, 'noShowCount' | 'lateCancelCount'>) {
+  if (host.noShowCount === 0 && host.lateCancelCount === 0) {
+    return { text: '노쇼·당일 취소 없음', warn: false }
+  }
+  return { text: `노쇼 ${host.noShowCount} · 당일 취소 ${host.lateCancelCount}`, warn: true }
+}
+
 /** 매너 점수는 소수 한 자리. 평가가 없으면 안내 문구. */
 export function formatMannerScore(score: number | null) {
   return score === null ? '평가 없음' : score.toFixed(1)
@@ -89,6 +146,20 @@ export function durationLabel(minutes: number) {
   return rest === 0 ? `${hours}시간` : `${hours}시간 ${rest}분`
 }
 
+/** 진행 시간을 30분 늘리거나 줄인다. 서버 규칙(60~180분)을 넘지 않는다. */
+export function stepDuration(minutes: number, delta: 1 | -1) {
+  const next = minutes + delta * 30
+  return Math.min(Math.max(next, DURATION_OPTIONS[0]), DURATION_OPTIONS[DURATION_OPTIONS.length - 1])
+}
+
+/** 비용 분담을 고르면 칩 아래에 보여 줄 한 줄 설명. */
+export const FEE_HINTS: Record<FeePolicy, string> = {
+  NEGOTIABLE: '만나서 비용을 정해요.',
+  SPLIT: '비용을 두 팀이 똑같이 나눠요.',
+  HOST: '주최 팀이 비용을 내요.',
+  GUEST: '신청한 팀이 비용을 내요.',
+}
+
 /** 작성·수정 폼의 입력값. 날짜와 시각은 한국 시간이다. */
 export type PostFormValues = {
   hostTeamId: number | null
@@ -101,6 +172,14 @@ export type PostFormValues = {
 }
 
 export type PostFormErrors = { hostTeamId?: string; matchAt?: string; stadium?: string; note?: string }
+
+/** 폼 미리보기 카드에 쓸 날짜 문구와 시각. 날짜나 시간이 비어 있으면 null. */
+export function previewSummary(values: Pick<PostFormValues, 'date' | 'time' | 'durationMin'>) {
+  if (!values.date || !values.time) return null
+  const iso = fromKstInputs(values.date, values.time)
+  const [start, end] = formatDuration(iso, values.durationMin).split(' – ')
+  return { dateLabel: formatMatchDate(iso), start, end }
+}
 
 /** 폼을 서버에 보내도 되는지 본다. 서버 검사와 같은 기준으로, 보내기 전에 알려 주는 용도다. */
 export function validatePostForm(values: PostFormValues, now: Date = new Date()): PostFormErrors {
@@ -150,4 +229,20 @@ export function activeFilterCount(filter: FilterState) {
   return (
     (filter.region ? 1 : 0) + (filter.skillLevel ? 1 : 0) + (filter.sort !== DEFAULT_FILTER.sort ? 1 : 0)
   )
+}
+
+/** 우리 팀 글 목록의 묶음. 모집 중은 시작이 이른 순, 마감은 최근에 시작한 순. */
+export function groupMyPosts(posts: TeamPost[]) {
+  const byTime = (a: TeamPost, b: TeamPost) => Date.parse(a.matchAt) - Date.parse(b.matchAt) || a.id - b.id
+  return {
+    open: posts.filter((post) => post.status === 'OPEN').sort(byTime),
+    closed: posts.filter((post) => post.status === 'CLOSED').sort((a, b) => byTime(b, a)),
+  }
+}
+
+/** 우리 팀 글 카드의 아래 줄. 답하지 않은 신청이 있으면 그것이 먼저 눈에 띄고, 없으면 글의 상태를 말한다. */
+export function receivedSummary(post: Pick<TeamPost, 'status' | 'requestCount' | 'pendingCount'>) {
+  const state =
+    post.pendingCount > 0 ? `답하지 않은 ${post.pendingCount}건` : post.status === 'OPEN' ? '기다리는 중' : '경기 확정'
+  return { title: `받은 신청 ${post.requestCount}건`, state, urgent: post.pendingCount > 0 }
 }

@@ -2,10 +2,12 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { makePost, pagedPosts } from '../test/postFixtures'
-import { kstDays } from './postRules'
+import { makePost, makeTeamPost, pagedPosts } from '../test/postFixtures'
+import { formatMatchDate, kstDays, relativeDayLabel } from './postRules'
+import { makeMyTeam } from '../test/requestFixtures'
 import { renderRoute } from '../test/renderRoute'
 import { server } from '../test/server'
+import { fakeToken } from '../test/token'
 
 const POSTS = '*/api/v1/posts'
 
@@ -266,5 +268,147 @@ describe('홈 화면 - 필터', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('위치 권한이 없어서')
     expect(screen.getByText('서울시청 기준')).toBeInTheDocument()
+  })
+})
+
+function daysFromNow(days: number) {
+  const base = new Date()
+  return new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate() + days, 3)).toISOString()
+}
+
+describe('홈 화면 - 날짜 묶음', () => {
+  it('시간순이면 날짜별로 묶어 머리를 보여 준다', async () => {
+    const [soon, later] = [daysFromNow(1), daysFromNow(3)]
+    postApi(() =>
+      pagedPosts([
+        makePost({ id: 1, matchAt: soon }),
+        makePost({ id: 2, matchAt: soon }),
+        makePost({ id: 3, matchAt: later }),
+      ]),
+    )
+
+    renderRoute('/')
+
+    const heads = await screen.findAllByRole('heading', { level: 2 })
+    expect(heads).toHaveLength(2)
+    expect(heads[0]).toHaveTextContent(formatMatchDate(soon))
+    expect(heads[0]).toHaveTextContent(relativeDayLabel(soon, new Date()))
+    expect(heads[0]).toHaveTextContent('2개')
+    expect(heads[1]).toHaveTextContent(formatMatchDate(later))
+    expect(heads[1]).toHaveTextContent('1개')
+  })
+
+  it('거리순이면 묶지 않고 카드에 날짜를 보여 준다', async () => {
+    postApi(() => pagedPosts([makePost({ id: 1 }), makePost({ id: 2 })]))
+    renderRoute('/')
+    await screen.findAllByRole('heading', { level: 2 })
+
+    await openFilter()
+    await userEvent.click(within(screen.getByRole('group', { name: '정렬' })).getByRole('button', { name: '거리순' }))
+
+    await waitFor(() => expect(screen.queryAllByRole('heading', { level: 2 })).toHaveLength(0))
+    expect(screen.getAllByRole('link', { name: /12\/6 일/ })).toHaveLength(2)
+  })
+})
+
+function loginWithTeams(teamIds: number[], role: 'LEADER' | 'MEMBER' = 'LEADER') {
+  const teamsRequested = vi.fn()
+  server.use(
+    http.get('*/api/v1/teams/:id/posts', () => HttpResponse.json({ items: [], page: 0, size: 50, totalElements: 0 })),
+    http.post('*/api/v1/auth/reissue', () => HttpResponse.json({ accessToken: fakeToken('1'), expiresIn: 1800 })),
+    http.get('*/api/v1/members/me/teams', () => {
+      teamsRequested()
+      return HttpResponse.json(teamIds.map((id) => makeMyTeam({ id, role })))
+    }),
+  )
+  return teamsRequested
+}
+
+describe('홈 화면 - 우리 팀 표시', () => {
+  it('내 팀이 올린 글에만 우리 팀 칩이 붙는다', async () => {
+    loginWithTeams([10])
+    postApi(() => pagedPosts([makePost({ id: 1 }), makePost({ id: 2, host: { ...makePost().host, id: 99, name: '다른FC' } })]))
+
+    renderRoute('/')
+
+    const mine = await screen.findByRole('link', { name: /번개FC/ })
+    await waitFor(() => expect(mine).toHaveTextContent('우리 팀'))
+    expect(screen.getByRole('link', { name: /다른FC/ })).not.toHaveTextContent('우리 팀')
+  })
+
+  it('로그아웃 상태에서는 내 팀을 묻지 않고 칩도 없다', async () => {
+    const teamsRequested = vi.fn()
+    server.use(
+      http.get('*/api/v1/members/me/teams', () => {
+        teamsRequested()
+        return HttpResponse.json([])
+      }),
+    )
+    postApi(() => pagedPosts([makePost()]))
+
+    renderRoute('/')
+
+    const card = await screen.findByRole('link', { name: /번개FC/ })
+    expect(card).not.toHaveTextContent('우리 팀')
+    expect(teamsRequested).not.toHaveBeenCalled()
+  })
+})
+
+describe('홈 화면 - 우리 팀 글 탭', () => {
+  it('로그아웃 상태에서는 탭이 없다', async () => {
+    postApi(() => pagedPosts([makePost()]))
+
+    renderRoute('/')
+    await screen.findByRole('link', { name: /번개FC/ })
+
+    expect(screen.queryByRole('navigation', { name: '모집글 보기' })).not.toBeInTheDocument()
+  })
+
+  it('팀장·운영진이면 전체와 우리 팀 글 탭이 있고, 우리 팀 글은 /posts/mine으로 간다', async () => {
+    loginWithTeams([10])
+    postApi(() => pagedPosts([makePost()]))
+
+    renderRoute('/')
+
+    const mine = await screen.findByRole('link', { name: '우리 팀 글' })
+    expect(mine).toHaveAttribute('href', '/posts/mine')
+    expect(screen.getByRole('link', { name: '전체' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('팀원뿐이면 탭이 없다', async () => {
+    loginWithTeams([10], 'MEMBER')
+    postApi(() => pagedPosts([makePost()]))
+
+    renderRoute('/')
+    await screen.findByRole('link', { name: /번개FC/ })
+
+    expect(screen.queryByRole('navigation', { name: '모집글 보기' })).not.toBeInTheDocument()
+  })
+
+  it('우리 팀 글 옆에 답하지 않은 신청의 총 건수를 붙이고, 0이면 붙이지 않는다', async () => {
+    loginWithTeams([10, 11])
+    server.use(
+      http.get('*/api/v1/teams/10/posts', () =>
+        HttpResponse.json({ items: [makeTeamPost({ id: 1, pendingCount: 2 })], page: 0, size: 50, totalElements: 1 }),
+      ),
+      http.get('*/api/v1/teams/11/posts', () =>
+        HttpResponse.json({ items: [makeTeamPost({ id: 2, pendingCount: 1 })], page: 0, size: 50, totalElements: 1 }),
+      ),
+    )
+    postApi(() => pagedPosts([makePost()]))
+
+    renderRoute('/')
+
+    expect(await screen.findByRole('link', { name: '우리 팀 글, 답하지 않은 신청 3건' })).toBeInTheDocument()
+  })
+
+  it('답하지 않은 신청이 없으면 숫자 없이 우리 팀 글만 보인다', async () => {
+    loginWithTeams([10])
+    postApi(() => pagedPosts([makePost()]))
+
+    renderRoute('/')
+
+    const mine = await screen.findByRole('link', { name: '우리 팀 글' })
+    expect(mine).not.toHaveTextContent(/d/)
   })
 })

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "./client";
 import type { Paged } from "./stadium";
 import type { SkillLevel } from "./team";
@@ -46,6 +46,12 @@ export type Post = {
   canManage?: boolean;
 };
 
+/** 우리 팀 글 목록의 한 건. 받은 신청 수는 취소한 신청을 뺀 값이고, pendingCount는 그중 답하지 않은 수다. */
+export type TeamPost = Post & {
+  requestCount: number;
+  pendingCount: number;
+};
+
 export type PostFilters = {
   /** 한국 시간 날짜 "yyyy-MM-dd". */
   date: string | null;
@@ -75,6 +81,8 @@ export const POST_PAGE_SIZE = 20;
 export const postKeys = {
   all: ["posts"],
   list: (filters: PostFilters) => ["posts", "list", filters],
+  /** 한 팀이 올린 글. 신청이 바뀌면 건수가 달라져 신청 조회 키(requests)도 함께 다시 불러온다. */
+  forTeam: (teamId: number, userId: string | null) => ["posts", "team", teamId, userId],
   /** 상세에는 내가 관리할 수 있는지(canManage)가 담겨, 어떤 회원으로 받았는지도 키에 둔다. */
   detail: (id: number, userId: string | null) => ["posts", id, userId],
 };
@@ -99,6 +107,26 @@ export function usePosts(filters: PostFilters) {
       });
       return response.data;
     },
+  });
+}
+
+/** 팀의 글 목록을 한 번에 받는 건수. 서버 상한이다. */
+export const TEAM_POST_PAGE_SIZE = 50;
+
+/** 내가 팀장·운영진인 팀의 글들(모집 중 + 최근 30일 안의 마감). 팀마다 요청 하나씩이라 한 팀이 실패해도 나머지는 보인다. */
+export function useTeamsPosts(teamIds: number[]) {
+  const userId = useSessionUserId();
+  return useQueries({
+    queries: teamIds.map((teamId) => ({
+      queryKey: postKeys.forTeam(teamId, userId),
+      queryFn: async ({ signal }: { signal?: AbortSignal }) => {
+        const response = await apiClient.get<Paged<TeamPost>>(`/teams/${teamId}/posts`, {
+          params: { size: TEAM_POST_PAGE_SIZE },
+          signal,
+        });
+        return response.data;
+      },
+    })),
   });
 }
 

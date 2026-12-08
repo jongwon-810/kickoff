@@ -13,13 +13,15 @@ import { useMyTeams, type MyTeam } from '../api/team'
 import { BackHeader } from '../components/BackHeader'
 import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
+import { DurationStepper } from '../components/DurationStepper'
+import { PostPreview } from '../components/PostPreview'
 import { StadiumSelect, type PickedStadium } from '../components/StadiumSelect'
 import {
   DEFAULT_DURATION,
-  DURATION_OPTIONS,
-  durationLabel,
+  FEE_HINTS,
   FEE_LABELS,
   fromKstInputs,
+  previewSummary,
   NOTE_MAX,
   toKstInputs,
   validatePostForm,
@@ -249,12 +251,24 @@ function PostForm({ hosts, initial, submitLabel, pending, error, onSubmit, onEdi
     }
   }
 
+  const hostName = fixedHost?.name ?? (Array.isArray(hosts) ? hosts.find((team) => team.id === hostTeamId)?.name : undefined) ?? null
+  const summary = previewSummary({ date, time, durationMin })
+
   const pick = changed((picked: Stadium) =>
     setStadium({ id: picked.id, name: picked.name, address: picked.address }),
   )
 
   return (
     <form className="form post-form" noValidate onSubmit={handleSubmit}>
+      <PostPreview
+        hostName={hostName}
+        date={date}
+        time={time}
+        durationMin={durationMin}
+        feePolicy={feePolicy}
+        stadiumName={stadium?.name ?? null}
+      />
+
       {fixedHost ? (
         <div className="field">
           <span className="field-label">주최 팀</span>
@@ -305,18 +319,8 @@ function PostForm({ hosts, initial, submitLabel, pending, error, onSubmit, onEdi
       {errors.matchAt && <p className="alert">{errors.matchAt}</p>}
 
       <div className="field">
-        <label htmlFor="post-duration">진행 시간</label>
-        <select
-          id="post-duration"
-          value={durationMin}
-          onChange={(event) => changed(setDurationMin)(Number(event.target.value))}
-        >
-          {DURATION_OPTIONS.map((minutes) => (
-            <option key={minutes} value={minutes}>
-              {durationLabel(minutes)}
-            </option>
-          ))}
-        </select>
+        <span className="field-label">진행 시간</span>
+        <DurationStepper value={durationMin} onChange={changed(setDurationMin)} />
       </div>
 
       <div className="field">
@@ -341,6 +345,7 @@ function PostForm({ hosts, initial, submitLabel, pending, error, onSubmit, onEdi
             </label>
           ))}
         </div>
+        <p className="hint fee-hint">{FEE_HINTS[feePolicy]}</p>
       </fieldset>
 
       <div className="field">
@@ -363,9 +368,14 @@ function PostForm({ hosts, initial, submitLabel, pending, error, onSubmit, onEdi
           {error.message}
         </p>
       )}
-      <button type="submit" disabled={pending}>
-        {submitLabel}
-      </button>
+      <div className="form-footer">
+        <p className="form-footer-summary">
+          {summary ? `${summary.dateLabel} ${summary.start} – ${summary.end} · ${FEE_LABELS[feePolicy]}` : '날짜와 시간을 정하면 요약이 보여요'}
+        </p>
+        <button type="submit" className="primary" disabled={pending}>
+          {submitLabel}
+        </button>
+      </div>
     </form>
   )
 }

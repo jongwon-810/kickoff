@@ -96,9 +96,9 @@ describe('모집글 쓰기 화면', () => {
     const { router } = renderRoute('/posts/new')
     await screen.findByLabelText('날짜')
 
-    expect(screen.getByText('번개FC')).toBeInTheDocument()
+    expect(screen.getByText('번개FC', { selector: '.field-value' })).toBeInTheDocument()
     expect(screen.queryByLabelText('주최 팀')).not.toBeInTheDocument()
-    expect(field('진행 시간')).toHaveValue('120')
+    expect(screen.getByRole('group', { name: '진행 시간' })).toHaveTextContent('2시간')
     expect(screen.getByRole('radio', { name: '협의' })).toBeChecked()
 
     await fillRequired()
@@ -124,7 +124,7 @@ describe('모집글 쓰기 화면', () => {
     await screen.findByLabelText('날짜')
 
     await fillRequired()
-    await userEvent.selectOptions(field('진행 시간'), '2시간 30분')
+    await userEvent.click(screen.getByRole('button', { name: '30분 늘리기' }))
     await userEvent.click(screen.getByRole('radio', { name: '반반' }))
     await userEvent.type(field('메모'), '  아침 같이 먹어요  ')
     await userEvent.click(submit())
@@ -266,6 +266,82 @@ describe('모집글 쓰기 화면', () => {
   })
 })
 
+describe('모집글 쓰기 화면 - 미리보기와 입력 도구', () => {
+  it('날짜와 시간을 넣기 전에는 미리보기가 안내를 보여 준다', async () => {
+    signIn([team(LIGHTNING, 'LEADER')])
+    renderRoute('/posts/new')
+    await screen.findByLabelText('날짜')
+
+    const preview = screen.getByRole('group', { name: '미리보기' })
+    expect(preview).toHaveTextContent('날짜와 시간을 정해 주세요')
+    expect(preview).toHaveTextContent('번개FC')
+    expect(preview).toHaveTextContent('구장을 골라 주세요')
+  })
+
+  it('미리보기가 입력한 시간, 구장, 비용을 따라 바뀐다', async () => {
+    signIn([team(LIGHTNING, 'LEADER')])
+    renderRoute('/posts/new')
+    await screen.findByLabelText('날짜')
+
+    await fillRequired()
+    await userEvent.click(screen.getByRole('radio', { name: '반반' }))
+
+    const preview = screen.getByRole('group', { name: '미리보기' })
+    expect(preview).toHaveTextContent('06:00')
+    expect(preview).toHaveTextContent('– 08:00')
+    expect(preview).toHaveTextContent('연희구장')
+    expect(preview).toHaveTextContent('반반')
+
+    await userEvent.click(screen.getByRole('button', { name: '30분 늘리기' }))
+
+    expect(preview).toHaveTextContent('– 08:30')
+  })
+
+  it('비용을 고르면 그 설명이 보인다', async () => {
+    signIn([team(LIGHTNING, 'LEADER')])
+    renderRoute('/posts/new')
+    await screen.findByLabelText('날짜')
+    expect(screen.getByText('만나서 비용을 정해요.')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('radio', { name: '신청 팀 부담' }))
+
+    expect(screen.getByText('신청한 팀이 비용을 내요.')).toBeInTheDocument()
+    expect(screen.queryByText('만나서 비용을 정해요.')).not.toBeInTheDocument()
+  })
+
+  it('진행 시간은 30분씩 바뀌고 60분과 180분에서 멈춘다', async () => {
+    signIn([team(LIGHTNING, 'LEADER')])
+    renderRoute('/posts/new')
+    await screen.findByLabelText('날짜')
+    const less = screen.getByRole('button', { name: '30분 줄이기' })
+    const more = screen.getByRole('button', { name: '30분 늘리기' })
+    const group = screen.getByRole('group', { name: '진행 시간' })
+
+    await userEvent.click(more)
+    expect(group).toHaveTextContent('2시간 30분')
+    await userEvent.click(more)
+    await userEvent.click(more)
+    expect(group).toHaveTextContent('3시간')
+    expect(more).toBeDisabled()
+
+    for (let i = 0; i < 6; i += 1) await userEvent.click(less)
+    expect(group).toHaveTextContent('1시간')
+    expect(less).toBeDisabled()
+  })
+
+  it('하단에 고른 일정을 요약하고 올리기 버튼이 있다', async () => {
+    signIn([team(LIGHTNING, 'LEADER')])
+    renderRoute('/posts/new')
+    await screen.findByLabelText('날짜')
+    expect(screen.getByText('날짜와 시간을 정하면 요약이 보여요')).toBeInTheDocument()
+
+    await fillRequired()
+
+    expect(screen.getByText('1월 2일 금요일 06:00 – 08:00 · 협의')).toBeInTheDocument()
+    expect(submit()).toBeEnabled()
+  })
+})
+
 describe('모집글 수정 화면', () => {
   const open = (post = makePost({ canManage: true, note: '처음 메모', feePolicy: 'HOST', durationMin: 90 })) => {
     signIn([team(LIGHTNING, 'LEADER')])
@@ -279,12 +355,12 @@ describe('모집글 수정 화면', () => {
 
     expect(await screen.findByLabelText('날짜')).toHaveValue('2026-12-06')
     expect(field('시간')).toHaveValue('06:00')
-    expect(field('진행 시간')).toHaveValue('90')
+    expect(screen.getByRole('group', { name: '진행 시간' })).toHaveTextContent('1시간 30분')
     expect(screen.getByRole('radio', { name: '주최 팀 부담' })).toBeChecked()
     expect(field('메모')).toHaveValue('처음 메모')
     expect(screen.getByRole('status', { name: '고른 구장' })).toHaveTextContent('손기정체육공원')
     expect(screen.queryByTestId('map')).not.toBeInTheDocument()
-    expect(screen.getByText('번개FC')).toBeInTheDocument()
+    expect(screen.getByText('번개FC', { selector: '.field-value' })).toBeInTheDocument()
     expect(screen.queryByLabelText('주최 팀')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: '뒤로' })).toHaveAttribute('href', '/posts/1')
   })

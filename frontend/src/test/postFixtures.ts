@@ -1,4 +1,4 @@
-import type { Post } from '../api/post'
+import type { Post, TeamPost } from '../api/post'
 
 /** 2026-12-06 일요일 06:00 KST 시작, 두 시간 경기. 화면에는 "12/6 일 06:00"으로 나온다. */
 export const MATCH_AT = '2026-12-05T21:00:00Z'
@@ -40,3 +40,8 @@ export const pagedPosts = (items: Post[], totalElements = items.length) => ({
   size: 20,
   totalElements,
 })
+
+/** 우리 팀 글 목록의 한 건. 받은 신청 수는 기본으로 없다. */
+export function makeTeamPost(overrides: Partial<TeamPost> = {}): TeamPost {
+  return { ...makePost(), requestCount: 0, pendingCount: 0, ...overrides }
+}

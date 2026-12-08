@@ -4,6 +4,7 @@ import com.kickoff.request.domain.MatchRequest;
 import com.kickoff.request.domain.RequestStatus;
 import com.kickoff.team.domain.TeamRole;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -74,6 +75,24 @@ public interface MatchRequestRepository extends JpaRepository<MatchRequest, Long
               and r.status <> com.kickoff.request.domain.RequestStatus.CANCELED
               and r.post.status <> com.kickoff.post.domain.PostStatus.CANCELED""")
     Page<MatchRequest> findPageReceivedByHostTeamId(long teamId, Instant now, Pageable pageable);
+
+    /** 글별·상태별 신청 수의 한 줄. */
+    interface PostStatusCount {
+
+        Long getPostId();
+
+        RequestStatus getStatus();
+
+        Long getTotal();
+    }
+
+    /** 글들의 신청 수를 글·상태별로 한 번에 센다. 취소한 신청은 주최 팀에게 의미가 없어 세지 않는다. */
+    @Query("""
+            select r.post.id as postId, r.status as status, count(r) as total
+            from MatchRequest r
+            where r.post.id in :postIds and r.status <> com.kickoff.request.domain.RequestStatus.CANCELED
+            group by r.post.id, r.status""")
+    List<PostStatusCount> countByPostIds(Collection<Long> postIds);
 
     boolean existsByPostIdAndStatus(long postId, RequestStatus status);
 

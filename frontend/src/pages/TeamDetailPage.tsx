@@ -9,7 +9,8 @@ import { PageHeader } from '../components/PageHeader'
 import { TeamFooter } from '../components/TeamFooter'
 import { TeamMembers } from '../components/TeamMembers'
 import { TeamReputation } from '../components/TeamReputation'
-import { SKILL_LABELS } from './teamRules'
+import { teamInitial } from './postRules'
+import { ROLE_LABELS, SKILL_LABELS } from './teamRules'
 
 export function TeamDetailPage() {
   const { teamId } = useParams()
@@ -48,11 +49,21 @@ function TeamDetail({ id }: { id: number }) {
   }
   return (
     <>
-      <PageHeader title={team.data.name} />
       <div className="page-body team-detail">
-        <p className="team-meta">
-          {team.data.region} · {SKILL_LABELS[team.data.skillLevel]}
-        </p>
+        <section className="team-hero" aria-label="팀 소개">
+          <svg className="team-hero-pitch" aria-hidden="true" width="200" height="200" viewBox="0 0 200 200" fill="none">
+            <circle cx="100" cy="100" r="72" />
+            <circle cx="100" cy="100" r="4" fill="currentColor" />
+          </svg>
+          <span className="team-hero-initial" aria-hidden="true">
+            {teamInitial(team.data.name)}
+          </span>
+          <h1>{team.data.name}</h1>
+          <p className="team-hero-meta">
+            {team.data.region} · {SKILL_LABELS[team.data.skillLevel]}
+          </p>
+          {myRole && <span className="team-hero-role">우리 팀 · {ROLE_LABELS[myRole]}</span>}
+        </section>
         <TeamReputation id={id} />
         {myTeams.isError && <LoadError error={myTeams.error} onRetry={() => myTeams.refetch()} />}
         {isMember && (
