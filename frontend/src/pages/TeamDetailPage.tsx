@@ -53,7 +53,8 @@ function TeamDetail({ id }: { id: number }) {
       </div>
     )
   }
-  if (!profile.data || !myTeams.data) {
+  // 방금 가입한 팀으로 들어오면 캐시에는 아직 팀원이 아니라고 남아 있다. 새로 받는 중이면 기다렸다가 판단한다.
+  if (!profile.data || !myTeams.data || (!isMember && myTeams.isFetching)) {
     return <p className="page-body">불러오는 중…</p>
   }
   if (!isMember) {

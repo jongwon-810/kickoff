@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { gate } from '../test/gate'
 import { LOGIN_HEADING, TEAM_START_HEADING } from '../test/headings'
 import { renderRoute } from '../test/renderRoute'
@@ -95,8 +95,10 @@ describe('팀 시작 화면', () => {
     let joined = false
     let myTeamsCalls = 0
     server.use(
-      http.get(MY_TEAMS, () => {
+      http.get(MY_TEAMS, async () => {
         myTeamsCalls += 1
+        // 가입 뒤 목록을 새로 받는 동안 낡은 캐시로 화면을 정하지 않는지 본다. 느린 서버를 흉내 낸다.
+        if (joined) await delay(150)
         return HttpResponse.json(joined ? [{ ...LIGHTNING, role: 'MEMBER' }] : [])
       }),
     )
