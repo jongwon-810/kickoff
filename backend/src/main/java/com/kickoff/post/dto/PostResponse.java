@@ -13,6 +13,7 @@ import java.time.Instant;
 /**
  * 모집글 한 건. 주최 팀의 신뢰 지표와 구장 위치를 함께 담는다. 전화번호와 초대 코드는 넣지 않는다.
  * {@code distanceMeters}는 목록에서 기준 좌표를 보냈을 때만, {@code canManage}는 상세와 등록 응답에서만 있다.
+ * {@code requestCount}는 상세에서만 있고, 취소한 신청을 뺀 받은 신청 수다.
  */
 public record PostResponse(
         Long id,
@@ -25,7 +26,8 @@ public record PostResponse(
         Host host,
         StadiumInfo stadium,
         @JsonInclude(JsonInclude.Include.NON_NULL) Long distanceMeters,
-        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean canManage) {
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean canManage,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Long requestCount) {
 
     /** 주최 팀. {@code mannerScore}는 평가가 없으면 null이고, 있으면 평균을 소수 둘째 자리까지 반올림한 값이다. */
     public record Host(Long id, String name, String region, SkillLevel skillLevel, Double mannerScore,
@@ -52,6 +54,12 @@ public record PostResponse(
         return new PostResponse(post.getId(), post.getStatus(), post.getMatchAt(), post.getDurationMin(),
                 post.getFormat(), post.getFeePolicy(), post.getNote(), Host.from(post.getHostTeam()),
                 StadiumInfo.from(post.getStadium()),
-                distanceMeters == null ? null : Math.round(distanceMeters), canManage);
+                distanceMeters == null ? null : Math.round(distanceMeters), canManage, null);
+    }
+
+    /** 받은 신청 수를 더한 응답. 상세에서만 쓴다. */
+    public PostResponse withRequestCount(long count) {
+        return new PostResponse(id, status, matchAt, durationMin, format, feePolicy, note, host, stadium,
+                distanceMeters, canManage, count);
     }
 }

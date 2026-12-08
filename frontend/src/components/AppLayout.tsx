@@ -6,6 +6,7 @@ const MENU: { to: string; label: string; icon: NavIconName }[] = [
   { to: '/', label: '모집', icon: 'home' },
   { to: '/requests', label: '신청', icon: 'requests' },
   { to: '/games', label: '경기', icon: 'games' },
+  { to: '/teams', label: '팀', icon: 'teams' },
   { to: '/me', label: '내 정보', icon: 'me' },
 ]
 

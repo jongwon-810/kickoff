@@ -18,6 +18,8 @@ import { StadiumsPage } from './pages/StadiumsPage'
 import { TeamCreatePage } from './pages/TeamCreatePage'
 import { TeamDetailPage } from './pages/TeamDetailPage'
 import { TeamEditPage } from './pages/TeamEditPage'
+import { TeamProfilePage } from './pages/TeamProfilePage'
+import { TeamsPage } from './pages/TeamsPage'
 import { TeamStartPage } from './pages/TeamStartPage'
 
 /** 화면 주소 목록. */
@@ -30,7 +32,8 @@ export const routes: RouteObject[] = [
       { index: true, element: <HomePage /> },
       { path: 'stadiums', element: <StadiumsPage /> },
       { path: 'posts/:postId', element: <PostDetailPage />, handle: { hideNav: true } },
-      { path: 'teams/:teamId', element: <TeamDetailPage /> },
+      { path: 'teams', element: <TeamsPage /> },
+      { path: 'teams/:teamId', element: <TeamProfilePage /> },
       {
         element: <RequireAuth />,
         children: [
@@ -38,6 +41,7 @@ export const routes: RouteObject[] = [
           { path: 'games', element: <GamesPage /> },
           { path: 'games/:gameId', element: <GameDetailPage /> },
           { path: 'me', element: <MePage /> },
+          { path: 'me/teams/:teamId', element: <TeamDetailPage /> },
           { path: 'posts/mine', element: <MyPostsPage /> },
           { path: 'posts/new', element: <PostCreatePage />, handle: { hideNav: true } },
           { path: 'posts/:postId/edit', element: <PostEditPage />, handle: { hideNav: true } },

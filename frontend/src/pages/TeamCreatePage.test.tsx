@@ -5,6 +5,7 @@ import { gate } from '../test/gate'
 import { LOGIN_HEADING } from '../test/headings'
 import { renderRoute } from '../test/renderRoute'
 import { server } from '../test/server'
+import { NO_REPUTATION, teamProfile } from '../test/teamFixtures'
 import { fakeToken } from '../test/token'
 
 const REISSUE = '*/api/v1/auth/reissue'
@@ -56,7 +57,8 @@ describe('팀 만들기 화면', () => {
   beforeEach(() => {
     server.use(
       http.post(REISSUE, () => HttpResponse.json({ accessToken: fakeToken('1'), expiresIn: 1800 })),
-      http.get('*/api/v1/teams/7', () => HttpResponse.json(LIGHTNING)),
+      http.get('*/api/v1/teams/7/profile', () => HttpResponse.json(teamProfile())),
+      http.get('*/api/v1/teams/7/reputation', () => HttpResponse.json(NO_REPUTATION)),
       http.get('*/api/v1/members/me/teams', () =>
         HttpResponse.json([{ ...LIGHTNING, role: 'LEADER' }]),
       ),
@@ -76,7 +78,7 @@ describe('팀 만들기 화면', () => {
     await userEvent.click(submit())
 
     expect(await created()).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/teams/7')
+    expect(router.state.location.pathname).toBe('/me/teams/7')
     expect(log).toEqual([
       {
         method: 'POST /teams',

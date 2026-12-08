@@ -2,6 +2,7 @@ package com.kickoff.post;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.kickoff.request.domain.MatchRequest;
 import com.kickoff.team.domain.SkillLevel;
 import com.kickoff.team.domain.Team;
 import com.kickoff.team.domain.TeamRole;
@@ -19,6 +20,7 @@ class PostDetailTest extends PostTestSupport {
     long outsiderId;
     Team team;
     String uri;
+    com.kickoff.post.domain.MatchPost post;
 
     @BeforeEach
     void 글을_준비한다() {
@@ -29,7 +31,7 @@ class PostDetailTest extends PostTestSupport {
         team = newTeam(leaderId, "번개FC", "서울 마포구", SkillLevel.ADVANCED, "ABCD2345");
         addMember(team, managerId, TeamRole.MANAGER);
         addMember(team, memberId, TeamRole.MEMBER);
-        var post = newPost(team, newStadium(), inHours(48));
+        post = newPost(team, newStadium(), inHours(48));
         uri = "/api/v1/posts/" + post.getId();
     }
 
@@ -45,6 +47,24 @@ class PostDetailTest extends PostTestSupport {
         assertThat(result).bodyJson().extractingPath("$.stadium.name").isEqualTo("손기정체육공원");
         assertThat(result).bodyJson().extractingPath("$.stadium.latitude").isEqualTo(37.5555);
         assertThat(result).bodyJson().extractingPath("$.canManage").isEqualTo(false);
+    }
+
+    @Test
+    void 받은_신청_수가_누구에게나_보이고_취소한_신청은_세지_않는다() {
+        var guestA = newTeam(signup("a@example.com", "가감독", "01011110001"), "FC 가", "서울 중구",
+                SkillLevel.BEGINNER, "AAAA2345");
+        var guestB = newTeam(signup("b@example.com", "나감독", "01011110002"), "FC 나", "서울 중구",
+                SkillLevel.BEGINNER, "BBBB2345");
+        assertThat(call(HttpMethod.GET, uri, null, null)).bodyJson().extractingPath("$.requestCount").isEqualTo(0);
+
+        matchRequests.save(new MatchRequest(post, guestA, null));
+        var canceled = matchRequests.save(new MatchRequest(post, guestB, null));
+        canceled.cancel();
+        matchRequests.save(canceled);
+
+        assertThat(call(HttpMethod.GET, uri, null, null)).bodyJson().extractingPath("$.requestCount").isEqualTo(1);
+        assertThat(call(HttpMethod.GET, uri, leaderId, null)).bodyJson().extractingPath("$.requestCount")
+                .isEqualTo(1);
     }
 
     @Test

@@ -59,14 +59,7 @@ function PostBody({ post }: { post: Post }) {
         <PostHero post={post} />
         <PostHostCard host={post.host} />
 
-        {post.note && (
-          <section className="team-section" aria-labelledby="note-title">
-            <h2 id="note-title">메모</h2>
-            <p className="info-note">{post.note}</p>
-          </section>
-        )}
-
-        <section className="team-section" aria-labelledby="place-title">
+        <section className="team-section card" aria-labelledby="place-title">
           <h2 id="place-title">구장 위치</h2>
           <StadiumMap origin={null} stadiums={[stadium]} selectedId={stadium.id} onSelect={() => {}} />
         </section>

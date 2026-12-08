@@ -14,6 +14,7 @@ import {
 } from '../api/request'
 import type { Paged } from '../api/stadium'
 import { useMyTeams, type MyTeam } from '../api/team'
+import { TeamPopupButton } from '../components/TeamPopupButton'
 import { formatDuration, formatMatchDay } from './postRules'
 import { groupByPost, isManager, pendingCount, sortReceivedGroups, sortSent, type PostGroup } from './requestRules'
 
@@ -256,9 +257,9 @@ function SentCard({ request }: { request: MatchRequest }) {
           <p className="req-card-note">{post.host.name}의 답을 기다리고 있어요.</p>
           <div className="req-card-body">
           {request.message && <p className="applicant-message">{request.message}</p>}
-          <Link to={`/teams/${post.host.id}`} className="team-link req-card-link">
+          <TeamPopupButton team={post.host} className="req-card-link">
             주최 팀 {post.host.name} 보기 <span aria-hidden="true">›</span>
-          </Link>
+          </TeamPopupButton>
           {confirming ? (
             <ConfirmPanel
               title={`${post.host.name}에 보낸 신청을 취소할까요?`}

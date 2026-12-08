@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { renderRoute } from '../test/renderRoute'
 import { server } from '../test/server'
 import { fakeToken } from '../test/token'
+import { teamProfile, NO_REPUTATION } from '../test/teamFixtures'
 
 const LIGHTNING = { id: 7, name: 'FC 번개', region: '서울 마포구', skillLevel: 'INTERMEDIATE' }
 const MEMBERS = [
@@ -34,7 +35,8 @@ function setup(options: {
     http.post('*/api/v1/auth/reissue', () =>
       HttpResponse.json({ accessToken: fakeToken(String(options.myId)), expiresIn: 1800 }),
     ),
-    http.get('*/api/v1/teams/7', () => HttpResponse.json(LIGHTNING)),
+    http.get('*/api/v1/teams/7/profile', () => HttpResponse.json(teamProfile({ memberCount: members.length }))),
+    http.get('*/api/v1/teams/7/reputation', () => HttpResponse.json(NO_REPUTATION)),
     http.get('*/api/v1/members/me/teams', () =>
       HttpResponse.json(state.role ? [{ ...LIGHTNING, role: state.role }] : []),
     ),
@@ -71,11 +73,16 @@ function setup(options: {
 }
 
 const button = (name: string) => screen.findByRole('button', { name })
+/** 오른쪽 위 `⋯` 메뉴를 열고 항목을 찾는다. */
+async function menuItem(name: string) {
+  await userEvent.click(await screen.findByRole('button', { name: '팀 관리 메뉴' }))
+  return screen.findByRole('menuitem', { name })
+}
 const dialog = (name: string) => screen.findByRole('alertdialog', { name })
 
 async function openTeam(options: Parameters<typeof setup>[0]) {
   const context = setup(options)
-  const view = renderRoute('/teams/7')
+  const view = renderRoute('/me/teams/7')
   await screen.findByText('ABCD2345')
   await screen.findByRole('heading', { level: 2, name: `팀원 ${options.members?.length ?? 3}명` })
   return { ...context, ...view }
@@ -89,20 +96,20 @@ describe('팀 상세의 관리 기능', () => {
     ])('%s는 관리 요소 없이 나가기만 본다', async (_name, myId, role) => {
       await openTeam({ myId, role })
 
-      expect(await button('팀 나가기')).toBeInTheDocument()
+      expect(await menuItem('팀 나가기')).toBeInTheDocument()
+      expect(screen.queryByRole('menuitem', { name: '팀 삭제' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('menuitem', { name: '팀 정보 수정' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /관리$/ })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: '코드 재발급' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: '팀 삭제' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('link', { name: '팀 정보 수정' })).not.toBeInTheDocument()
     })
 
-    it('비로그인은 관리 요소가 없고 명단도 요청하지 않는다', async () => {
+    it('팀원이 아니면 팀 탭의 팀 상세로 가고 명단을 요청하지 않는다', async () => {
       const { state } = setup({ myId: 1, role: null })
-      server.use(http.post('*/api/v1/auth/reissue', () => new HttpResponse(null, { status: 401 })))
-      renderRoute('/teams/7')
+      const { router } = renderRoute('/me/teams/7')
 
       await screen.findByRole('heading', { level: 1, name: 'FC 번개' })
-      expect(screen.queryByRole('button')).not.toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/teams/7')
+      expect(screen.queryByRole('button', { name: '팀 나가기' })).not.toBeInTheDocument()
       expect(state.memberLoads).toBe(0)
     })
 
@@ -112,14 +119,15 @@ describe('팀 상세의 관리 기능', () => {
       expect(screen.getByRole('button', { name: '수비수 관리' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: '공격수 관리' })).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: '골키퍼 관리' })).not.toBeInTheDocument()
-      expect(screen.getByRole('link', { name: '팀 정보 수정' })).toHaveAttribute('href', '/teams/7/edit')
+      expect(await menuItem('팀 정보 수정')).toHaveAttribute('href', '/teams/7/edit')
     })
 
     it('팀장은 나가기 대신 위임 안내를 본다', async () => {
       await openTeam({ myId: 1, role: 'LEADER' })
 
       expect(screen.getByText('팀장은 위임해야 나갈 수 있어요.')).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: '팀 나가기' })).not.toBeInTheDocument()
+      await menuItem('팀 삭제')
+      expect(screen.queryByRole('menuitem', { name: '팀 나가기' })).not.toBeInTheDocument()
     })
 
     it('혼자인 팀장은 위임 안내와 삭제만 본다', async () => {
@@ -128,8 +136,8 @@ describe('팀 상세의 관리 기능', () => {
       expect(
         screen.getByText('팀원이 들어오면 위임할 수 있어요. 그만두려면 팀을 삭제하세요.'),
       ).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: '팀 나가기' })).not.toBeInTheDocument()
-      expect(screen.getByRole('button', { name: '팀 삭제' })).toBeInTheDocument()
+      expect(await menuItem('팀 삭제')).toBeInTheDocument()
+      expect(screen.queryByRole('menuitem', { name: '팀 나가기' })).not.toBeInTheDocument()
     })
   })
 
@@ -187,7 +195,7 @@ describe('팀 상세의 관리 기능', () => {
       await waitFor(() =>
         expect(screen.queryByRole('button', { name: '수비수 관리' })).not.toBeInTheDocument(),
       )
-      expect(await button('팀 나가기')).toBeInTheDocument()
+      expect(await menuItem('팀 나가기')).toBeInTheDocument()
     })
 
     it('취소하면 요청하지 않는다', async () => {
@@ -269,7 +277,7 @@ describe('팀 상세의 관리 기능', () => {
   describe('팀 삭제', () => {
     it('팀원 수를 알리고 삭제한 뒤 내 정보로 간다', async () => {
       const { calls, router } = await openTeam({ myId: 1, role: 'LEADER' })
-      await userEvent.click(await button('팀 삭제'))
+      await userEvent.click(await menuItem('팀 삭제'))
 
       const confirm = await dialog('팀을 삭제할까요?')
       expect(confirm).toHaveAccessibleDescription('팀원 3명도 팀에서 빠져요. 되돌릴 수 없어요.')
@@ -288,20 +296,20 @@ describe('팀 상세의 관리 기능', () => {
             HttpResponse.json({ code: 'FORBIDDEN', message: '권한이 없습니다.' }, { status: 403 }),
         },
       })
-      await userEvent.click(await button('팀 삭제'))
+      await userEvent.click(await menuItem('팀 삭제'))
 
       const confirm = await dialog('팀을 삭제할까요?')
       await userEvent.click(within(confirm).getByRole('button', { name: '삭제' }))
 
       expect(await within(confirm).findByRole('alert')).toHaveTextContent('권한이 없습니다.')
-      expect(router.state.location.pathname).toBe('/teams/7')
+      expect(router.state.location.pathname).toBe('/me/teams/7')
     })
   })
 
   describe('탈퇴', () => {
     it('확인하고 탈퇴한 뒤 내 정보로 간다', async () => {
       const { calls, router } = await openTeam({ myId: 3, role: 'MEMBER' })
-      await userEvent.click(await button('팀 나가기'))
+      await userEvent.click(await menuItem('팀 나가기'))
 
       await userEvent.click(within(await dialog('팀에서 나갈까요?')).getByRole('button', { name: '나가기' }))
 
@@ -311,12 +319,12 @@ describe('팀 상세의 관리 기능', () => {
 
     it('취소하면 요청하지 않는다', async () => {
       const { calls, router } = await openTeam({ myId: 3, role: 'MEMBER' })
-      await userEvent.click(await button('팀 나가기'))
+      await userEvent.click(await menuItem('팀 나가기'))
 
       await userEvent.click(within(await dialog('팀에서 나갈까요?')).getByRole('button', { name: '취소' }))
 
       expect(calls).toEqual([])
-      expect(router.state.location.pathname).toBe('/teams/7')
+      expect(router.state.location.pathname).toBe('/me/teams/7')
     })
   })
 })

@@ -67,14 +67,10 @@ describe("경기 상세", () => {
       "data-names",
       "손기정체육공원",
     );
-    expect(screen.getByRole("link", { name: "번개FC" })).toHaveAttribute(
-      "href",
-      "/teams/10",
-    );
-    expect(screen.getByRole("link", { name: "새벽FC" })).toHaveAttribute(
-      "href",
-      "/teams/20",
-    );
+    expect(screen.getByRole("button", { name: "번개FC" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "새벽FC" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "번개FC" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("번개FC");
     expect(screen.getByText("4.6")).toBeInTheDocument();
     expect(screen.getByText("4.2")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("예정");

@@ -20,6 +20,7 @@ import {
   formatMatchRange,
   formatMatchTime,
 } from "./postRules";
+import { TeamPopupButton } from "../components/TeamPopupButton";
 import { SKILL_LABELS } from "./teamRules";
 
 export function GameDetailPage() {
@@ -149,9 +150,7 @@ function GameBody({ game }: { game: GameDetail }) {
           {[mine, opponent].map((team) => (
             <div key={team.id} className="game-box game-team">
               <div className="game-team-head">
-                <Link to={`/teams/${team.id}`} className="team-link">
-                  {team.name}
-                </Link>
+                <TeamPopupButton team={team}>{team.name}</TeamPopupButton>
                 {team.id === mine.id && <span className="board-tag mine">우리 팀</span>}
               </div>
               <p className="team-meta">

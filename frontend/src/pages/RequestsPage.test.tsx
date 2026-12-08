@@ -103,8 +103,8 @@ describe('받은 신청', () => {
 
     const [first, second] = await screen.findAllByRole('region', { name: '새벽FC vs 상대 고르는 중' })
     expect(within(first).getByText('2팀이 신청했어요. 한 팀을 골라 주세요.')).toBeInTheDocument()
-    expect(within(first).getByRole('link', { name: '천둥FC' })).toHaveAttribute('href', '/teams/30')
-    expect(within(first).getByRole('link', { name: '야간FC' })).toBeInTheDocument()
+    expect(within(first).getByRole('button', { name: '천둥FC' })).toBeInTheDocument()
+    expect(within(first).getByRole('button', { name: '야간FC' })).toBeInTheDocument()
     expect(within(first).getByText('한 판 붙어요')).toBeInTheDocument()
     expect(within(first).queryByText('새싹FC')).not.toBeInTheDocument()
     // 머리는 링크가 아니고(모집글로 돌아가지 않는다), 날짜는 한국 시간이다.
@@ -120,7 +120,7 @@ describe('받은 신청', () => {
     expect(noShows.filter((node) => node.classList.contains('stat-danger'))).toHaveLength(1)
 
     expect(within(second).getByText('수락하면 경기가 확정돼요.')).toBeInTheDocument()
-    expect(within(second).getByRole('link', { name: '새싹FC' })).toBeInTheDocument()
+    expect(within(second).getByRole('button', { name: '새싹FC' })).toBeInTheDocument()
   })
 
   it('평가가 없는 팀은 평가 없음으로 보인다', async () => {
@@ -355,7 +355,7 @@ describe('보낸 신청', () => {
     const pending = cards[0]
     expect(within(pending).getByText('번개FC의 답을 기다리고 있어요.')).toBeInTheDocument()
     expect(within(pending).getByText('잘 부탁드려요')).toBeInTheDocument()
-    expect(within(pending).getByRole('link', { name: /주최 팀 번개FC 보기/ })).toHaveAttribute('href', '/teams/10')
+    expect(within(pending).getByRole('button', { name: /주최 팀 번개FC 보기/ })).toBeInTheDocument()
     expect(within(pending).getByText('새벽FC')).toHaveClass('req-card-me')
     const accepted = screen.getByRole('link', { name: /수락됨/ })
     expect(accepted).toHaveAttribute('href', '/games/9')
@@ -539,7 +539,7 @@ describe('신청 화면 - 우리 팀 글에서 바로 오기', () => {
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1))
     const target = scrollIntoView.mock.contexts[0] as HTMLElement
     expect(target.id).toBe('req-post-7')
-    expect(within(target).getByRole('link', { name: '상대7FC' })).toBeInTheDocument()
+    expect(within(target).getByRole('button', { name: '상대7FC' })).toBeInTheDocument()
   })
 
   it('답할 신청이 없는 글이면 아무 일도 하지 않는다', async () => {
@@ -548,7 +548,7 @@ describe('신청 화면 - 우리 팀 글에서 바로 오기', () => {
 
     renderRoute('/requests?post=99')
 
-    expect(await screen.findByRole('link', { name: '상대6FC' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '상대6FC' })).toBeInTheDocument()
     expect(scrollIntoView).not.toHaveBeenCalled()
   })
 
@@ -558,7 +558,7 @@ describe('신청 화면 - 우리 팀 글에서 바로 오기', () => {
 
     renderRoute('/requests')
 
-    expect(await screen.findByRole('link', { name: '상대6FC' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: '상대6FC' })).toBeInTheDocument()
     expect(scrollIntoView).not.toHaveBeenCalled()
   })
 })

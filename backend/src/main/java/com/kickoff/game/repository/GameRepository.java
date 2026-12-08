@@ -116,4 +116,42 @@ public interface GameRepository extends JpaRepository<Game, Long> {
               and g.homeScore is not null and g.awayScore is not null
               and (g.homeTeam.id = :teamId or g.awayTeam.id = :teamId)""")
     TeamRecord findRecordByTeamId(long teamId);
+
+    /** 팀 하나의 승·무·패. 목록에서 팀 id 묶음을 한 번에 읽을 때 쓴다. */
+    interface TeamIdRecord extends TeamRecord {
+        Long getTeamId();
+    }
+
+    /** {@link #findRecordByTeamId}와 같은 기준으로 팀 id 묶음의 전적을 한 번에 센다. 경기가 없는 팀은 결과에 없다. */
+    @Query("""
+            select t.id as teamId,
+              coalesce(sum(case when (g.homeTeam.id = t.id and g.homeScore > g.awayScore)
+                                  or (g.awayTeam.id = t.id and g.awayScore > g.homeScore) then 1 else 0 end), 0L) as wins,
+              coalesce(sum(case when g.homeScore = g.awayScore then 1 else 0 end), 0L) as draws,
+              coalesce(sum(case when (g.homeTeam.id = t.id and g.homeScore < g.awayScore)
+                                  or (g.awayTeam.id = t.id and g.awayScore < g.homeScore) then 1 else 0 end), 0L) as losses
+            from Game g, Team t
+            where t.id in :teamIds
+              and g.status = com.kickoff.game.domain.GameStatus.FINISHED
+              and g.homeScore is not null and g.awayScore is not null
+              and (g.homeTeam.id = t.id or g.awayTeam.id = t.id)
+            group by t.id""")
+    List<TeamIdRecord> findRecordsByTeamIds(Collection<Long> teamIds);
+
+    /** 팀이 뛴 구장과 그 지역. */
+    interface PlayPlace {
+        String getName();
+
+        String getRegion();
+    }
+
+    /** 팀이 취소되지 않은 경기를 가장 많이 한 구장부터. 한 곳만 필요하면 한 건짜리 Pageable을 준다. */
+    @Query("""
+            select s.name as name, s.region as region
+            from Game g join g.post p join p.stadium s
+            where (g.homeTeam.id = :teamId or g.awayTeam.id = :teamId)
+              and g.status <> com.kickoff.game.domain.GameStatus.CANCELED
+            group by s.id, s.name, s.region
+            order by count(g) desc, s.id""")
+    List<PlayPlace> findPlayPlaces(long teamId, Pageable pageable);
 }

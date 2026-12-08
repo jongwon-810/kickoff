@@ -17,8 +17,8 @@ export function MePage() {
     <>
       <PageHeader title="내 정보" />
       <div className="page-body">
-        <MyTeams query={myTeams} />
         <Profile isLeader={isLeader} />
+        <MyTeams query={myTeams} />
         <LogoutButton />
       </div>
     </>
@@ -65,7 +65,7 @@ function ProfileForm({ me, isLeader }: { me: Member; isLeader: boolean }) {
   }
 
   return (
-    <form className="form" noValidate onSubmit={handleSubmit}>
+    <form className="form profile-card" noValidate onSubmit={handleSubmit}>
       <TextField label="이메일" type="email" value={me.email} readOnly />
       <TextField
         label="닉네임"
