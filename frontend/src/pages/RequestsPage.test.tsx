@@ -101,26 +101,46 @@ describe('받은 신청', () => {
 
     renderRoute('/requests')
 
-    const [first, second] = await screen.findAllByRole('region', { name: '새벽FC vs 상대 고르는 중' })
-    expect(within(first).getByText('2팀이 신청했어요. 한 팀을 골라 주세요.')).toBeInTheDocument()
+    const [first, second] = await screen.findAllByRole('region')
+    expect(within(first).getByRole('heading', { name: '2팀이 경기를 신청했어요' })).toBeInTheDocument()
     expect(within(first).getByRole('button', { name: '천둥FC' })).toBeInTheDocument()
     expect(within(first).getByRole('button', { name: '야간FC' })).toBeInTheDocument()
     expect(within(first).getByText('한 판 붙어요')).toBeInTheDocument()
     expect(within(first).queryByText('새싹FC')).not.toBeInTheDocument()
-    // 머리는 링크가 아니고(모집글로 돌아가지 않는다), 날짜는 한국 시간이다.
-    const head = within(first).getByRole('heading', { name: '새벽FC vs 상대 고르는 중' }).parentElement!.parentElement!
-    expect(within(first).queryByRole('link', { name: /새벽FC vs 상대 고르는 중/ })).not.toBeInTheDocument()
-    expect(within(first).getByText('새벽FC')).toHaveClass('req-card-me')
-    expect(head).toHaveTextContent(/6\s*12월 일/)
-    expect(head).toHaveTextContent('06:00 – 08:00')
-    expect(head).toHaveTextContent('손기정체육공원')
+    // 보조 줄의 날짜는 한국 시간이다. 머리는 링크가 아니라서 모집글로 돌아가지 않는다.
+    expect(first).toHaveTextContent('12월 6일 (일) 06:00 – 08:00 · 손기정체육공원')
+    expect(within(first).queryByRole('link')).not.toBeInTheDocument()
     // 노쇼가 있는 팀은 숫자가 경고색이다.
-    const noShows = within(first).getAllByText(/^[0-9]$/)
-    expect(noShows.some((node) => node.classList.contains('stat-danger') && node.textContent === '2')).toBe(true)
-    expect(noShows.filter((node) => node.classList.contains('stat-danger'))).toHaveLength(1)
+    const noShows = first.querySelectorAll('.stat-danger')
+    expect(noShows).toHaveLength(1)
+    expect(noShows[0]).toHaveTextContent('2')
 
-    expect(within(second).getByText('수락하면 경기가 확정돼요.')).toBeInTheDocument()
+    expect(within(second).queryByText(/확정돼요/)).not.toBeInTheDocument()
     expect(within(second).getByRole('button', { name: '새싹FC' })).toBeInTheDocument()
+    expect(within(second).getByRole('button', { name: '수락' })).toBeInTheDocument()
+  })
+
+  it('한 팀만 신청하면 제목에 이름을 쓰고, 이름 끝 받침에 맞게 조사를 붙인다', async () => {
+    loginAs([makeMyTeam()])
+    server.use(
+      received(20, [
+        makeRequest({ id: 1, post: ourPost({ id: 1 }), applicant: applicant(30, '천둥'), message: '한 판 붙어요' }),
+        makeRequest({ id: 2, post: ourPost({ id: 2, matchAt: '2026-12-12T05:00:00Z' }), applicant: applicant(31, '야간FC') }),
+      ]),
+    )
+
+    renderRoute('/requests')
+
+    const [first, second] = await screen.findAllByRole('region')
+    expect(within(first).getByRole('heading')).toHaveTextContent('천둥이 경기를 신청했어요')
+    expect(within(second).getByRole('heading')).toHaveTextContent('야간FC가 경기를 신청했어요')
+    // 경기 정보는 제목 아래 한 줄로, 신청한 팀과 메시지는 줄로 보인다.
+    expect(first).toHaveTextContent('12월 6일 (일) 06:00 – 08:00 · 손기정체육공원')
+    expect(first).toHaveTextContent('상급 · 매너 4.2')
+    expect(first).not.toHaveTextContent('노쇼')
+    expect(within(first).getByText('한 판 붙어요')).toBeInTheDocument()
+    expect(within(first).getByRole('button', { name: '수락' })).toBeInTheDocument()
+    expect(within(first).getByRole('button', { name: '거절' })).toBeInTheDocument()
   })
 
   it('평가가 없는 팀은 평가 없음으로 보인다', async () => {
@@ -166,7 +186,7 @@ describe('받은 신청', () => {
 
     renderRoute('/requests')
 
-    await screen.findByRole('region', { name: '새벽FC vs 상대 고르는 중' })
+    await screen.findByRole('region')
     expect(screen.getAllByRole('region')).toHaveLength(1)
     expect(screen.getByText('대기FC')).toBeInTheDocument()
     expect(screen.queryByText('확정FC')).not.toBeInTheDocument()
@@ -221,6 +241,9 @@ describe('받은 신청', () => {
     await userEvent.click(await screen.findByRole('button', { name: '수락' }))
     const sheet = screen.getByRole('alertdialog', { name: '천둥FC의 신청을 수락할까요?' })
     expect(sheet).toHaveAccessibleDescription('경기가 확정되고 다른 신청은 거절돼요.')
+    // 어떤 경기에 대한 수락인지 일시와 구장을 한 번 더 보여 준다.
+    expect(sheet).toHaveTextContent('12월 6일 (일) 06:00 – 08:00')
+    expect(sheet).toHaveTextContent('손기정체육공원')
     await userEvent.click(within(sheet).getByRole('button', { name: '수락' }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/games/9'))
@@ -353,14 +376,15 @@ describe('보낸 신청', () => {
     const cards = await screen.findAllByRole('region')
     expect(cards).toHaveLength(1)
     const pending = cards[0]
-    expect(within(pending).getByText('번개FC의 답을 기다리고 있어요.')).toBeInTheDocument()
+    expect(within(pending).getByRole('heading')).toHaveTextContent('번개FC의 답을 기다리고 있어요')
     expect(within(pending).getByText('잘 부탁드려요')).toBeInTheDocument()
-    expect(within(pending).getByRole('button', { name: /주최 팀 번개FC 보기/ })).toBeInTheDocument()
-    expect(within(pending).getByText('새벽FC')).toHaveClass('req-card-me')
-    const accepted = screen.getByRole('link', { name: /수락됨/ })
+    expect(within(pending).getByRole('button', { name: '번개FC' })).toBeInTheDocument()
+    expect(within(pending).getByText('새벽FC')).toBeInTheDocument()
+    const accepted = screen.getByRole('link', { name: /수락했어요/ })
     expect(accepted).toHaveAttribute('href', '/games/9')
-    expect(accepted).toHaveTextContent('천둥FC')
-    const rejected = screen.getByRole('link', { name: /거절됨/ })
+    expect(accepted).toHaveTextContent('천둥FC가 수락했어요')
+    expect(accepted).toHaveTextContent('경기 보기')
+    const rejected = screen.getByRole('link', { name: /거절됐어요/ })
     expect(rejected).toHaveAttribute('href', '/posts/3')
     expect(accepted.compareDocumentPosition(rejected) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // 대기 중인 신청만 취소할 수 있다.
@@ -414,8 +438,8 @@ describe('보낸 신청', () => {
     renderRoute('/requests')
     await openSent()
 
-    expect(await screen.findByRole('link', { name: /거절됨/ })).toHaveTextContent('천둥FC')
-    expect(screen.getAllByRole('link', { name: /거절됨|수락됨/ })).toHaveLength(1)
+    expect(await screen.findByRole('link', { name: /거절됐어요/ })).toHaveTextContent('천둥FC에서 거절됐어요')
+    expect(screen.getAllByRole('link', { name: /거절됐어요|수락했어요/ })).toHaveLength(1)
     expect(screen.queryByText('취소함')).not.toBeInTheDocument()
   })
 
@@ -448,7 +472,7 @@ describe('보낸 신청', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('신청을 불러오지 못했어요')
     await userEvent.click(screen.getByRole('button', { name: '다시 시도' }))
 
-    expect(await screen.findByText('번개FC의 답을 기다리고 있어요.')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /번개FC\s?의 답을 기다리고 있어요/ })).toBeInTheDocument()
   })
 
   it('한 번에 받는 건수를 넘으면 최근 건만 보인다고 알려 준다', async () => {
@@ -478,15 +502,41 @@ describe('팀이 여러 개일 때', () => {
     )
     renderRoute('/requests')
 
-    expect(await screen.findByRole('region', { name: '새벽FC vs 상대 고르는 중' })).toBeInTheDocument()
-    expect(await screen.findByRole('region', { name: '야간FC vs 상대 고르는 중' })).toBeInTheDocument()
-    expect(screen.getByText('천둥FC')).toBeInTheDocument()
-    expect(screen.getByText('새싹FC')).toBeInTheDocument()
+    expect(await screen.findByText('천둥FC')).toBeInTheDocument()
+    expect(await screen.findByText('새싹FC')).toBeInTheDocument()
+    expect(screen.getAllByRole('region')).toHaveLength(2)
     expect(screen.queryByRole('group', { name: '팀 선택' })).not.toBeInTheDocument()
     // 운영진 팀의 카드에는 안내만 있고 버튼이 없다. 팀장 팀의 카드에는 수락이 있다.
     expect(screen.getAllByRole('button', { name: '수락' })).toHaveLength(1)
     // 탭의 숫자는 모든 팀의 합계이다.
     expect(screen.getByRole('tab', { name: '받은 신청, 답하지 않은 신청 2건' })).toBeInTheDocument()
+  })
+
+  it('드롭다운으로 한 팀의 신청만 골라 볼 수 있고 보낸 신청 탭에도 이어진다', async () => {
+    twoTeams()
+    server.use(
+      received(20, [makeRequest({ post: ourPost(), applicant: applicant(30, '천둥FC') })]),
+      received(21, [makeRequest({ id: 600, post: nightPost(), applicant: applicant(40, '새싹FC') })]),
+      sent(20, [makeRequest({ id: 700 })]),
+      sent(21, [makeRequest({ id: 701, applicant: applicant(21, '야간FC') })]),
+    )
+    renderRoute('/requests')
+    await screen.findByText('천둥FC')
+    await screen.findByText('새싹FC')
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '팀 선택' }), '야간FC')
+
+    expect(screen.queryByText('천둥FC')).not.toBeInTheDocument()
+    expect(screen.getByText('새싹FC')).toBeInTheDocument()
+    // 탭의 숫자는 고른 팀과 관계없이 모든 팀의 합계이다.
+    expect(screen.getByRole('tab', { name: '받은 신청, 답하지 않은 신청 2건' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('tab', { name: '보낸 신청' }))
+    expect(await screen.findAllByRole('heading', { name: /의 답을 기다리고 있어요/ })).toHaveLength(1)
+    expect(within(screen.getByRole('tabpanel')).getByText('야간FC')).toBeInTheDocument()
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '팀 선택' }), '전체 팀')
+    expect(await screen.findAllByRole('heading', { name: /의 답을 기다리고 있어요/ })).toHaveLength(2)
   })
 
   it('한 팀의 신청을 불러오지 못해도 다른 팀의 카드는 보인다', async () => {
@@ -510,7 +560,7 @@ describe('팀이 여러 개일 때', () => {
     renderRoute('/requests')
 
     await screen.findByRole('heading', { name: '답할 신청이 없어요' })
-    expect(screen.queryByRole('group', { name: '팀 선택' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: '팀 선택' })).not.toBeInTheDocument()
   })
 })
 

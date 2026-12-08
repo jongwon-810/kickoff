@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -130,6 +130,62 @@ describe('경기 화면', () => {
     expect(screen.getByText(/새 스코어를 제안해 주세요/)).toBeInTheDocument()
   })
 
+  it('결과 대기와 예정 카드는 왼쪽에 날짜와 시각을 보이고 해야 할 일을 문장으로 쓴다', async () => {
+    vi.setSystemTime(new Date('2026-12-10T05:00:00Z'))
+    loginAs([makeMyTeam()])
+    server.use(
+      teamGames(20, [
+        makeGame({ id: 702 }),
+        makeGame({ id: 703, matchAt: '2026-12-20T01:00:00Z', endAt: '2026-12-20T03:00:00Z' }),
+      ]),
+    )
+
+    renderRoute('/games')
+
+    const awaiting = await screen.findByRole('link', { name: /스코어 입력 대기/ })
+    expect(within(awaiting).getByText('번개FC전 결과를 알려 주세요')).toBeInTheDocument()
+    expect(within(awaiting).getByText('손기정체육공원')).toBeInTheDocument()
+    // 날짜 열은 장식이라 접근성 이름에는 들어가지 않고, 시각은 읽는 글로 따로 있다.
+    expect(within(awaiting).getByText(/12\/10 목 10:00 – 12:00/)).toHaveClass('sr-only')
+    const upcoming = screen.getByRole('link', { name: /12\/20 일 10:00/ })
+    expect(upcoming).toHaveTextContent('번개FC와 경기가 있어요')
+    expect(upcoming).toHaveTextContent('12/20 일')
+    expect(upcoming).toHaveTextContent('10:00')
+  })
+
+  it('스코어 제안 상태에 따라 결과 대기 카드의 문장이 다르고, 이의 제기는 윤곽선 버튼이다', async () => {
+    vi.setSystemTime(new Date('2026-12-10T05:00:00Z'))
+    loginAs([makeMyTeam()])
+    server.use(
+      teamGames(20, [
+        makeGame({ id: 704, resultStatus: 'PROPOSED' }),
+        makeGame({ id: 705, resultStatus: 'DISPUTED', matchAt: '2026-12-10T01:30:00Z' }),
+      ]),
+    )
+
+    renderRoute('/games')
+
+    expect(await screen.findByText('번개FC전 스코어가 제안됐어요')).toBeInTheDocument()
+    expect(screen.getByText('번개FC전 스코어에 이의가 제기됐어요')).toBeInTheDocument()
+    expect(screen.getByText('새 스코어 제안하기')).toHaveClass('outline')
+    expect(screen.getByText('스코어 확인하기')).not.toHaveClass('outline')
+  })
+
+  it('예정 경기의 D-day는 7일 안이면 강조하고 그보다 멀면 회색이다', async () => {
+    loginAs([makeMyTeam()])
+    server.use(
+      teamGames(20, [
+        makeGame({ id: 701 }),
+        makeGame({ id: 703, matchAt: '2026-12-20T01:00:00Z', endAt: '2026-12-20T03:00:00Z' }),
+      ]),
+    )
+
+    renderRoute('/games')
+
+    expect(await screen.findByText('D-2')).toHaveClass('soon')
+    expect(screen.getByText('D-12')).not.toHaveClass('soon')
+  })
+
   it('지난 경기 탭은 우리 팀 기준 승무패와 스코어를 보여 주고 취소된 경기도 보인다', async () => {
     loginAs([makeMyTeam()])
     // 번개FC(홈) 2 : 1 새벽FC(원정). 우리는 새벽FC라서 1 : 2로 졌다.
@@ -195,11 +251,45 @@ describe('경기 화면', () => {
     const links = within(section).getAllByRole('link')
     // 노을FC의 경기가 하루 빠르다. 노을FC가 홈이므로 상대는 원정 팀(새벽FC)이다.
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/games/707', '/games/706'])
-    expect(within(links[0]).getByText('vs 새벽FC')).toBeInTheDocument()
+    expect(within(links[0]).getByText('새벽FC와 경기가 있어요')).toBeInTheDocument()
     // 팀이 둘 이상이면 카드에 우리 팀 이름이 붙는다.
     expect(within(links[0]).getByText('노을FC')).toBeInTheDocument()
     expect(within(links[1]).getByText('새벽FC')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '노을FC' })).not.toBeInTheDocument()
+  })
+
+  it('드롭다운으로 한 팀의 경기만 골라 볼 수 있고 팀이 하나면 드롭다운이 없다', async () => {
+    loginAs([makeMyTeam(), makeMyTeam({ id: 30, name: '노을FC', role: 'MEMBER' })])
+    server.use(
+      teamGames(20, [makeGame({ id: 706 })]),
+      teamGames(30, [
+        makeGame({ id: 707, matchAt: '2026-12-09T01:00:00Z', endAt: '2026-12-09T03:00:00Z', home: { ...makeGame().home, id: 30, name: '노을FC' } }),
+      ]),
+    )
+
+    renderRoute('/games')
+    const section = await screen.findByRole('region', { name: '예정' })
+    await waitFor(() => expect(within(section).getAllByRole('link')).toHaveLength(2))
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '팀 선택' }), '노을FC')
+
+    const links = within(await screen.findByRole('region', { name: '예정' })).getAllByRole('link')
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/games/707'])
+    // 한 팀만 보면 카드에 팀 이름 표시는 필요 없다.
+    expect(within(links[0]).queryByText('노을FC')).not.toBeInTheDocument()
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '팀 선택' }), '전체 팀')
+    expect(within(await screen.findByRole('region', { name: '예정' })).getAllByRole('link')).toHaveLength(2)
+  })
+
+  it('팀이 하나면 팀 드롭다운이 없다', async () => {
+    loginAs([makeMyTeam()])
+    server.use(teamGames(20, [makeGame({ id: 706 })]))
+
+    renderRoute('/games')
+
+    await screen.findByRole('region', { name: '예정' })
+    expect(screen.queryByRole('combobox', { name: '팀 선택' })).not.toBeInTheDocument()
   })
 
   it('한 팀의 경기를 불러오지 못해도 나머지 팀의 경기는 보이고 다시 시도할 수 있다', async () => {

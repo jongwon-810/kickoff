@@ -43,6 +43,35 @@ describe('확인 패널', () => {
     expect(onConfirm).not.toHaveBeenCalled()
   })
 
+  it('가운데 팝업이라 뒤 화면을 어둡게 하고, 바깥을 누르면 취소한다', async () => {
+    const { onCancel, onConfirm } = setup()
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveAttribute('aria-modal', 'true')
+
+    await userEvent.click(dialog)
+    expect(onCancel).not.toHaveBeenCalled()
+    await userEvent.click(dialog.parentElement!)
+
+    expect(dialog.parentElement).toHaveClass('sheet-backdrop')
+    expect(onCancel).toHaveBeenCalledOnce()
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
+
+  it('요청 중에는 바깥을 눌러도 닫지 않는다', async () => {
+    const { onCancel } = setup({ busy: true })
+
+    await userEvent.click(screen.getByRole('alertdialog').parentElement!)
+
+    expect(onCancel).not.toHaveBeenCalled()
+  })
+
+  it('확인할 내용(summary)은 설명과 별개의 상자에 보인다', () => {
+    setup({ summary: '12월 13일 (일) 17:00' })
+
+    expect(screen.getByText('12월 13일 (일) 17:00')).toHaveClass('confirm-summary')
+    expect(screen.getByRole('alertdialog')).toHaveAccessibleDescription('되돌릴 수 없어요.')
+  })
+
   it('확인을 누르면 확인한다', async () => {
     const { onConfirm } = setup()
 

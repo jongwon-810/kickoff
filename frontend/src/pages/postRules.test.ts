@@ -15,7 +15,9 @@ import {
   FEE_LABELS,
   formatDuration,
   formatMannerScore,
+  formatMatchParts,
   formatMatchRange,
+  formatMatchWhen,
   formatMatchTime,
   kstDays,
   fromKstInputs,
@@ -261,5 +263,18 @@ describe('우리 팀 글 목록 규칙', () => {
       urgent: false,
     })
     expect(receivedSummary({ status: 'CLOSED', requestCount: 2, pendingCount: 0 }).state).toBe('경기 확정')
+  })
+})
+
+describe('카드의 날짜 표기', () => {
+  it('날짜 열은 "12/6 일"과 "06:00" 두 줄이다(한국 시간)', () => {
+    expect(formatMatchParts('2026-12-05T21:00:00Z')).toEqual({ date: '12/6 일', time: '06:00' })
+    expect(formatMatchParts('2026-12-10T01:00:00Z')).toEqual({ date: '12/10 목', time: '10:00' })
+  })
+
+  it('"12월 6일 (일) 06:00"이고, 진행 시간을 주면 끝 시각이 붙는다', () => {
+    expect(formatMatchWhen('2026-12-05T21:00:00Z')).toBe('12월 6일 (일) 06:00')
+    expect(formatMatchWhen('2026-12-05T21:00:00Z', 120)).toBe('12월 6일 (일) 06:00 – 08:00')
+    expect(formatMatchWhen('2026-12-06T14:00:00Z', 150)).toBe('12월 6일 (일) 23:00 – 01:30')
   })
 })

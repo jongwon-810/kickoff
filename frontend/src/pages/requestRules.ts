@@ -66,6 +66,15 @@ export function sortSent(requests: MatchRequest[]): MatchRequest[] {
     )
 }
 
+/** 신청한 지 얼마나 됐는지. "방금", "3분 전", "2시간 전", "4일 전". */
+export function agoLabel(iso: string, now: Date): string {
+  const minutes = Math.floor((now.getTime() - Date.parse(iso)) / 60000)
+  if (minutes < 1) return '방금'
+  if (minutes < 60) return `${minutes}분 전`
+  const hours = Math.floor(minutes / 60)
+  return hours < 24 ? `${hours}시간 전` : `${Math.floor(hours / 24)}일 전`
+}
+
 /** 아직 답하지 않은(대기 중인) 신청의 수. */
 export function pendingCount(requests: MatchRequest[]): number {
   return requests.filter((request) => request.status === 'PENDING').length
