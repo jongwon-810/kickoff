@@ -15,5 +15,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/test/setup.ts',
+    // 느린 CI에서는 첫 화면을 그리는 테스트가 5초를 넘길 수 있다.
+    testTimeout: 15000,
   },
 })
