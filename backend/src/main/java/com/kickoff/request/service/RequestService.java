@@ -14,11 +14,15 @@ import com.kickoff.request.repository.MatchRequestRepository;
 import com.kickoff.team.domain.TeamRole;
 import com.kickoff.team.repository.TeamMemberRepository;
 import com.kickoff.team.repository.TeamRepository;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.hibernate.Hibernate;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -41,14 +45,16 @@ public class RequestService {
     private final TeamRepository teams;
     private final TeamMemberRepository teamMembers;
     private final GameRepository games;
+    private final Clock clock;
 
     public RequestService(MatchRequestRepository requests, MatchPostRepository posts, TeamRepository teams,
-            TeamMemberRepository teamMembers, GameRepository games) {
+            TeamMemberRepository teamMembers, GameRepository games, Clock clock) {
         this.requests = requests;
         this.posts = posts;
         this.teams = teams;
         this.teamMembers = teamMembers;
         this.games = games;
+        this.clock = clock;
     }
 
     /**
@@ -141,10 +147,10 @@ public class RequestService {
 
     /** 주최 팀의 팀장·운영진이 글의 신청을 최신순으로 본다. 없는 글 404, 권한 없음 403. */
     @Transactional(readOnly = true)
-    public List<MatchRequest> listForPost(long memberId, long postId) {
+    public List<RequestView> listForPost(long memberId, long postId) {
         var post = posts.findById(postId).orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
         requireManager(memberId, post.getHostTeam().getId());
-        return requests.findAllByPostIdWithTeams(postId);
+        return withGameIds(requests.findAllByPostIdWithTeams(postId));
     }
 
     /**
@@ -152,34 +158,57 @@ public class RequestService {
      * 신청이 없으면 빈 목록이다. 없는 글만 404이다.
      */
     @Transactional(readOnly = true)
-    public List<MatchRequest> listMineForPost(long memberId, long postId) {
+    public List<RequestView> listMineForPost(long memberId, long postId) {
         if (!posts.existsById(postId)) {
             throw new BusinessException(ErrorCode.NOT_FOUND);
         }
-        return requests.findAllByPostIdAndManagerMemberId(postId, memberId, MANAGER_ROLES);
+        return withGameIds(requests.findAllByPostIdAndManagerMemberId(postId, memberId, MANAGER_ROLES));
     }
 
-    /** 팀의 팀장·운영진이 그 팀이 보낸 신청을 최신순으로 본다. 페이지 값이 올바르지 않으면 INVALID_INPUT이다. */
+    /**
+     * 팀의 팀장·운영진이 그 팀이 보낸 신청 중 아직 시작하지 않은 글의 것을 최신순으로 본다.
+     * 페이지 값이 올바르지 않으면 INVALID_INPUT이다.
+     */
     @Transactional(readOnly = true)
-    public Page<MatchRequest> listForTeam(long memberId, long teamId, int page, int size) {
+    public Page<RequestView> listForTeam(long memberId, long teamId, int page, int size) {
         requireManager(memberId, teamId);
         if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
-        return requests.findPageByApplicantTeamId(teamId, PageRequest.of(page, size));
+        return withGameIds(requests.findPageByApplicantTeamId(teamId, Instant.now(clock), PageRequest.of(page, size)));
     }
 
     /**
      * 주최 팀의 팀장·운영진이 그 팀의 글들에 온 신청을 한 번에 본다(대기 중 먼저, 그다음 최신순).
-     * 한 글씩 열지 않고도 처리할 신청을 모아 보는 용도다. 페이지 값이 올바르지 않으면 INVALID_INPUT이다.
+     * 한 글씩 열지 않고도 처리할 신청을 모아 보는 용도이고, 이미 시작한 글의 신청은 뺀다. 페이지 값이 올바르지 않으면 INVALID_INPUT이다.
      */
     @Transactional(readOnly = true)
-    public Page<MatchRequest> listReceivedForTeam(long memberId, long teamId, int page, int size) {
+    public Page<RequestView> listReceivedForTeam(long memberId, long teamId, int page, int size) {
         requireManager(memberId, teamId);
         if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
-        return requests.findPageReceivedByHostTeamId(teamId, PageRequest.of(page, size));
+        return withGameIds(
+                requests.findPageReceivedByHostTeamId(teamId, Instant.now(clock), PageRequest.of(page, size)));
+    }
+
+    /**
+     * 수락된 신청의 경기 id를 글 id 묶음으로 한 번에 읽어 붙인다(카드마다 쿼리를 내지 않는다).
+     * 수락된 신청이 없으면 쿼리를 내지 않는다.
+     */
+    private List<RequestView> withGameIds(List<MatchRequest> list) {
+        var acceptedPostIds = list.stream().filter(r -> r.getStatus() == RequestStatus.ACCEPTED)
+                .map(r -> r.getPost().getId()).distinct().toList();
+        Map<Long, Long> gameIds = acceptedPostIds.isEmpty() ? Map.of()
+                : games.findIdsByPostIds(acceptedPostIds).stream()
+                        .collect(Collectors.toMap(GameRepository.PostGame::getPostId, GameRepository.PostGame::getGameId));
+        return list.stream()
+                .map(r -> new RequestView(r, r.getStatus() == RequestStatus.ACCEPTED ? gameIds.get(r.getPost().getId()) : null))
+                .toList();
+    }
+
+    private Page<RequestView> withGameIds(Page<MatchRequest> page) {
+        return new PageImpl<>(withGameIds(page.getContent()), page.getPageable(), page.getTotalElements());
     }
 
     /**

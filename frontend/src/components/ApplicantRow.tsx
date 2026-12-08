@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useAcceptRequest, useRejectRequest, type MatchRequest } from '../api/request'
-import { formatMannerScore, formatMatchTime } from '../pages/postRules'
+import { formatMannerScore } from '../pages/postRules'
 import { STATUS_LABELS } from '../pages/requestRules'
 import { SKILL_LABELS } from '../pages/teamRules'
 import { AcceptedNote } from './AcceptedNote'
@@ -28,32 +28,43 @@ export function ApplicantRow({ request, canDecide }: { request: MatchRequest; ca
 
   return (
     <li className="applicant">
-      <div className="applicant-head">
-        <Link to={`/teams/${applicant.id}`} className="team-link">
-          {applicant.name}
-        </Link>
-        {request.status !== 'PENDING' && (
-          <span className={`request-status status-${request.status.toLowerCase()}`}>
-            {STATUS_LABELS[request.status]}
+      <div className="applicant-top">
+        <div className="applicant-id">
+          <Link to={`/teams/${applicant.id}`} className="team-link applicant-name">
+            {applicant.name}
+            <span aria-hidden="true"> ›</span>
+          </Link>
+          <p className="team-meta">
+            {SKILL_LABELS[applicant.skillLevel]} / {applicant.region}
+          </p>
+        </div>
+        <div className="applicant-stats">
+          <span className="stat">
+            <span className="stat-label">매너</span>
+            <strong className="stat-value">{formatMannerScore(applicant.mannerScore)}</strong>
           </span>
-        )}
+          <span className="stat">
+            <span className="stat-label">노쇼</span>
+            <strong className={applicant.noShowCount >= 1 ? 'stat-value stat-danger' : 'stat-value'}>
+              {applicant.noShowCount}
+            </strong>
+          </span>
+        </div>
       </div>
-      <p className="team-meta">
-        {applicant.region} · {SKILL_LABELS[applicant.skillLevel]}
-      </p>
-      <p className="team-meta">
-        매너 {formatMannerScore(applicant.mannerScore)} · 노쇼 {applicant.noShowCount}
-      </p>
-      {request.message && <p className="info-note">{request.message}</p>}
-      <p className="hint">{formatMatchTime(request.createdAt)} 신청</p>
-      {request.status === 'ACCEPTED' && <AcceptedNote />}
+      {request.status !== 'PENDING' && (
+        <span className={`request-status status-${request.status.toLowerCase()}`}>
+          {STATUS_LABELS[request.status]}
+        </span>
+      )}
+      {request.message && <p className="applicant-message">{request.message}</p>}
+      {request.status === 'ACCEPTED' && <AcceptedNote gameId={request.gameId} />}
 
       {canDecide && request.status === 'PENDING' && deciding === null && (
         <div className="applicant-actions">
-          <button type="button" className="secondary" onClick={() => decide('reject')}>
+          <button type="button" className="secondary small" onClick={() => decide('reject')}>
             거절
           </button>
-          <button type="button" onClick={() => decide('accept')}>
+          <button type="button" className="primary small" onClick={() => decide('accept')}>
             수락
           </button>
         </div>
@@ -82,6 +93,7 @@ export function ApplicantRow({ request, canDecide }: { request: MatchRequest; ca
         <ConfirmPanel
           title={`${applicant.name}의 신청을 거절할까요?`}
           confirmLabel="거절"
+          tone="neutral"
           busy={reject.isPending}
           error={reject.error}
           onConfirm={() => reject.mutate(request.id, { onSuccess: () => setDeciding(null) })}

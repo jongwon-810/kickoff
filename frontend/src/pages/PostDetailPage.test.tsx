@@ -522,7 +522,7 @@ describe("모집글 상세 - 신청하기", () => {
       await screen.findByRole("button", { name: "신청 취소" }),
     );
     const panel = screen.getByRole("alertdialog", {
-      name: "신청을 취소할까요?",
+      name: "번개FC에 보낸 신청을 취소할까요?",
     });
     await userEvent.click(
       within(panel).getByRole("button", { name: "신청 취소" }),
@@ -651,8 +651,9 @@ describe("모집글 상세 - 받은 신청", () => {
       "href",
       "/teams/20",
     );
-    expect(screen.getByText("서울 강남구 · 상급")).toBeInTheDocument();
-    expect(screen.getByText("매너 4.2 · 노쇼 0")).toBeInTheDocument();
+    expect(screen.getByText("상급 / 서울 강남구")).toBeInTheDocument();
+    expect(screen.getByText("매너").nextElementSibling).toHaveTextContent("4.2");
+    expect(screen.getByText("노쇼").nextElementSibling).toHaveTextContent("0");
     expect(screen.getByText("잘 부탁드려요")).toBeInTheDocument();
     // 대기 중인 신청은 상태 이름 대신 수락·거절 버튼이 보인다.
     expect(screen.getByRole("button", { name: "수락" })).toBeInTheDocument();

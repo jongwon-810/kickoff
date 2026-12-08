@@ -23,7 +23,7 @@ export function PostRequests({ post }: { post: Post }) {
 
   const requests = query.data.filter((request) => request.status !== 'CANCELED')
   return (
-    <section className="team-section" aria-labelledby="received-title">
+    <section className="team-section req-box" aria-labelledby="received-title">
       <h2 id="received-title">받은 신청 {requests.length}건</h2>
       {requests.length === 0 ? (
         <p>{open ? '아직 신청한 팀이 없어요.' : '받은 신청이 없었어요.'}</p>

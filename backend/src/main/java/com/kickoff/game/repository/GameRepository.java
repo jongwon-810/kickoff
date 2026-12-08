@@ -15,6 +15,17 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface GameRepository extends JpaRepository<Game, Long> {
 
+    /** 글과 그 글의 경기 id. 글 하나에 경기는 많아야 하나다(game.post_id는 unique). */
+    interface PostGame {
+        Long getPostId();
+
+        Long getGameId();
+    }
+
+    /** 글 id 묶음에 대한 경기 id를 한 번에 읽는다. 경기가 없는 글은 결과에 없다. */
+    @Query("select g.post.id as postId, g.id as gameId from Game g where g.post.id in :postIds")
+    List<PostGame> findIdsByPostIds(Collection<Long> postIds);
+
     /** 한 팀의 승·무·패. 결과가 없으면 모두 0이다. */
     interface TeamRecord {
         long getWins();

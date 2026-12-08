@@ -7,8 +7,8 @@ type Props = {
   error?: Error | null
   onConfirm: () => void
   onCancel: () => void
-  /** 확인 버튼의 모양. 되돌릴 수 없는 동작은 danger(기본), 되돌릴 필요가 없는 동작은 primary. */
-  tone?: 'danger' | 'primary'
+  /** 확인 버튼의 모양. 되돌릴 수 없는 동작은 danger(기본), 앞으로 나아가는 동작은 primary(노랑), 되돌려도 되는 동작은 neutral(진한 색). */
+  tone?: 'danger' | 'primary' | 'neutral'
   children?: ReactNode
 }
 
@@ -56,7 +56,7 @@ export function ConfirmPanel({
         <button type="button" className="secondary" ref={cancelRef} onClick={onCancel}>
           취소
         </button>
-        <button type="button" className={tone === 'danger' ? 'danger' : undefined} disabled={busy} onClick={onConfirm}>
+        <button type="button" className={tone === 'primary' ? 'primary' : tone === 'neutral' ? 'neutral' : 'danger'} disabled={busy} onClick={onConfirm}>
           {confirmLabel}
         </button>
       </div>
