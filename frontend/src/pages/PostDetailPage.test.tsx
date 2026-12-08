@@ -703,7 +703,7 @@ describe("모집글 상세 - 받은 신청", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "번개FC vs 새벽FC",
+        name: "경기 상세",
       }),
     ).toBeInTheDocument();
   });

@@ -56,10 +56,11 @@ describe("경기 상세", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "번개FC vs 새벽FC",
+        name: "경기 상세",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/12\/10 목 10:00/)).toBeInTheDocument();
+    // 일시는 스코어보드와 경기 정보 두 곳에 나온다.
+    expect(screen.getAllByText(/12\/10 목 10:00/)).toHaveLength(2);
     expect(screen.getByText("손기정체육공원")).toBeInTheDocument();
     expect(screen.getByText("서울특별시 중구 청파로 456")).toBeInTheDocument();
     expect(screen.getByTestId("map")).toHaveAttribute(
@@ -100,7 +101,7 @@ describe("경기 상세", () => {
 
     renderRoute("/games/700");
 
-    await screen.findByRole("heading", { level: 1, name: "번개FC vs 새벽FC" });
+    await screen.findByRole("heading", { level: 1, name: "경기 상세" });
     expect(
       screen.queryByRole("region", { name: "상대 연락처" }),
     ).not.toBeInTheDocument();
@@ -135,7 +136,7 @@ describe("경기 상세", () => {
     renderRoute("/games/700");
 
     expect(await screen.findByText("경기가 끝났어요.")).toBeInTheDocument();
-    expect(screen.getByText("2 : 1")).toBeInTheDocument();
+    expect(screen.getByText("1 : 2")).toBeInTheDocument();
   });
 
   it("끝났지만 결과가 없는 경기는 스코어를 입력해 달라고 알린다", async () => {
@@ -205,7 +206,7 @@ describe("경기 취소", () => {
 
     loginWith(makeGameDetail());
     renderRoute("/games/700");
-    await screen.findByRole("heading", { level: 1, name: "번개FC vs 새벽FC" });
+    await screen.findByRole("heading", { level: 1, name: "경기 상세" });
     expect(
       screen.queryByRole("button", { name: "경기 취소" }),
     ).not.toBeInTheDocument();
@@ -360,7 +361,7 @@ describe("스코어", () => {
 
     loginWith(makeGameDetail());
     renderRoute("/games/700");
-    await screen.findByRole("heading", { level: 1, name: "번개FC vs 새벽FC" });
+    await screen.findByRole("heading", { level: 1, name: "경기 상세" });
     expect(screen.queryByLabelText("번개FC 점수")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "스코어 제안" }),
@@ -422,7 +423,7 @@ describe("스코어", () => {
       await screen.findByText(/상대 팀 확인을 기다려요/),
     ).toBeInTheDocument();
     expect(body).toEqual({ homeScore: 2, awayScore: 1 });
-    expect(screen.getByText("2 : 1")).toBeInTheDocument();
+    expect(screen.getByText("1 : 2")).toBeInTheDocument();
     expect(screen.getByText(/72시간/)).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "스코어 제안" }),
@@ -471,7 +472,7 @@ describe("스코어", () => {
     loginWith(proposed());
     renderRoute("/games/700");
 
-    expect(await screen.findByText("2 : 1")).toBeInTheDocument();
+    expect(await screen.findByText("1 : 2")).toBeInTheDocument();
     expect(screen.getByText(/상대 팀이 제안한 스코어예요/)).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "스코어 확인" }),
@@ -514,7 +515,7 @@ describe("스코어", () => {
 
     expect(await screen.findByText("경기가 끝났어요.")).toBeInTheDocument();
     expect(asked).toBe(true);
-    expect(screen.getByText("2 : 1")).toBeInTheDocument();
+    expect(screen.getByText("1 : 2")).toBeInTheDocument();
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
@@ -546,7 +547,7 @@ describe("스코어", () => {
     );
 
     expect(await screen.findByText(/이의가 제기된 스코어/)).toBeInTheDocument();
-    expect(screen.getByText("2 : 1")).toBeInTheDocument();
+    expect(screen.getByText("1 : 2")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "스코어 제안" }),
     ).toBeInTheDocument();
@@ -641,7 +642,7 @@ describe("평가", () => {
 
     loginWith(makeGameDetail());
     renderRoute("/games/700");
-    await screen.findByRole("heading", { level: 1, name: "번개FC vs 새벽FC" });
+    await screen.findByRole("heading", { level: 1, name: "경기 상세" });
     expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "평가 남기기" }),
@@ -807,7 +808,7 @@ describe("노쇼", () => {
 
     loginWith(makeGameDetail({ viewer: viewerOf() }));
     renderRoute("/games/700");
-    await screen.findByRole("heading", { level: 1, name: "번개FC vs 새벽FC" });
+    await screen.findByRole("heading", { level: 1, name: "경기 상세" });
     expect(
       screen.queryByRole("button", { name: "노쇼 신고" }),
     ).not.toBeInTheDocument();
@@ -992,7 +993,7 @@ describe("노쇼", () => {
     loginWith(makeGameDetail({ viewer: viewerOf() }));
     renderRoute("/games/700");
 
-    await screen.findByRole("heading", { level: 1, name: "번개FC vs 새벽FC" });
+    await screen.findByRole("heading", { level: 1, name: "경기 상세" });
     expect(screen.queryByText(/노쇼를 신고/)).not.toBeInTheDocument();
     expect(screen.queryByText(/노쇼 신고에/)).not.toBeInTheDocument();
   });

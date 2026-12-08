@@ -5,6 +5,7 @@ import { RequestGameCard } from '../components/RequestGameCard'
 import { ConfirmPanel } from '../components/ConfirmPanel'
 import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
+import { Skeleton, StateCard } from '../components/StateCard'
 import {
   REQUEST_PAGE_SIZE,
   useCancelRequest,
@@ -27,7 +28,7 @@ export function RequestsPage() {
   if (myTeams.isError) {
     body = <LoadError error={myTeams.error} onRetry={() => myTeams.refetch()} />
   } else if (!myTeams.data) {
-    body = <Skeleton />
+    body = <Skeleton label="신청을 불러오는 중" />
   } else {
     const teams = myTeams.data.filter(isManager)
     if (myTeams.data.length === 0) {
@@ -139,7 +140,7 @@ function ReceivedList({ teams, queries }: { teams: MyTeam[]; queries: TeamQuery[
   const groups = sortReceivedGroups(groupByPost(items.filter((request) => request.status === 'PENDING')))
 
   if (pending && groups.length === 0 && failed.length === 0) {
-    return <Skeleton />
+    return <Skeleton label="신청을 불러오는 중" />
   }
   return (
     <>
@@ -190,7 +191,7 @@ function SentList({ teams, queries }: { teams: MyTeam[]; queries: TeamQuery[] })
   const sent = sortSent(items)
 
   if (pending && sent.length === 0 && failed.length === 0) {
-    return <Skeleton />
+    return <Skeleton label="신청을 불러오는 중" />
   }
   return (
     <>
@@ -277,45 +278,5 @@ function ResultRow({ request }: { request: MatchRequest }) {
       <span className="result-row-state">{accepted ? '수락됨 · 이 경기 보기' : '거절됨'}</span>
       <span aria-hidden="true">›</span>
     </Link>
-  )
-}
-
-/** 비어 있거나 권한이 없을 때의 안내. picture면 빈 축구장 그림을 붙인다. */
-function StateCard({
-  title,
-  picture,
-  action,
-  children,
-}: {
-  title: string
-  picture?: boolean
-  action: ReactNode
-  children: ReactNode
-}) {
-  return (
-    <div className="state-card">
-      {picture && (
-        <svg className="state-picture" viewBox="0 0 120 80" aria-hidden="true">
-          <rect x="4" y="4" width="112" height="72" rx="8" fill="none" stroke="currentColor" strokeWidth="2" />
-          <line x1="60" y1="4" x2="60" y2="76" stroke="currentColor" strokeWidth="2" />
-          <circle cx="60" cy="40" r="12" fill="none" stroke="currentColor" strokeWidth="2" />
-          <rect x="4" y="26" width="16" height="28" fill="none" stroke="currentColor" strokeWidth="2" />
-          <rect x="100" y="26" width="16" height="28" fill="none" stroke="currentColor" strokeWidth="2" />
-        </svg>
-      )}
-      <h2 className="state-title">{title}</h2>
-      <p className="state-body">{children}</p>
-      {action}
-    </div>
-  )
-}
-
-/** 불러오는 동안 카드 모양 회색 뼈대. 깜빡임은 모션 줄이기 설정에서 멈춘다. */
-function Skeleton() {
-  return (
-    <div role="status" aria-label="신청을 불러오는 중" className="req-skeleton">
-      <div className="skeleton-card" />
-      <div className="skeleton-card" />
-    </div>
   )
 }
