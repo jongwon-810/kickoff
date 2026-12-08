@@ -13,9 +13,10 @@ import {
   isLateCancel,
   MANNER_SCORES,
   NO_SHOW_DISPUTE_HOURS,
+  myScoreText,
   REVIEW_DAYS,
   scoreError,
-  scoreText,
+  sides,
 } from "../pages/gameRules";
 import { ConfirmPanel } from "./ConfirmPanel";
 
@@ -48,49 +49,60 @@ export function GameActions({ game }: { game: GameDetail }) {
   );
 }
 
-/** 스코어 제안. 두 팀 점수를 숫자로 받아 보내고, 서버가 거절하면 입력을 남긴 채 문구를 보인다. */
+/**
+ * 스코어 제안. 두 팀 점수를 숫자로 받아 보내고, 서버가 거절하면 입력을 남긴 채 문구를 보인다.
+ * 우리 팀 입력칸이 먼저 오고, 보낼 때 홈·원정 점수로 바꾼다.
+ */
 function ProposeResult({ game }: { game: GameDetail }) {
   const propose = useProposeResult(game.id);
-  const [home, setHome] = useState("");
-  const [away, setAway] = useState("");
+  const { mine, opponent, mineIsHome } = sides(game, game.viewer.teamId);
+  const [mineScore, setMineScore] = useState("");
+  const [opponentScore, setOpponentScore] = useState("");
   const [invalid, setInvalid] = useState<string | null>(null);
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const problem = scoreError(home, away);
+    const problem = scoreError(mineScore, opponentScore);
     setInvalid(problem);
     if (problem) {
       return;
     }
     propose.reset();
-    propose.mutate({ homeScore: Number(home), awayScore: Number(away) });
+    propose.mutate(
+      mineIsHome
+        ? { homeScore: Number(mineScore), awayScore: Number(opponentScore) }
+        : { homeScore: Number(opponentScore), awayScore: Number(mineScore) },
+    );
   }
 
   const message = invalid ?? propose.error?.message;
   return (
     <form className="score-form" onSubmit={submit} noValidate>
       <p className="confirm-title">스코어를 입력해 주세요</p>
+      <p className="hint">경기가 끝났어요. 결과를 제안하면 상대 팀이 확인해요.</p>
       <div className="score-inputs">
         <label>
-          {`${game.home.name} 점수`}
+          {`${mine.name} 점수`}
           <input
             type="number"
             inputMode="numeric"
             min={0}
             max={99}
-            value={home}
-            onChange={(e) => setHome(e.target.value)}
+            placeholder="0"
+            value={mineScore}
+            onChange={(e) => setMineScore(e.target.value)}
           />
         </label>
         <label>
-          {`${game.away.name} 점수`}
+          {`${opponent.name} 점수`}
           <input
             type="number"
             inputMode="numeric"
             min={0}
             max={99}
-            value={away}
-            onChange={(e) => setAway(e.target.value)}
+            placeholder="0"
+            value={opponentScore}
+            onChange={(e) => setOpponentScore(e.target.value)}
           />
         </label>
       </div>
@@ -118,7 +130,7 @@ function ReviewResult({ game }: { game: GameDetail }) {
       <ConfirmPanel
         title="스코어를 확인할까요?"
         confirmLabel="스코어 확인"
-        tone="primary"
+        tone="neutral"
         busy={confirm.isPending}
         error={confirm.error}
         onConfirm={() =>
@@ -126,7 +138,7 @@ function ReviewResult({ game }: { game: GameDetail }) {
         }
         onCancel={() => setPanel(null)}
       >
-        {`${scoreText(game) ?? ""} 로 확정되고 더 이상 바꿀 수 없어요.`}
+        {`${myScoreText(game, game.viewer.teamId) ?? ""} 로 확정되고 더 이상 바꿀 수 없어요.`}
       </ConfirmPanel>
     );
   }
@@ -272,7 +284,7 @@ function DisputeNoShow({ game }: { game: GameDetail }) {
     <ConfirmPanel
       title="노쇼 신고에 반박할까요?"
       confirmLabel="반박하기"
-      tone="primary"
+      tone="neutral"
       busy={dispute.isPending}
       error={dispute.error}
       onConfirm={() =>
@@ -320,7 +332,7 @@ function WriteReview({ game }: { game: GameDetail }) {
         <ConfirmPanel
           title="평가를 남길까요?"
           confirmLabel="평가 남기기"
-          tone="primary"
+          tone="neutral"
           busy={review.isPending}
           error={review.error}
           onConfirm={() =>

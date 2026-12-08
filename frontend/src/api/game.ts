@@ -1,4 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { apiClient } from "./client";
 import { postKeys, type Post, type PostHost } from "./post";
 import type { Paged } from "./stadium";
@@ -86,21 +91,26 @@ export const gameKeys = {
   ],
 };
 
-/** 한 팀의 경기(팀원만 볼 수 있다). */
-export function useTeamGames(teamId: number, scope: GameScope) {
+/**
+ * 내 팀들의 경기(팀원만 볼 수 있다). 팀마다 요청 하나씩이라 한 팀이 실패해도 나머지는 그대로 보인다.
+ * 결과는 teamIds와 같은 순서다.
+ */
+export function useTeamsGames(teamIds: number[], scope: GameScope) {
   const userId = useSessionUserId();
-  return useQuery({
-    queryKey: gameKeys.forTeam(teamId, scope, userId),
-    queryFn: async ({ signal }) => {
-      const response = await apiClient.get<Paged<Game>>(
-        `/teams/${teamId}/games`,
-        {
-          params: { scope, size: GAME_PAGE_SIZE },
-          signal,
-        },
-      );
-      return response.data;
-    },
+  return useQueries({
+    queries: teamIds.map((teamId) => ({
+      queryKey: gameKeys.forTeam(teamId, scope, userId),
+      queryFn: async ({ signal }: { signal?: AbortSignal }) => {
+        const response = await apiClient.get<Paged<Game>>(
+          `/teams/${teamId}/games`,
+          {
+            params: { scope, size: GAME_PAGE_SIZE },
+            signal,
+          },
+        );
+        return response.data;
+      },
+    })),
   });
 }
 

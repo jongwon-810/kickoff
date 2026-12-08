@@ -225,7 +225,7 @@ describe('받은 신청', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/games/9'))
     expect(accepted).toBe(true)
-    expect(await screen.findByRole('heading', { level: 1, name: '번개FC vs 새벽FC' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: '경기 상세' })).toBeInTheDocument()
   })
 
   it('수락 확인에서 취소하면 아무것도 보내지 않고, Escape로도 닫힌다', async () => {
