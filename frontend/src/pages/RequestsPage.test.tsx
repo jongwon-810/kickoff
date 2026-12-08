@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MyTeam } from '../api/team'
 import { makeGameDetail } from '../test/gameFixtures'
 import { makePost } from '../test/postFixtures'
@@ -511,5 +511,54 @@ describe('팀이 여러 개일 때', () => {
 
     await screen.findByRole('heading', { name: '답할 신청이 없어요' })
     expect(screen.queryByRole('group', { name: '팀 선택' })).not.toBeInTheDocument()
+  })
+})
+
+describe('신청 화면 - 우리 팀 글에서 바로 오기', () => {
+  const scrollIntoView = vi.fn()
+
+  beforeEach(() => {
+    scrollIntoView.mockReset()
+    Element.prototype.scrollIntoView = scrollIntoView
+  })
+
+  afterEach(() => {
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+  })
+
+  const pendingFor = (postId: number) =>
+    makeRequest({ id: postId * 10, post: ourPost({ id: postId }), applicant: applicant(30 + postId, `상대${postId}FC`) })
+
+  it('?post=로 열면 받은 신청 탭에서 그 글의 카드로 스크롤한다', async () => {
+    loginAs([makeMyTeam()])
+    server.use(received(20, [pendingFor(6), pendingFor(7)]))
+
+    renderRoute('/requests?post=7')
+
+    expect(await screen.findByRole('tab', { name: /받은 신청/ })).toHaveAttribute('aria-selected', 'true')
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1))
+    const target = scrollIntoView.mock.contexts[0] as HTMLElement
+    expect(target.id).toBe('req-post-7')
+    expect(within(target).getByRole('link', { name: '상대7FC' })).toBeInTheDocument()
+  })
+
+  it('답할 신청이 없는 글이면 아무 일도 하지 않는다', async () => {
+    loginAs([makeMyTeam()])
+    server.use(received(20, [pendingFor(6)]))
+
+    renderRoute('/requests?post=99')
+
+    expect(await screen.findByRole('link', { name: '상대6FC' })).toBeInTheDocument()
+    expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+
+  it('?post= 없이 열면 스크롤하지 않는다', async () => {
+    loginAs([makeMyTeam()])
+    server.use(received(20, [pendingFor(6)]))
+
+    renderRoute('/requests')
+
+    expect(await screen.findByRole('link', { name: '상대6FC' })).toBeInTheDocument()
+    expect(scrollIntoView).not.toHaveBeenCalled()
   })
 })

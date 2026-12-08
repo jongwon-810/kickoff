@@ -1,16 +1,15 @@
-import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
-import { useDeletePost, usePost, type Post } from '../api/post'
+import { Link, useParams } from 'react-router'
+import { usePost, type Post } from '../api/post'
 import { ApiError } from '../api/error'
 import { BackHeader } from '../components/BackHeader'
-import { ConfirmPanel } from '../components/ConfirmPanel'
 import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
-import { PostApply } from '../components/PostApply'
-import { PostRequests } from '../components/PostRequests'
+import { ApplyBar } from '../components/ApplyBar'
+import { PostHero } from '../components/PostHero'
+import { PostHostCard } from '../components/PostHostCard'
+import { PostManageMenu } from '../components/PostManageMenu'
+import { ReceivedSummary } from '../components/ReceivedSummary'
 import { StadiumMap } from '../components/StadiumMap'
-import { FEE_LABELS, formatMannerScore, formatMatchRange } from './postRules'
-import { SKILL_LABELS } from './teamRules'
 
 export function PostDetailPage() {
   const { postId } = useParams()
@@ -48,94 +47,34 @@ function PostDetail({ id }: { id: number }) {
 }
 
 function PostBody({ post }: { post: Post }) {
-  const { host, stadium } = post
-  const open = post.status === 'OPEN'
+  const { stadium } = post
   return (
     <>
-      <BackHeader to="/" label="뒤로" />
-      <PageHeader title={host.name} />
+      <div className="detail-top">
+        <BackHeader to="/" label="뒤로" />
+        {post.canManage && post.status === 'OPEN' && <PostManageMenu post={post} />}
+      </div>
+      <PageHeader title="모집글" />
       <div className="page-body post-detail">
-        <p className="team-meta">
-          {host.region} · {SKILL_LABELS[host.skillLevel]}
-        </p>
-        <Link to={`/teams/${host.id}`} className="team-link">
-          팀 보기
-        </Link>
+        <PostHero post={post} />
+        <PostHostCard host={post.host} />
 
-        <section className="team-section" aria-labelledby="trust-title">
-          <h2 id="trust-title">팀 평판</h2>
-          <div className="trust-row">
-            <span className="trust-manner">{formatMannerScore(host.mannerScore)}</span>
-            {host.reviewCount > 0 && <span>평가 {host.reviewCount}건</span>}
-            <span>노쇼 {host.noShowCount}</span>
-            <span>당일 취소 {host.lateCancelCount}</span>
-          </div>
-        </section>
+        {post.note && (
+          <section className="team-section" aria-labelledby="note-title">
+            <h2 id="note-title">메모</h2>
+            <p className="info-note">{post.note}</p>
+          </section>
+        )}
 
-        <section className="team-section" aria-labelledby="match-title">
-          <h2 id="match-title">경기 정보</h2>
-          <dl className="info-list">
-            <dt>일시</dt>
-            <dd>{formatMatchRange(post.matchAt, post.durationMin)}</dd>
-            <dt>구장</dt>
-            <dd>
-              <span className="info-strong">{stadium.name}</span>
-              <span className="info-sub">{stadium.address}</span>
-            </dd>
-            <dt>방식</dt>
-            <dd>11:11</dd>
-            <dt>비용</dt>
-            <dd>{FEE_LABELS[post.feePolicy]}</dd>
-            {post.note && (
-              <>
-                <dt>메모</dt>
-                <dd className="info-note">{post.note}</dd>
-              </>
-            )}
-          </dl>
+        <section className="team-section" aria-labelledby="place-title">
+          <h2 id="place-title">구장 위치</h2>
           <StadiumMap origin={null} stadiums={[stadium]} selectedId={stadium.id} onSelect={() => {}} />
         </section>
 
-        {!open && <p role="status">모집이 마감됐어요.</p>}
-        <PostApply post={post} />
-        {post.canManage && <PostRequests post={post} />}
-        {open && post.canManage && <ManageActions post={post} />}
+        {post.canManage && <ReceivedSummary post={post} />}
       </div>
+      <ApplyBar post={post} />
     </>
-  )
-}
-
-/** 주최 팀의 팀장·운영진이 글을 고치거나 지운다. */
-function ManageActions({ post }: { post: Post }) {
-  const navigate = useNavigate()
-  const remove = useDeletePost(post.id)
-  const [confirming, setConfirming] = useState(false)
-
-  return (
-    <div className="post-actions">
-      {!confirming && (
-        <div className="manage-row">
-          <Link to={`/posts/${post.id}/edit`} className="button-link secondary">
-            수정
-          </Link>
-          <button type="button" className="secondary" onClick={() => setConfirming(true)}>
-            삭제
-          </button>
-        </div>
-      )}
-      {confirming && (
-        <ConfirmPanel
-          title="모집글을 삭제할까요?"
-          confirmLabel="삭제"
-          busy={remove.isPending}
-          error={remove.error}
-          onConfirm={() => remove.mutate(undefined, { onSuccess: () => navigate('/') })}
-          onCancel={() => setConfirming(false)}
-        >
-          삭제하면 목록에서 사라져요. 대기 중인 신청은 모두 거절돼요.
-        </ConfirmPanel>
-      )}
-    </div>
   )
 }
 

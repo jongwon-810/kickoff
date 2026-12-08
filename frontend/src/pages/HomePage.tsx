@@ -1,14 +1,22 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { usePosts, type PostFilters } from '../api/post'
 import { DateStrip } from '../components/DateStrip'
 import { LoadError } from '../components/LoadError'
-import { PageHeader } from '../components/PageHeader'
 import { PostCard } from '../components/PostCard'
 import { PostFilter } from '../components/PostFilter'
+import { PostsHeader } from '../components/PostsHeader'
+import { PostTabs } from '../components/PostTabs'
 import type { MapOrigin } from '../components/StadiumMap'
-import { activeFilterCount, DEFAULT_FILTER, SORT_LABELS, type FilterState } from './postRules'
+import {
+  activeFilterCount,
+  DEFAULT_FILTER,
+  groupPostsByDay,
+  relativeDayLabel,
+  SORT_LABELS,
+  type FilterState,
+} from './postRules'
 import { SEOUL_CITY_HALL } from './stadiumRules'
+import { useManagedTeamPosts } from './useManagedTeamPosts'
 
 const CITY_HALL: MapOrigin = { ...SEOUL_CITY_HALL, label: '서울시청' }
 
@@ -27,28 +35,16 @@ export function HomePage() {
     origin: { lat: origin.lat, lng: origin.lng },
   }
   const query = usePosts(filters)
+  const [now] = useState(() => new Date())
+  const { myTeams, teams, pending } = useManagedTeamPosts()
+  const myTeamIds = new Set((myTeams.data ?? []).map((team) => team.id))
   const count = activeFilterCount(filter)
 
   return (
     <>
-      <div className="home-head">
-        <PageHeader title="모집글" />
-        <Link to="/posts/new" className="write-button" aria-label="글쓰기">
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.25"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-        </Link>
-      </div>
+      <PostsHeader />
       <div className="page-body post-page">
+        <PostTabs current="all" showMine={teams.length > 0} pending={pending} />
         <DateStrip value={date} onChange={setDate} />
 
         <div className="summary-row">
@@ -88,13 +84,20 @@ export function HomePage() {
 
         {filterOpen && <PostFilter filter={filter} onFilter={setFilter} origin={origin} onOrigin={setOrigin} />}
 
-        <PostList query={query} />
+        <PostList query={query} sort={filter.sort} now={now} myTeamIds={myTeamIds} />
       </div>
     </>
   )
 }
 
-function PostList({ query }: { query: ReturnType<typeof usePosts> }) {
+type PostListProps = {
+  query: ReturnType<typeof usePosts>
+  sort: FilterState['sort']
+  now: Date
+  myTeamIds: Set<number>
+}
+
+function PostList({ query, sort, now, myTeamIds }: PostListProps) {
   if (query.error) {
     return <LoadError error={query.error} onRetry={() => query.refetch()} />
   }
@@ -110,13 +113,35 @@ function PostList({ query }: { query: ReturnType<typeof usePosts> }) {
       {totalElements > items.length && (
         <p className="result-count">{`${totalElements}개 중 ${items.length}개만 보여 드려요. 조건을 좁혀 보세요.`}</p>
       )}
-      <ul className="post-list">
-        {items.map((post) => (
-          <li key={post.id}>
-            <PostCard post={post} />
-          </li>
-        ))}
-      </ul>
+      {sort === 'TIME' ? (
+        groupPostsByDay(items).map((group) => {
+          const relative = relativeDayLabel(group.posts[0].matchAt, now)
+          return (
+            <section key={group.date} className="post-group">
+              <h2 className="post-group-head">
+                <span className="post-group-date">{group.label}</span>
+                {relative && <span className="post-group-relative">{relative}</span>}
+                <span className="post-group-count">{group.posts.length}개</span>
+              </h2>
+              <ul className="post-list">
+                {group.posts.map((post) => (
+                  <li key={post.id}>
+                    <PostCard post={post} mine={myTeamIds.has(post.host.id)} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )
+        })
+      ) : (
+        <ul className="post-list">
+          {items.map((post) => (
+            <li key={post.id}>
+              <PostCard post={post} mine={myTeamIds.has(post.host.id)} showDate />
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   )
 }

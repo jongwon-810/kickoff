@@ -1,7 +1,14 @@
+import { makePost } from '../test/postFixtures'
 import {
   DEFAULT_DURATION,
   DURATION_OPTIONS,
   durationLabel,
+  formatMatchDate,
+  groupPostsByDay,
+  mannerChip,
+  recordChip,
+  relativeDayLabel,
+  teamInitial,
   NOTE_MAX,
   validatePostForm,
   type PostFormValues,
@@ -14,6 +21,11 @@ import {
   fromKstInputs,
   SORT_LABELS,
   toKstInputs,
+  FEE_HINTS,
+  groupMyPosts,
+  receivedSummary,
+  previewSummary,
+  stepDuration,
 } from './postRules'
 
 describe('모집글 표시와 입력 규칙', () => {
@@ -131,3 +143,123 @@ describe('날짜 줄', () => {
   })
 })
 
+
+describe('모집 목록 카드 규칙', () => {
+  it('팀 이니셜은 FC를 뺀 첫 글자이고, 남는 글자가 없으면 이름의 첫 글자다', () => {
+    expect(teamInitial('FC 번개')).toBe('번')
+    expect(teamInitial('번개FC')).toBe('번')
+    expect(teamInitial('새벽FC')).toBe('새')
+    expect(teamInitial('  fc 번개')).toBe('번')
+    expect(teamInitial('Alpha FC')).toBe('A')
+    expect(teamInitial('FC')).toBe('F')
+    expect(teamInitial('')).toBe('')
+  })
+
+  it('상대일은 한국 시간 날짜로 센다', () => {
+    const now = new Date('2026-12-08T03:00:00Z') // 한국 12/8 12:00
+    expect(relativeDayLabel('2026-12-08T14:59:00Z', now)).toBe('오늘') // 한국 23:59
+    expect(relativeDayLabel('2026-12-08T15:00:00Z', now)).toBe('내일') // 한국 12/9 00:00
+    expect(relativeDayLabel('2026-12-10T01:00:00Z', now)).toBe('모레')
+    expect(relativeDayLabel('2026-12-13T00:00:00Z', now)).toBe('D-5')
+    expect(relativeDayLabel('2026-12-07T01:00:00Z', now)).toBe('')
+  })
+
+  it('자정 직전에 봐도 다음 날 0시 글은 내일이다', () => {
+    const now = new Date('2026-12-08T14:59:00Z') // 한국 12/8 23:59
+    expect(relativeDayLabel('2026-12-08T15:00:00Z', now)).toBe('내일')
+    expect(relativeDayLabel('2026-12-08T14:00:00Z', now)).toBe('오늘')
+  })
+
+  it('날짜는 "12월 9일 수요일"로 보여 준다', () => {
+    expect(formatMatchDate('2026-12-09T05:08:00Z')).toBe('12월 9일 수요일')
+  })
+
+  it('같은 날 이어진 글끼리 묶고 순서를 지킨다', () => {
+    const a = makePost({ id: 1, matchAt: '2026-12-09T05:00:00Z' })
+    const b = makePost({ id: 2, matchAt: '2026-12-09T08:00:00Z' })
+    const c = makePost({ id: 3, matchAt: '2026-12-13T00:00:00Z' })
+
+    const groups = groupPostsByDay([a, b, c])
+
+    expect(groups.map((group) => group.label)).toEqual(['12월 9일 수요일', '12월 13일 일요일'])
+    expect(groups[0].posts.map((post) => post.id)).toEqual([1, 2])
+    expect(groupPostsByDay([a, c, b]).map((group) => group.posts.map((post) => post.id))).toEqual([[1], [3], [2]])
+    expect(groupPostsByDay([])).toEqual([])
+  })
+
+  it('매너 칩과 기록 칩', () => {
+    expect(mannerChip(4.6)).toBe('매너 4.6')
+    expect(mannerChip(null)).toBe('매너 평가 전')
+    expect(recordChip({ noShowCount: 0, lateCancelCount: 0 })).toEqual({ text: '노쇼·당일 취소 없음', warn: false })
+    expect(recordChip({ noShowCount: 1, lateCancelCount: 0 })).toEqual({ text: '노쇼 1 · 당일 취소 0', warn: true })
+    expect(recordChip({ noShowCount: 0, lateCancelCount: 2 })).toEqual({ text: '노쇼 0 · 당일 취소 2', warn: true })
+  })
+})
+
+describe('글쓰기 폼 규칙', () => {
+  it('진행 시간은 30분씩 오르내리고 60~180분을 넘지 않는다', () => {
+    expect(stepDuration(120, 1)).toBe(150)
+    expect(stepDuration(150, -1)).toBe(120)
+    expect(stepDuration(60, -1)).toBe(60)
+    expect(stepDuration(180, 1)).toBe(180)
+  })
+
+  it('비용 정책마다 설명이 있다', () => {
+    for (const policy of Object.keys(FEE_LABELS) as (keyof typeof FEE_LABELS)[]) {
+      expect(FEE_HINTS[policy]).not.toBe('')
+    }
+    expect(FEE_HINTS.SPLIT).toBe('비용을 두 팀이 똑같이 나눠요.')
+  })
+
+  it('입력한 날짜와 시간으로 미리보기 문구를 만든다', () => {
+    expect(previewSummary({ date: '2026-12-13', time: '06:00', durationMin: 120 })).toEqual({
+      dateLabel: '12월 13일 일요일',
+      start: '06:00',
+      end: '08:00',
+    })
+  })
+
+  it('날짜나 시간이 비면 미리보기가 없다', () => {
+    expect(previewSummary({ date: '', time: '06:00', durationMin: 120 })).toBeNull()
+    expect(previewSummary({ date: '2026-12-13', time: '', durationMin: 120 })).toBeNull()
+  })
+
+  it('자정을 넘기면 끝 시각은 다음 날 시각 그대로다', () => {
+    expect(previewSummary({ date: '2026-12-13', time: '23:00', durationMin: 120 })?.end).toBe('01:00')
+  })
+})
+
+describe('우리 팀 글 목록 규칙', () => {
+  const teamPost = (id: number, matchAt: string, status: 'OPEN' | 'CLOSED' | 'EXPIRED' | 'CANCELED' = 'OPEN') => ({
+    ...makePost({ id, matchAt, status }),
+    requestCount: 0,
+    pendingCount: 0,
+  })
+
+  it('모집 중은 시작이 이른 순, 마감은 최근에 시작한 순으로 묶고 그 밖의 글은 뺀다', () => {
+    const grouped = groupMyPosts([
+      teamPost(1, '2026-12-12T03:00:00Z'),
+      teamPost(2, '2026-12-10T03:00:00Z'),
+      teamPost(3, '2026-12-01T03:00:00Z', 'CLOSED'),
+      teamPost(4, '2026-12-05T03:00:00Z', 'CLOSED'),
+      teamPost(5, '2026-12-06T03:00:00Z', 'EXPIRED'),
+    ])
+
+    expect(grouped.open.map((post) => post.id)).toEqual([2, 1])
+    expect(grouped.closed.map((post) => post.id)).toEqual([4, 3])
+  })
+
+  it('받은 신청 줄은 답하지 않은 신청을 먼저, 없으면 글의 상태를 말한다', () => {
+    expect(receivedSummary({ status: 'OPEN', requestCount: 3, pendingCount: 2 })).toEqual({
+      title: '받은 신청 3건',
+      state: '답하지 않은 2건',
+      urgent: true,
+    })
+    expect(receivedSummary({ status: 'OPEN', requestCount: 0, pendingCount: 0 })).toEqual({
+      title: '받은 신청 0건',
+      state: '기다리는 중',
+      urgent: false,
+    })
+    expect(receivedSummary({ status: 'CLOSED', requestCount: 2, pendingCount: 0 }).state).toBe('경기 확정')
+  })
+})

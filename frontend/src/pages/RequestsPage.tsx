@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { ApplicantRow } from '../components/ApplicantRow'
 import { RequestGameCard } from '../components/RequestGameCard'
 import { ConfirmPanel } from '../components/ConfirmPanel'
@@ -67,6 +67,21 @@ type TeamQuery = {
 function RequestsBody({ teams }: { teams: MyTeam[] }) {
   const { received, sent } = useTeamsRequests(teams.map((team) => team.id))
   const [tab, setTab] = useState<Tab>('received')
+  const [params] = useSearchParams()
+  const targetPost = params.get('post')
+  const settled = received.every((query) => !query.isPending)
+  const scrolled = useRef(false)
+
+  // 우리 팀 글에서 `?post=`로 오면 받은 신청 탭의 그 글 카드로 한 번만 스크롤한다.
+  useEffect(() => {
+    if (!targetPost || !settled || tab !== 'received' || scrolled.current) return
+    const card = document.getElementById(`req-post-${targetPost}`)
+    if (!card) return
+    scrolled.current = true
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    card.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+  }, [targetPost, settled, tab, received])
+
   const waiting = received.reduce((sum, query) => sum + pendingCount(query.data?.items ?? []), 0)
 
   return (
@@ -169,7 +184,14 @@ function ReceivedCard({ group, team }: { group: PostGroup; team: MyTeam | undefi
   const waiting = pendingCount(requests)
 
   return (
-    <RequestGameCard post={post} home={post.host.name} opponent={null} mine="home">
+    <RequestGameCard
+      id={`req-post-${post.id}`}
+      post={post}
+      home={post.host.name}
+      opponent={null}
+      mine="home"
+      count={`신청 ${waiting}팀`}
+    >
       <p className="req-card-note">
         {isLeader
           ? waiting === 1
