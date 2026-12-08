@@ -58,6 +58,19 @@ export function formatMatchRange(startIso: string, durationMin: number) {
   return `${formatMatchTime(startIso)} – ${formatDuration(startIso, durationMin).split(' – ')[1]}`
 }
 
+/** 카드 왼쪽 날짜 열의 두 줄. `{ date: '12/6 일', time: '06:00' }` (한국 시간). */
+export function formatMatchParts(iso: string) {
+  const date = kst(iso)
+  return { date: `${date.getUTCMonth() + 1}/${date.getUTCDate()} ${WEEKDAYS[date.getUTCDay()]}`, time: clock(date) }
+}
+
+/** "12월 13일 (일) 17:00"(한국 시간). 진행 시간을 주면 "12월 13일 (일) 17:00 – 19:00". */
+export function formatMatchWhen(iso: string, durationMin?: number) {
+  const date = kst(iso)
+  const day = `${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 (${WEEKDAYS[date.getUTCDay()]}) ${clock(date)}`
+  return durationMin === undefined ? day : `${day} – ${formatDuration(iso, durationMin).split(' – ')[1]}`
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /** 한국 시간 날짜의 자정(UTC로 표현한 값). 날짜 차이를 셀 때 쓴다. */

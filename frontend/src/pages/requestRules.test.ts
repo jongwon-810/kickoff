@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { makePost } from '../test/postFixtures'
 import { makeRequest } from '../test/requestFixtures'
-import { groupByPost, pendingCount, sortReceivedGroups, sortSent } from './requestRules'
+import { agoLabel, groupByPost, pendingCount, sortReceivedGroups, sortSent } from './requestRules'
 
 const post = (id: number, matchAt: string) => makePost({ id, matchAt })
 const request = (id: number, postId: number, matchAt: string, status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELED') =>
@@ -73,5 +73,21 @@ describe('pendingCount', () => {
         request(3, 12, '2026-12-09T05:00:00Z', 'PENDING'),
       ]),
     ).toBe(2)
+  })
+})
+
+describe('agoLabel', () => {
+  const now = new Date('2026-12-08T12:00:00Z')
+
+  it('방금, 분, 시간, 일 순으로 줄여서 말한다', () => {
+    expect(agoLabel('2026-12-08T11:59:40Z', now)).toBe('방금')
+    expect(agoLabel('2026-12-08T11:57:00Z', now)).toBe('3분 전')
+    expect(agoLabel('2026-12-08T09:00:00Z', now)).toBe('3시간 전')
+    expect(agoLabel('2026-12-07T13:00:00Z', now)).toBe('23시간 전')
+    expect(agoLabel('2026-12-05T10:00:00Z', now)).toBe('3일 전')
+  })
+
+  it('미래 시각이어도 방금으로 본다', () => {
+    expect(agoLabel('2026-12-08T12:05:00Z', now)).toBe('방금')
   })
 })

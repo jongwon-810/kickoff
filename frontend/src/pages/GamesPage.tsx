@@ -7,13 +7,15 @@ import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
 import { Skeleton, StateCard } from '../components/StateCard'
 import { TeamRecords } from '../components/TeamRecords'
-import { mergeGames, splitActive, type MineGame } from './gameRules'
+import { TeamFilter } from '../components/TeamFilter'
+import { mergeGames, splitActive } from './gameRules'
+import { narrowToTeam } from './teamFilter'
 
 /** 지난 경기는 처음에 이만큼만 보이고 "더 보기"로 늘린다. */
 const PAST_STEP = 10
 
 /**
- * 우리 팀의 경기. 팀원이면 역할과 관계없이 보고, 팀이 여러 개여도 고르지 않고 한 목록에 섞어 보인다.
+ * 우리 팀의 경기. 팀원이면 역할과 관계없이 보고, 팀이 여러 개면 처음에는 한 목록에 섞어 보이고 드롭다운으로 한 팀만 고를 수 있다.
  * 결과를 입력해야 하는 경기는 예정 경기보다 위에 모은다.
  */
 export function GamesPage() {
@@ -69,9 +71,10 @@ function TeamsGames({ teams }: { teams: MyTeam[] }) {
   const [tab, setTab] = useState<Tab>('active')
   // 화면을 연 시각을 기준으로 예정·결과 대기를 나눈다. 렌더마다 바뀌지 않게 처음 한 번만 얻는다.
   const [now] = useState(() => new Date())
-  const activeGames = mergeGames(teams, active, 'asc')
-  // 탭 이름에 붙는 숫자는 결과를 입력하거나 확인해야 하는 경기다.
-  const waiting = splitActive(activeGames, now).awaiting.length
+  // 팀이 여러 개면 한 팀의 경기만 골라 볼 수 있다. 빈 값은 모든 팀.
+  const [teamId, setTeamId] = useState('')
+  // 탭 이름에 붙는 숫자는 결과를 입력하거나 확인해야 하는 경기다. 고른 팀과 관계없이 모든 팀 몫을 센다.
+  const waiting = splitActive(mergeGames(teams, active, 'asc'), now).awaiting.length
 
   return (
     <>
@@ -99,12 +102,9 @@ function TeamsGames({ teams }: { teams: MyTeam[] }) {
           지난 경기
         </button>
       </div>
+      <TeamFilter teams={teams} value={teamId} onChange={setTeamId} />
       <div role="tabpanel" id="panel-games" aria-labelledby={`tab-${tab}`} className="game-panel">
-        {tab === 'active' ? (
-          <ActiveList teams={teams} queries={active} games={activeGames} now={now} />
-        ) : (
-          <PastList teams={teams} queries={past} now={now} />
-        )}
+        {tab === 'active' ? <ActiveList {...narrowToTeam(teams, active, teamId)} now={now} /> : <PastList {...narrowToTeam(teams, past, teamId)} now={now} />}
       </div>
     </>
   )
@@ -128,18 +128,9 @@ function FailedTeams({ teams, failed }: { teams: MyTeam[]; failed: { team: MyTea
   )
 }
 
-function ActiveList({
-  teams,
-  queries,
-  games,
-  now,
-}: {
-  teams: MyTeam[]
-  queries: GamesQuery[]
-  games: MineGame[]
-  now: Date
-}) {
+function ActiveList({ teams, queries, now }: { teams: MyTeam[]; queries: GamesQuery[]; now: Date }) {
   const { failed, pending, truncated } = summarize(teams, queries)
+  const games = mergeGames(teams, queries, 'asc')
   const { awaiting, upcoming } = splitActive(games, now)
 
   if (pending && games.length === 0 && failed.length === 0) {
@@ -164,7 +155,10 @@ function ActiveList({
       {awaiting.length > 0 && (
         <section className="game-group" aria-labelledby="games-awaiting">
           <div className="game-group-head">
-            <h2 id="games-awaiting">결과 대기</h2>
+            <div className="game-group-title">
+              <h2 id="games-awaiting">결과 대기</h2>
+              <span className="game-group-count warn">{awaiting.length}</span>
+            </div>
             <span>먼저 처리해 주세요</span>
           </div>
           <ul className="game-list">
@@ -177,10 +171,12 @@ function ActiveList({
       {upcoming.length > 0 && (
         <section className="game-group" aria-labelledby="games-upcoming">
           <div className="game-group-head">
-            <h2 id="games-upcoming">예정</h2>
-            <span>{upcoming.length}건</span>
+            <div className="game-group-title">
+              <h2 id="games-upcoming">예정</h2>
+              <span className="game-group-count">{upcoming.length}</span>
+            </div>
           </div>
-          <ul className="game-list">
+          <ul className="game-list game-list-flat">
             {upcoming.map((game) => (
               <GameCard key={game.id} game={game} now={now} showTeam={teams.length > 1} />
             ))}
