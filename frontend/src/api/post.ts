@@ -63,6 +63,8 @@ export type PostFilters = {
   sort: PostSort;
   /** 기준 위치. 거리를 보여 주고 거리순 정렬에 쓴다. */
   origin: { lat: number; lng: number };
+  /** 이 팀들이 올린 글은 뺀다(우리 팀 글 숨기기). 비어 있으면 모두 보인다. */
+  excludeTeamIds: number[];
 };
 
 export type PostInput = {
@@ -89,12 +91,13 @@ export const postKeys = {
   detail: (id: number, userId: string | null) => ["posts", id, userId],
 };
 
-/** 모집 중인 글 목록. 비어 있는 필터는 보내지 않는다. */
-export function usePosts(filters: PostFilters) {
+/** 모집 중인 글 목록. 비어 있는 필터는 보내지 않는다. enabled가 false면 조건이 갖춰질 때까지 기다린다. */
+export function usePosts(filters: PostFilters, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: postKeys.list(filters),
+    enabled: options.enabled,
     queryFn: async ({ signal }) => {
-      const { date, region, skillLevel, sort, origin } = filters;
+      const { date, region, skillLevel, sort, origin, excludeTeamIds } = filters;
       const response = await apiClient.get<Paged<Post>>("/posts", {
         params: {
           sort,
@@ -104,6 +107,7 @@ export function usePosts(filters: PostFilters) {
           ...(date && { date }),
           ...(region && { region }),
           ...(skillLevel && { skillLevel }),
+          ...(excludeTeamIds.length > 0 && { excludeTeamIds: excludeTeamIds.join(",") }),
         },
         signal,
       });

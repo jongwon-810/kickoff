@@ -512,7 +512,7 @@ describe('팀이 여러 개일 때', () => {
     expect(screen.getByRole('tab', { name: '받은 신청, 답하지 않은 신청 2건' })).toBeInTheDocument()
   })
 
-  it('드롭다운으로 한 팀의 신청만 골라 볼 수 있고 보낸 신청 탭에도 이어진다', async () => {
+  it('필터 시트로 한 팀의 신청만 골라 볼 수 있고 보낸 신청 탭에도 이어진다', async () => {
     twoTeams()
     server.use(
       received(20, [makeRequest({ post: ourPost(), applicant: applicant(30, '천둥FC') })]),
@@ -524,8 +524,11 @@ describe('팀이 여러 개일 때', () => {
     await screen.findByText('천둥FC')
     await screen.findByText('새싹FC')
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: '팀 선택' }), '야간FC')
+    await userEvent.click(screen.getByRole('button', { name: /필터/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /야간FC/ }))
+    await userEvent.click(screen.getByRole('button', { name: /신청 1건 보기/ }))
 
+    expect(screen.getByText('야간FC · 신청 1건')).toBeInTheDocument()
     expect(screen.queryByText('천둥FC')).not.toBeInTheDocument()
     expect(screen.getByText('새싹FC')).toBeInTheDocument()
     // 탭의 숫자는 고른 팀과 관계없이 모든 팀의 합계이다.
@@ -535,7 +538,8 @@ describe('팀이 여러 개일 때', () => {
     expect(await screen.findAllByRole('heading', { name: /의 답을 기다리고 있어요/ })).toHaveLength(1)
     expect(within(screen.getByRole('tabpanel')).getByText('야간FC')).toBeInTheDocument()
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: '팀 선택' }), '전체 팀')
+    await userEvent.click(screen.getByRole('button', { name: /필터/ }))
+    await userEvent.click(screen.getByRole('button', { name: '초기화' }))
     expect(await screen.findAllByRole('heading', { name: /의 답을 기다리고 있어요/ })).toHaveLength(2)
   })
 
@@ -554,13 +558,13 @@ describe('팀이 여러 개일 때', () => {
     expect(screen.queryByRole('heading', { name: '답할 신청이 없어요' })).not.toBeInTheDocument()
   })
 
-  it('팀이 하나여도 팀 칩은 없다', async () => {
+  it('팀이 하나면 필터가 없다', async () => {
     loginAs([makeMyTeam()])
 
     renderRoute('/requests')
 
     await screen.findByRole('heading', { name: '답할 신청이 없어요' })
-    expect(screen.queryByRole('combobox', { name: '팀 선택' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /필터/ })).not.toBeInTheDocument()
   })
 })
 

@@ -11,7 +11,7 @@ const renderCard = (post = makePost(), props: { mine?: boolean; showDate?: boole
   )
 
 describe('모집글 카드', () => {
-  it('팀과 경기 정보를 한눈에 보여 주고 상세로 이어진다', () => {
+  it('시간, 팀, 구장만 보여 주고 상세로 이어진다', () => {
     renderCard(makePost({ id: 7, distanceMeters: 1530 }))
 
     const card = screen.getByRole('link')
@@ -23,15 +23,14 @@ describe('모집글 카드', () => {
     expect(card).toHaveTextContent('서울 마포구 · 중급')
     expect(card).toHaveTextContent('손기정체육공원')
     expect(card).toHaveTextContent('1.5km')
-    expect(card).toHaveTextContent('반반')
-    expect(card).toHaveTextContent('매너 4.6')
-    expect(card).toHaveTextContent('노쇼 1 · 당일 취소 2')
   })
 
-  it('평가가 없는 팀은 점수 대신 안내를 보여 준다', () => {
-    renderCard(makePost({ host: { ...makePost().host, mannerScore: null, reviewCount: 0 } }))
+  it('비용과 매너 점수는 목록에 보여 주지 않는다(상세에서 본다)', () => {
+    renderCard(makePost({ host: { ...makePost().host, mannerScore: 4.6, reviewCount: 9 } }))
 
-    expect(screen.getByRole('link')).toHaveTextContent('매너 평가 전')
+    const card = screen.getByRole('link')
+    expect(card).not.toHaveTextContent('반반')
+    expect(card).not.toHaveTextContent('매너')
   })
 
   it('기준 위치가 없으면 거리를 보여 주지 않는다', () => {
@@ -40,11 +39,11 @@ describe('모집글 카드', () => {
     expect(screen.getByRole('link')).not.toHaveTextContent('km')
   })
 
-  it('노쇼와 당일 취소가 없으면 한 칩으로 알리고, 하나라도 있으면 경고로 표시한다', () => {
+  it('노쇼와 당일 취소가 하나라도 있으면 경고로 표시하고, 없으면 아무것도 붙이지 않는다', () => {
     const clean = { ...makePost().host, noShowCount: 0, lateCancelCount: 0 }
     const { unmount } = renderCard(makePost({ host: clean }))
 
-    expect(screen.getByText('노쇼·당일 취소 없음')).not.toHaveAttribute('data-warn', 'true')
+    expect(screen.getByRole('link')).not.toHaveTextContent('노쇼')
     unmount()
 
     renderCard()

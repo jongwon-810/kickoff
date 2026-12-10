@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMyTeams, useTeams, type SkillLevel, type TeamFilters, type TeamListItem } from '../api/team'
 import { useSession } from '../api/useSession'
+import { FilterButton } from '../components/FilterButton'
+import { FilterGroup, FilterSheet, Segment } from '../components/FilterSheet'
 import { LoadError } from '../components/LoadError'
 import { MyTeamCard } from '../components/MyTeamCard'
 import { TeamListCard } from '../components/TeamListCard'
@@ -13,6 +15,8 @@ export function TeamsPage() {
   const [filters, setFilters] = useState<TeamFilters>(NO_FILTER)
   const set = (patch: Partial<TeamFilters>) => setFilters((current) => ({ ...current, ...patch }))
   const query = useTeams(filters)
+  const [filterOpen, setFilterOpen] = useState(false)
+  const filterButton = useRef<HTMLButtonElement>(null)
   const loggedIn = useSession() === 'authenticated'
   const myTeams = useMyTeams({ enabled: loggedIn })
   // 조건 없이 둘러볼 때만 내 팀을 맨 위에 따로 둔다. 조건이 있으면 내 팀도 결과에 섞어 같은 기준으로 보여 준다.
@@ -21,6 +25,11 @@ export function TeamsPage() {
   const mineIds = new Set(mine.map((team) => team.id))
   const items = (query.data?.pages.flatMap((page) => page.items) ?? []).filter((team) => !mineIds.has(team.id))
   const total = query.data?.pages[0]?.totalElements
+  const count = [filters.region, filters.skillLevel, filters.formation].filter(Boolean).length
+  const closeFilter = () => {
+    setFilterOpen(false)
+    filterButton.current?.focus()
+  }
 
   return (
     <>
@@ -42,33 +51,20 @@ export function TeamsPage() {
           />
         </label>
 
-        <div className="filter-pills" role="group" aria-label="팀 거르기">
-          <PillSelect label="지역" value={filters.region} onChange={(region) => set({ region })}>
-            {SEOUL_DISTRICTS.map((district) => (
-              <option key={district} value={`서울 ${district}`}>
-                {district}
-              </option>
-            ))}
-          </PillSelect>
-          <PillSelect label="실력" value={filters.skillLevel} onChange={(skillLevel) => set({ skillLevel: skillLevel as SkillLevel | '' })}>
-            {(Object.keys(SKILL_LABELS) as SkillLevel[]).map((level) => (
-              <option key={level} value={level}>
-                {SKILL_LABELS[level]}
-              </option>
-            ))}
-          </PillSelect>
-          <PillSelect label="포메이션" value={filters.formation} onChange={(formation) => set({ formation })}>
-            {(Object.keys(FORMATIONS) as (keyof typeof FORMATIONS)[]).map((mode) => (
-              <optgroup key={mode} label={MODE_LABELS[mode]}>
-                {FORMATIONS[mode].map((formation) => (
-                  <option key={formation} value={formation}>
-                    {formation}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </PillSelect>
+        <div className="summary-row">
+          <p className="summary-text">매너 높은 순</p>
+          <FilterButton ref={filterButton} count={count} open={filterOpen} controls="team-list-filter" onClick={() => setFilterOpen(true)} />
         </div>
+
+        {filterOpen && (
+          <TeamListFilter
+            filters={filters}
+            onFilters={(patch) => set(patch)}
+            onReset={() => setFilters((current) => ({ ...NO_FILTER, q: current.q }))}
+            total={total}
+            onClose={closeFilter}
+          />
+        )}
 
         {mine.length > 0 && (
           <section aria-labelledby="my-team-list-title">
@@ -88,7 +84,6 @@ export function TeamsPage() {
         <section aria-labelledby="all-team-list-title">
           <div className="section-title">
             <h2 id="all-team-list-title">{filtering ? '찾은 팀' : '모든 팀'}{total === undefined ? '' : ` ${total}개`}</h2>
-            <span className="summary-text">매너 높은 순</span>
           </div>
           <TeamList query={query} items={items} />
         </section>
@@ -128,25 +123,76 @@ function TeamList({ query, items }: { query: ReturnType<typeof useTeams>; items:
   )
 }
 
-/** 알약 모양의 고르기 칸. 고른 것이 없으면 이름만, 있으면 진하게 보인다. */
-function PillSelect({
-  label,
-  value,
-  onChange,
-  children,
+/** 팀 탭 필터 시트: 지역, 실력, 포메이션. 이름 검색은 목록 위의 검색창에 그대로 둔다. */
+function TeamListFilter({
+  filters,
+  onFilters,
+  onReset,
+  total,
+  onClose,
 }: {
-  label: string
-  value: string
-  onChange: (value: string) => void
-  children: React.ReactNode
+  filters: TeamFilters
+  onFilters: (patch: Partial<TeamFilters>) => void
+  onReset: () => void
+  total: number | undefined
+  onClose: () => void
 }) {
   return (
-    <label className="pill-select" data-active={value ? 'true' : undefined}>
-      <span className="sr-only">{label}</span>
-      <select value={value} onChange={(event) => onChange(event.target.value)}>
-        <option value="">{label}</option>
-        {children}
-      </select>
-    </label>
+    <FilterSheet
+      id="team-list-filter"
+      resultLabel={total === undefined ? '팀 보기' : `${total}개 팀 보기`}
+      onReset={onReset}
+      onClose={onClose}
+    >
+      <div className="field">
+        <label htmlFor="team-filter-region">지역</label>
+        <select id="team-filter-region" value={filters.region} onChange={(event) => onFilters({ region: event.target.value })}>
+          <option value="">전체</option>
+          {SEOUL_DISTRICTS.map((district) => (
+            <option key={district} value={`서울 ${district}`}>
+              {`서울 ${district}`}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <FilterGroup label="실력" id="team-filter-skill-label">
+        <Segment pressed={filters.skillLevel === ''} onClick={() => onFilters({ skillLevel: '' })}>
+          전체
+        </Segment>
+        {(Object.keys(SKILL_LABELS) as SkillLevel[]).map((level) => (
+          <Segment key={level} pressed={filters.skillLevel === level} onClick={() => onFilters({ skillLevel: level })}>
+            {SKILL_LABELS[level]}
+          </Segment>
+        ))}
+      </FilterGroup>
+
+      <div className="field">
+        <span className="field-label" id="team-filter-formation-label">
+          포메이션
+        </span>
+        <div className="filter-chip-groups" role="group" aria-labelledby="team-filter-formation-label">
+          {(Object.keys(FORMATIONS) as (keyof typeof FORMATIONS)[]).map((mode) => (
+            <div key={mode} className="filter-chip-group">
+              <span className="hint">{MODE_LABELS[mode]}</span>
+              <div className="filter-chips">
+                {FORMATIONS[mode].map((formation) => (
+                  <button
+                    key={formation}
+                    type="button"
+                    className="filter-chip"
+                    aria-pressed={filters.formation === formation}
+                    // 이미 고른 것을 다시 누르면 조건이 풀린다.
+                    onClick={() => onFilters({ formation: filters.formation === formation ? '' : formation })}
+                  >
+                    {formation}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </FilterSheet>
   )
 }

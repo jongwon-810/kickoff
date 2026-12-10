@@ -1,14 +1,6 @@
 import { Link } from 'react-router'
 import type { Post } from '../api/post'
-import {
-  durationLabel,
-  FEE_LABELS,
-  formatDuration,
-  formatMatchTime,
-  mannerChip,
-  recordChip,
-  teamInitial,
-} from '../pages/postRules'
+import { durationLabel, formatDuration, formatMatchTime, recordChip, teamInitial } from '../pages/postRules'
 import { formatDistance } from '../pages/stadiumRules'
 import { SKILL_LABELS } from '../pages/teamRules'
 
@@ -20,14 +12,17 @@ type Props = {
   showDate?: boolean
 }
 
-/** 모집글 목록의 한 건. 시각 → 팀 → 구장 → 기록 순으로 읽히고, 누르면 상세로 간다. */
+/**
+ * 모집글 목록의 한 건. 시각 → 팀 → 구장 순으로만 보여 주고, 누르면 상세로 간다. 비용과 매너 점수는 상세에서 본다.
+ * 노쇼나 당일 취소 기록이 있는 팀만 팀 줄 오른쪽에 경고가 붙는다(문제가 있을 때만 눈에 띄게).
+ */
 export function PostCard({ post, mine = false, showDate = false }: Props) {
   const { host, stadium } = post
   const [start, end] = formatDuration(post.matchAt, post.durationMin).split(' – ')
   const record = recordChip(host)
 
   return (
-    <Link to={`/posts/${post.id}`} className="post-card">
+    <Link to={`/posts/${post.id}`} className="post-card post-card-simple">
       <span className="post-card-top">
         <span className="post-card-time">
           {showDate && <span className="post-card-date">{formatMatchTime(post.matchAt).split(' ').slice(0, 2).join(' ')}</span>}
@@ -35,7 +30,6 @@ export function PostCard({ post, mine = false, showDate = false }: Props) {
           <span className="post-card-end">– {end}</span>
           <span className="post-card-duration">{durationLabel(post.durationMin)}</span>
         </span>
-        <span className="post-card-fee">{FEE_LABELS[post.feePolicy]}</span>
       </span>
 
       <span className="post-card-team">
@@ -51,6 +45,11 @@ export function PostCard({ post, mine = false, showDate = false }: Props) {
             {host.region} · {SKILL_LABELS[host.skillLevel]}
           </span>
         </span>
+        {record.warn && (
+          <span className="record-chip post-card-record" data-warn="true">
+            {record.text}
+          </span>
+        )}
       </span>
 
       <span className="post-card-place">
@@ -62,13 +61,6 @@ export function PostCard({ post, mine = false, showDate = false }: Props) {
         {post.distanceMeters !== undefined && (
           <span className="post-card-distance">{formatDistance(post.distanceMeters)}</span>
         )}
-      </span>
-
-      <span className="post-card-chips">
-        <span className="record-chip">{mannerChip(host.mannerScore)}</span>
-        <span className="record-chip" data-warn={record.warn ? 'true' : undefined}>
-          {record.text}
-        </span>
       </span>
     </Link>
   )

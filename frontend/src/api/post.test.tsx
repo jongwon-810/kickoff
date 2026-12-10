@@ -48,7 +48,7 @@ describe('모집글 조회', () => {
     )
 
     const { result } = renderHook(
-      () => usePosts({ date: null, region: null, skillLevel: null, sort: 'TIME', origin: ORIGIN }),
+      () => usePosts({ date: null, region: null, skillLevel: null, sort: 'TIME', origin: ORIGIN, excludeTeamIds: [] }),
       { wrapper },
     )
 
@@ -79,6 +79,7 @@ describe('모집글 조회', () => {
           skillLevel: 'ADVANCED',
           sort: 'DISTANCE',
           origin: ORIGIN,
+          excludeTeamIds: [3, 8],
         }),
       { wrapper },
     )
@@ -88,6 +89,7 @@ describe('모집글 조회', () => {
     expect(url!.searchParams.get('region')).toBe('서울 중구')
     expect(url!.searchParams.get('skillLevel')).toBe('ADVANCED')
     expect(url!.searchParams.get('sort')).toBe('DISTANCE')
+    expect(url!.searchParams.get('excludeTeamIds')).toBe('3,8')
   })
 
   it('상세는 글을 돌려주고, 없는 글은 404 에러가 된다', async () => {

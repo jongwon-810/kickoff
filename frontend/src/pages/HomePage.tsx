@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { usePosts, type PostFilters } from '../api/post'
+import { useSession } from '../api/useSession'
 import { DateStrip } from '../components/DateStrip'
 import { LoadError } from '../components/LoadError'
 import { PostCard } from '../components/PostCard'
+import { FilterButton } from '../components/FilterButton'
 import { PostFilter } from '../components/PostFilter'
 import { PostsHeader } from '../components/PostsHeader'
 import { PostTabs } from '../components/PostTabs'
@@ -20,25 +22,36 @@ import { useManagedTeamPosts } from './useManagedTeamPosts'
 
 const CITY_HALL: MapOrigin = { ...SEOUL_CITY_HALL, label: '서울시청' }
 
-/** 모집 중인 글을 둘러보는 첫 화면. 날짜는 위의 날짜 줄에서, 나머지 조건은 필터 버튼 아래에서 고른다. */
+/** 모집 중인 글을 둘러보는 첫 화면. 날짜는 위의 날짜 줄에서, 나머지 조건은 필터 버튼으로 여는 시트에서 고른다. */
 export function HomePage() {
   const [date, setDate] = useState('')
   const [filter, setFilter] = useState<FilterState>(DEFAULT_FILTER)
   const [origin, setOrigin] = useState(CITY_HALL)
   const [filterOpen, setFilterOpen] = useState(false)
 
+  const { authenticated, myTeams, teams, pending } = useManagedTeamPosts()
+  const myTeamIds = new Set((myTeams.data ?? []).map((team) => team.id))
   const filters: PostFilters = {
     date: date || null,
     region: filter.region || null,
     skillLevel: filter.skillLevel || null,
     sort: filter.sort,
     origin: { lat: origin.lat, lng: origin.lng },
+    excludeTeamIds: filter.hideMine ? [...myTeamIds].sort((a, b) => a - b) : [],
   }
-  const query = usePosts(filters)
+  // 우리 팀을 알기 전에 불러오면 우리 팀 글이 잠깐 보였다 사라진다. 로그인 여부와 내 팀을 알 때까지 기다린다.
+  const sessionStatus = useSession()
+  const query = usePosts(filters, {
+    enabled: sessionStatus !== 'loading' && !(authenticated && myTeams.isPending),
+  })
   const [now] = useState(() => new Date())
-  const { myTeams, teams, pending } = useManagedTeamPosts()
-  const myTeamIds = new Set((myTeams.data ?? []).map((team) => team.id))
   const count = activeFilterCount(filter)
+  const filterButton = useRef<HTMLButtonElement>(null)
+
+  function closeFilter() {
+    setFilterOpen(false)
+    filterButton.current?.focus()
+  }
 
   return (
     <>
@@ -51,38 +64,20 @@ export function HomePage() {
           <p className="summary-text">
             {query.data ? `${query.data.totalElements}개 · ${SORT_LABELS[filter.sort]}` : ''}
           </p>
-          <button
-            type="button"
-            className="filter-button"
-            aria-expanded={filterOpen}
-            aria-controls="post-filter"
-            onClick={() => setFilterOpen(!filterOpen)}
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              aria-hidden="true"
-            >
-              <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
-              <circle cx="16" cy="7" r="2" />
-              <circle cx="8" cy="17" r="2" />
-            </svg>
-            필터
-            {count > 0 && (
-              <>
-                {' '}
-                <span className="filter-count">{count}</span>
-              </>
-            )}
-          </button>
+          <FilterButton ref={filterButton} count={count} open={filterOpen} controls="post-filter" onClick={() => setFilterOpen(true)} />
         </div>
 
-        {filterOpen && <PostFilter filter={filter} onFilter={setFilter} origin={origin} onOrigin={setOrigin} />}
+        {filterOpen && (
+          <PostFilter
+            filter={filter}
+            onFilter={setFilter}
+            origin={origin}
+            onOrigin={setOrigin}
+            hasTeam={myTeamIds.size > 0}
+            resultCount={query.data?.totalElements}
+            onClose={closeFilter}
+          />
+        )}
 
         <PostList query={query} sort={filter.sort} now={now} myTeamIds={myTeamIds} />
       </div>

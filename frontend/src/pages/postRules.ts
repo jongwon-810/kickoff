@@ -234,13 +234,22 @@ export function kstDays(now: Date, count: number): KstDay[] {
 }
 
 /** 필터 버튼 아래에서 고르는 조건(날짜는 날짜 줄이 따로 든다). */
-export type FilterState = { region: string; skillLevel: SkillLevel | ''; sort: PostSort }
-export const DEFAULT_FILTER: FilterState = { region: '', skillLevel: '', sort: 'TIME' }
+export type FilterState = {
+  region: string
+  skillLevel: SkillLevel | ''
+  sort: PostSort
+  /** 우리 팀이 올린 글을 목록에서 뺀다. 우리 팀 글은 따로 탭이 있어 처음에는 뺀다. */
+  hideMine: boolean
+}
+export const DEFAULT_FILTER: FilterState = { region: '', skillLevel: '', sort: 'TIME', hideMine: true }
 
 /** 처음과 다르게 정해 둔 조건의 수. 필터 버튼에 보여 준다. */
 export function activeFilterCount(filter: FilterState) {
   return (
-    (filter.region ? 1 : 0) + (filter.skillLevel ? 1 : 0) + (filter.sort !== DEFAULT_FILTER.sort ? 1 : 0)
+    (filter.region ? 1 : 0) +
+    (filter.skillLevel ? 1 : 0) +
+    (filter.sort !== DEFAULT_FILTER.sort ? 1 : 0) +
+    (filter.hideMine !== DEFAULT_FILTER.hideMine ? 1 : 0)
   )
 }
 
@@ -255,7 +264,24 @@ export function groupMyPosts(posts: TeamPost[]) {
 
 /** 우리 팀 글 카드의 아래 줄. 답하지 않은 신청이 있으면 그것이 먼저 눈에 띄고, 없으면 글의 상태를 말한다. */
 export function receivedSummary(post: Pick<TeamPost, 'status' | 'requestCount' | 'pendingCount'>) {
-  const state =
-    post.pendingCount > 0 ? `답하지 않은 ${post.pendingCount}건` : post.status === 'OPEN' ? '기다리는 중' : '경기 확정'
-  return { title: `받은 신청 ${post.requestCount}건`, state, urgent: post.pendingCount > 0 }
+  const { status, requestCount, pendingCount } = post
+  if (pendingCount > 0) {
+    return {
+      kind: 'pending' as const,
+      title: `답하지 않은 신청 ${pendingCount}건`,
+      note: requestCount > pendingCount ? `총 ${requestCount}건` : null,
+    }
+  }
+  if (requestCount > 0) {
+    return {
+      kind: 'received' as const,
+      title: `받은 신청 ${requestCount}건`,
+      note: status === 'OPEN' ? '기다리는 중' : '경기 확정',
+    }
+  }
+  return {
+    kind: 'none' as const,
+    title: status === 'OPEN' ? '아직 받은 신청이 없어요' : '받은 신청이 없었어요',
+    note: null,
+  }
 }

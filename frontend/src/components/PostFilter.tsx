@@ -2,6 +2,7 @@ import type { PostSort } from '../api/post'
 import type { SkillLevel } from '../api/team'
 import { DEFAULT_FILTER, SORT_LABELS, type FilterState } from '../pages/postRules'
 import { SEOUL_DISTRICTS, SKILL_LABELS } from '../pages/teamRules'
+import { FilterGroup, FilterSheet, Segment } from './FilterSheet'
 import { OriginRow } from './OriginRow'
 import type { MapOrigin } from './StadiumMap'
 
@@ -13,19 +14,44 @@ type Props = {
   onFilter: (filter: FilterState) => void
   origin: MapOrigin
   onOrigin: (origin: MapOrigin) => void
+  /** 속한 팀이 있을 때만 우리 팀 글 조건을 보여 준다. */
+  hasTeam: boolean
+  /** 지금 조건에 맞는 글 수. 아직 모르면 undefined. */
+  resultCount: number | undefined
+  onClose: () => void
 }
 
-/** 필터 버튼 아래로 펼쳐지는 조건: 지역, 실력, 정렬, 거리 기준. 바꾸면 바로 목록에 반영된다. */
-export function PostFilter({ filter, onFilter, origin, onOrigin }: Props) {
+/** 모집글 필터 시트: 정렬, 실력, 지역, 거리 기준, 우리 팀 글. */
+export function PostFilter({ filter, onFilter, origin, onOrigin, hasTeam, resultCount, onClose }: Props) {
   return (
-    <div className="filter-panel" id="post-filter">
+    <FilterSheet
+      id="post-filter"
+      resultLabel={resultCount === undefined ? '글 보기' : `${resultCount}개 글 보기`}
+      onReset={() => onFilter(DEFAULT_FILTER)}
+      onClose={onClose}
+    >
+      <FilterGroup label="정렬" id="filter-sort-label">
+        {SORTS.map((value) => (
+          <Segment key={value} pressed={filter.sort === value} onClick={() => onFilter({ ...filter, sort: value })}>
+            {SORT_LABELS[value]}
+          </Segment>
+        ))}
+      </FilterGroup>
+
+      <FilterGroup label="실력" id="filter-skill-label">
+        <Segment pressed={filter.skillLevel === ''} onClick={() => onFilter({ ...filter, skillLevel: '' })}>
+          전체
+        </Segment>
+        {SKILLS.map((value) => (
+          <Segment key={value} pressed={filter.skillLevel === value} onClick={() => onFilter({ ...filter, skillLevel: value })}>
+            {SKILL_LABELS[value]}
+          </Segment>
+        ))}
+      </FilterGroup>
+
       <div className="field">
         <label htmlFor="filter-region">지역</label>
-        <select
-          id="filter-region"
-          value={filter.region}
-          onChange={(event) => onFilter({ ...filter, region: event.target.value })}
-        >
+        <select id="filter-region" value={filter.region} onChange={(event) => onFilter({ ...filter, region: event.target.value })}>
           <option value="">전체</option>
           {SEOUL_DISTRICTS.map((district) => (
             <option key={district} value={`서울 ${district}`}>
@@ -35,54 +61,30 @@ export function PostFilter({ filter, onFilter, origin, onOrigin }: Props) {
         </select>
       </div>
 
-      <div className="field">
-        <span className="field-label" id="filter-skill-label">
-          실력
-        </span>
-        <div className="chips" role="group" aria-labelledby="filter-skill-label">
-          <Chip pressed={filter.skillLevel === ''} onClick={() => onFilter({ ...filter, skillLevel: '' })}>
-            전체
-          </Chip>
-          {SKILLS.map((value) => (
-            <Chip
-              key={value}
-              pressed={filter.skillLevel === value}
-              onClick={() => onFilter({ ...filter, skillLevel: value })}
+      <div className="filter-rows">
+        <OriginRow origin={origin} onOrigin={onOrigin} />
+
+        {hasTeam && (
+          <div className="filter-switch-row">
+            <div>
+              <p className="filter-switch-title" id="filter-mine-label">
+                우리 팀 글 숨기기
+              </p>
+              <p className="hint">우리 팀 글은 따로 모아 봐요</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              className="switch"
+              aria-checked={filter.hideMine}
+              aria-labelledby="filter-mine-label"
+              onClick={() => onFilter({ ...filter, hideMine: !filter.hideMine })}
             >
-              {SKILL_LABELS[value]}
-            </Chip>
-          ))}
-        </div>
+              <span aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </div>
-
-      <div className="field">
-        <span className="field-label" id="filter-sort-label">
-          정렬
-        </span>
-        <div className="chips" role="group" aria-labelledby="filter-sort-label">
-          {SORTS.map((value) => (
-            <Chip key={value} pressed={filter.sort === value} onClick={() => onFilter({ ...filter, sort: value })}>
-              {SORT_LABELS[value]}
-            </Chip>
-          ))}
-        </div>
-      </div>
-
-      <OriginRow origin={origin} onOrigin={onOrigin} />
-
-      <div className="filter-actions">
-        <button type="button" className="text-button" onClick={() => onFilter(DEFAULT_FILTER)}>
-          초기화
-        </button>
-      </div>
-    </div>
-  )
-}
-
-function Chip({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: string }) {
-  return (
-    <button type="button" className="chip" aria-pressed={pressed} onClick={onClick}>
-      {children}
-    </button>
+    </FilterSheet>
   )
 }

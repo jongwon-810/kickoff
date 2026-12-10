@@ -147,25 +147,46 @@ describe('홈 화면 - 날짜 줄', () => {
 })
 
 describe('홈 화면 - 필터', () => {
-  it('처음에는 접혀 있고, 누르면 아래로 펼쳐진다', async () => {
+  it('처음에는 닫혀 있고, 누르면 아래에서 시트가 올라온다', async () => {
     postApi(() => pagedPosts([makePost()]))
     renderRoute('/')
     await screen.findByRole('link', { name: /번개FC/ })
 
     expect(filterButton()).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByLabelText('지역')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: '필터' })).not.toBeInTheDocument()
 
     await openFilter()
 
+    const sheet = screen.getByRole('dialog', { name: '필터' })
     expect(filterButton()).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByLabelText('지역')).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: '실력' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: '정렬' })).toBeInTheDocument()
-    expect(screen.getByText('서울시청 기준')).toBeInTheDocument()
+    expect(within(sheet).getByLabelText('지역')).toBeInTheDocument()
+    expect(within(sheet).getByRole('group', { name: '실력' })).toBeInTheDocument()
+    expect(within(sheet).getByRole('group', { name: '정렬' })).toBeInTheDocument()
+    expect(within(sheet).getByText('서울시청 기준')).toBeInTheDocument()
+  })
+
+  it('닫기, Esc, 바깥, 글 보기 버튼으로 닫히고 초점은 필터 버튼으로 돌아간다', async () => {
+    postApi(() => pagedPosts([makePost()], 7))
+    renderRoute('/')
+    await screen.findByRole('link', { name: /번개FC/ })
 
     await openFilter()
+    await userEvent.click(screen.getByRole('button', { name: '닫기' }))
+    expect(screen.queryByRole('dialog', { name: '필터' })).not.toBeInTheDocument()
+    expect(filterButton()).toHaveFocus()
 
-    expect(screen.queryByLabelText('지역')).not.toBeInTheDocument()
+    await openFilter()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: '필터' })).not.toBeInTheDocument()
+
+    await openFilter()
+    await userEvent.click(screen.getByRole('dialog', { name: '필터' }).parentElement!)
+    expect(screen.queryByRole('dialog', { name: '필터' })).not.toBeInTheDocument()
+
+    await openFilter()
+    await userEvent.click(screen.getByRole('button', { name: '7개 글 보기' }))
+    expect(screen.queryByRole('dialog', { name: '필터' })).not.toBeInTheDocument()
+    expect(filterButton()).toHaveFocus()
   })
 
   it('지역과 실력을 고르면 그 조건으로 다시 찾고, 고른 개수가 버튼에 보인다', async () => {
@@ -305,6 +326,7 @@ describe('홈 화면 - 날짜 묶음', () => {
 
     await openFilter()
     await userEvent.click(within(screen.getByRole('group', { name: '정렬' })).getByRole('button', { name: '거리순' }))
+    await userEvent.click(screen.getByRole('button', { name: '닫기' }))
 
     await waitFor(() => expect(screen.queryAllByRole('heading', { level: 2 })).toHaveLength(0))
     expect(screen.getAllByRole('link', { name: /12\/6 일/ })).toHaveLength(2)
@@ -351,6 +373,44 @@ describe('홈 화면 - 우리 팀 표시', () => {
     const card = await screen.findByRole('link', { name: /번개FC/ })
     expect(card).not.toHaveTextContent('우리 팀')
     expect(teamsRequested).not.toHaveBeenCalled()
+    expect(requests[0].searchParams.has('excludeTeamIds')).toBe(false)
+
+    await openFilter()
+    expect(screen.queryByRole('switch', { name: '우리 팀 글 숨기기' })).not.toBeInTheDocument()
+  })
+
+  it('내 팀이 있으면 처음부터 그 팀들의 글을 빼고 찾는다(내 팀을 알기 전에는 찾지 않는다)', async () => {
+    loginWithTeams([12, 10])
+    postApi(() => pagedPosts([makePost()]))
+
+    renderRoute('/')
+
+    await screen.findByRole('link', { name: /번개FC/ })
+    expect(requests.length).toBeGreaterThan(0)
+    expect(requests.every((request) => request.searchParams.get('excludeTeamIds') === '10,12')).toBe(true)
+    expect(filterButton()).toHaveAccessibleName('필터')
+  })
+
+  it('필터에서 우리 팀 글 숨기기를 끄면 우리 팀 글도 찾고, 초기화하면 다시 뺀다', async () => {
+    loginWithTeams([10])
+    postApi(() => pagedPosts([makePost()]))
+    renderRoute('/')
+    await screen.findByRole('link', { name: /번개FC/ })
+    await openFilter()
+    const hide = screen.getByRole('switch', { name: '우리 팀 글 숨기기' })
+    expect(hide).toBeChecked()
+
+    await userEvent.click(hide)
+
+    await waitFor(() => expect(requests.at(-1)!.searchParams.has('excludeTeamIds')).toBe(false))
+    expect(hide).not.toBeChecked()
+    expect(filterButton()).toHaveAccessibleName('필터 1')
+
+    await userEvent.click(screen.getByRole('button', { name: '초기화' }))
+
+    await waitFor(() => expect(requests.at(-1)!.searchParams.get('excludeTeamIds')).toBe('10'))
+    expect(screen.getByRole('switch', { name: '우리 팀 글 숨기기' })).toBeChecked()
+    expect(filterButton()).toHaveAccessibleName('필터')
   })
 })
 
