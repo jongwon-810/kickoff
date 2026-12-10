@@ -258,7 +258,7 @@ describe('경기 화면', () => {
     expect(screen.queryByRole('button', { name: '노을FC' })).not.toBeInTheDocument()
   })
 
-  it('드롭다운으로 한 팀의 경기만 골라 볼 수 있고 팀이 하나면 드롭다운이 없다', async () => {
+  it('필터 시트로 한 팀의 경기만 골라 볼 수 있다', async () => {
     loginAs([makeMyTeam(), makeMyTeam({ id: 30, name: '노을FC', role: 'MEMBER' })])
     server.use(
       teamGames(20, [makeGame({ id: 706 })]),
@@ -271,25 +271,33 @@ describe('경기 화면', () => {
     const section = await screen.findByRole('region', { name: '예정' })
     await waitFor(() => expect(within(section).getAllByRole('link')).toHaveLength(2))
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: '팀 선택' }), '노을FC')
+    expect(screen.getByText('전체 팀 · 경기 2건')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /필터/ }))
+    await userEvent.click(screen.getByRole('radio', { name: /노을FC/ }))
+    // 바꾸면 바로 뒤의 목록과 줄의 요약에 반영되고, 아래 버튼은 지금 조건의 경기 수를 말한다.
+    expect(screen.getByRole('button', { name: '경기 1건 보기' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '경기 1건 보기' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByText('노을FC · 경기 1건')).toBeInTheDocument()
 
     const links = within(await screen.findByRole('region', { name: '예정' })).getAllByRole('link')
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/games/707'])
     // 한 팀만 보면 카드에 팀 이름 표시는 필요 없다.
     expect(within(links[0]).queryByText('노을FC')).not.toBeInTheDocument()
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: '팀 선택' }), '전체 팀')
+    await userEvent.click(screen.getByRole('button', { name: /필터/ }))
+    await userEvent.click(screen.getByRole('button', { name: '초기화' }))
     expect(within(await screen.findByRole('region', { name: '예정' })).getAllByRole('link')).toHaveLength(2)
   })
 
-  it('팀이 하나면 팀 드롭다운이 없다', async () => {
+  it('팀이 하나면 필터가 없다', async () => {
     loginAs([makeMyTeam()])
     server.use(teamGames(20, [makeGame({ id: 706 })]))
 
     renderRoute('/games')
 
     await screen.findByRole('region', { name: '예정' })
-    expect(screen.queryByRole('combobox', { name: '팀 선택' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /필터/ })).not.toBeInTheDocument()
   })
 
   it('한 팀의 경기를 불러오지 못해도 나머지 팀의 경기는 보이고 다시 시도할 수 있다', async () => {

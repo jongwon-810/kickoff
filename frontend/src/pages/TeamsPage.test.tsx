@@ -101,9 +101,11 @@ describe('팀 탭 목록', () => {
     expect(queries[0].get('size')).toBe('20')
 
     await userEvent.type(screen.getByRole('searchbox'), '번개')
-    await userEvent.selectOptions(screen.getByLabelText('지역'), '서울 마포구')
-    await userEvent.selectOptions(screen.getByLabelText('실력'), 'ADVANCED')
-    await userEvent.selectOptions(screen.getByLabelText('포메이션'), '4-3-3')
+    await userEvent.click(screen.getByRole('button', { name: /필터/ }))
+    const sheet = screen.getByRole('dialog', { name: '필터' })
+    await userEvent.selectOptions(within(sheet).getByLabelText('지역'), '서울 마포구')
+    await userEvent.click(within(sheet).getByRole('button', { name: '상급' }))
+    await userEvent.click(within(sheet).getByRole('button', { name: '4-3-3' }))
 
     await waitFor(() => {
       const last = queries[queries.length - 1]
@@ -114,6 +116,19 @@ describe('팀 탭 목록', () => {
     })
     expect(screen.queryByRole('button', { name: '모집 중' })).not.toBeInTheDocument()
     expect(await screen.findByRole('heading', { level: 2, name: /찾은 팀/ })).toBeInTheDocument()
+    // 지역·실력·포메이션 세 조건이 걸려 필터 버튼에 3이 붙는다. 이름 검색은 세지 않는다.
+    expect(screen.getByRole('button', { name: /필터/ })).toHaveTextContent('3')
+
+    // 이미 고른 포메이션을 다시 누르면 풀리고, 초기화는 이름 검색을 남기고 나머지를 푼다.
+    await userEvent.click(within(sheet).getByRole('button', { name: '4-3-3' }))
+    await waitFor(() => expect(queries[queries.length - 1].get('formation')).toBeNull())
+    await userEvent.click(within(sheet).getByRole('button', { name: '초기화' }))
+    await waitFor(() => {
+      const last = queries[queries.length - 1]
+      expect(last.get('q')).toBe('번개')
+      expect(last.get('region')).toBeNull()
+      expect(last.get('skillLevel')).toBeNull()
+    })
   })
 
   it('조건에 맞는 팀이 없으면 안내한다', async () => {
@@ -179,7 +194,9 @@ describe('팀 탭의 내 팀', () => {
     renderRoute('/teams')
     await screen.findByRole('region', { name: '내 팀' })
 
+    await userEvent.click(screen.getByRole('button', { name: /필터/ }))
     await userEvent.selectOptions(screen.getByLabelText('지역'), '서울 마포구')
+    await userEvent.click(screen.getByRole('button', { name: /팀 보기/ }))
 
     await waitFor(() => expect(screen.queryByRole('region', { name: '내 팀' })).not.toBeInTheDocument())
     expect(screen.getByRole('link', { name: /팀2/ })).toBeInTheDocument()

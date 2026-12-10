@@ -75,6 +75,9 @@ function TeamsGames({ teams }: { teams: MyTeam[] }) {
   const [teamId, setTeamId] = useState('')
   // 탭 이름에 붙는 숫자는 결과를 입력하거나 확인해야 하는 경기다. 고른 팀과 관계없이 모든 팀 몫을 센다.
   const waiting = splitActive(mergeGames(teams, active, 'asc'), now).awaiting.length
+  // 고른 팀의 경기만 보이고, 필터 줄과 시트의 버튼은 지금 보이는 경기 수를 말한다.
+  const shown = narrowToTeam(teams, tab === 'active' ? active : past, teamId)
+  const shownCount = shown.queries.some((query) => query.data) ? mergeGames(shown.teams, shown.queries, 'asc').length : undefined
 
   return (
     <>
@@ -102,9 +105,9 @@ function TeamsGames({ teams }: { teams: MyTeam[] }) {
           지난 경기
         </button>
       </div>
-      <TeamFilter teams={teams} value={teamId} onChange={setTeamId} />
+      <TeamFilter teams={teams} value={teamId} onChange={setTeamId} noun="경기" count={shownCount} />
       <div role="tabpanel" id="panel-games" aria-labelledby={`tab-${tab}`} className="game-panel">
-        {tab === 'active' ? <ActiveList {...narrowToTeam(teams, active, teamId)} now={now} /> : <PastList {...narrowToTeam(teams, past, teamId)} now={now} />}
+        {tab === 'active' ? <ActiveList {...shown} now={now} /> : <PastList {...shown} now={now} />}
       </div>
     </>
   )

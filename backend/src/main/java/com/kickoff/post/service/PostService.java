@@ -39,6 +39,7 @@ public class PostService {
     private static final List<TeamRole> MANAGER_ROLES = List.of(TeamRole.LEADER, TeamRole.MANAGER);
 
     private static final int MAX_PAGE_SIZE = 50;
+    private static final int MAX_EXCLUDED_TEAMS = 50;
 
     /** 마감된 글을 팀의 글 목록에서 계속 보여 주는 기간(경기 시작 시각부터). */
     private static final Duration CLOSED_VISIBLE_DAYS = Duration.ofDays(30);
@@ -210,7 +211,9 @@ public class PostService {
                 || (search.lat() >= -90 && search.lat() <= 90 && search.lng() >= -180 && search.lng() <= 180);
         boolean pageValid = search.page() >= 0 && search.size() >= 1 && search.size() <= MAX_PAGE_SIZE;
         boolean sortValid = search.sort() != PostSort.DISTANCE || search.hasOrigin();
-        if (!(originPaired && originInRange && pageValid && sortValid)) {
+        // 한 사람이 속할 수 있는 팀 수를 넉넉히 넘는 목록은 잘못된 요청이다.
+        boolean excludedValid = search.excludeTeamIds().size() <= MAX_EXCLUDED_TEAMS;
+        if (!(originPaired && originInRange && pageValid && sortValid && excludedValid)) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
     }

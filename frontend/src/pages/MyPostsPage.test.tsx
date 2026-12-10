@@ -83,11 +83,26 @@ describe('우리 팀 글', () => {
     renderRoute('/posts/mine')
 
     await userEvent.click(await screen.findByRole('button', { name: /마감/ }))
-    const waiting = await screen.findByRole('link', { name: /받은 신청 3건/ })
+    const waiting = await screen.findByRole('link', { name: /^답하지 않은 신청 2건/ })
     expect(waiting).toHaveAttribute('href', '/requests?post=1')
-    expect(waiting).toHaveTextContent('답하지 않은 2건')
-    expect(screen.getByRole('link', { name: /받은 신청 0건/ })).toHaveTextContent('기다리는 중')
+    expect(waiting).toHaveTextContent('총 3건')
     expect(screen.getByRole('link', { name: /받은 신청 1건/ })).toHaveTextContent('경기 확정')
+    // 신청이 없는 글은 갈 곳이 없어 링크가 아니라 안내만 있다.
+    expect(screen.getByText('아직 받은 신청이 없어요')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /아직 받은 신청이 없어요/ })).not.toBeInTheDocument()
+  })
+
+  it('카드는 시간, 팀, 구장만 보여 주고 비용과 모집 상태 칩은 없다', async () => {
+    loginWith([makeMyTeam({ id: 10, name: '번개FC' })])
+    teamPosts(10, [makeTeamPost({ id: 1, requestCount: 0 })])
+
+    renderRoute('/posts/mine')
+
+    const card = await screen.findByRole('article')
+    expect(card).toHaveTextContent('번개FC')
+    expect(card).toHaveTextContent('손기정체육공원')
+    expect(card).not.toHaveTextContent('반반')
+    expect(card).not.toHaveTextContent('모집 중')
   })
 
   it('여러 팀의 글을 시작이 이른 순으로 합친다', async () => {

@@ -126,6 +126,24 @@ class PostListTest extends PostTestSupport {
     }
 
     @Test
+    void 제외한_팀의_글은_목록과_전체_개수에서_빠진다() {
+        var stadium = newStadium();
+        var mine = team("우리FC", SkillLevel.INTERMEDIATE);
+        var mineToo = team("우리2FC", SkillLevel.INTERMEDIATE);
+        var other = team("번개FC", SkillLevel.INTERMEDIATE);
+        newPost(mine, stadium, inHours(10));
+        newPost(mineToo, stadium, inHours(15));
+        var others = newPost(other, stadium, inHours(20));
+
+        var result = list("excludeTeamIds={a},{b}", mine.getId(), mineToo.getId());
+
+        assertThat(ids(result)).containsExactly(idOf(others));
+        assertThat(result).bodyJson().extractingPath("$.totalElements").isEqualTo(1);
+        assertThat(ids(list("excludeTeamIds={a}", mine.getId()))).hasSize(2);
+        assertThat(ids(list("excludeTeamIds="))).hasSize(3);
+    }
+
+    @Test
     void 매너_점수순은_평균이_높은_팀이_먼저이고_평가가_없는_팀은_맨_뒤다() {
         var stadium = newStadium();
         var none = team("신생FC", SkillLevel.BEGINNER);
@@ -199,7 +217,8 @@ class PostListTest extends PostTestSupport {
 
     @ParameterizedTest
     @ValueSource(strings = {"sort=DISTANCE", "lat=37.5663", "lng=126.9779", "date=2026-13-40", "date=abc", "sort=NEAR",
-            "skillLevel=EXPERT", "page=-1", "size=0", "size=51", "lat=100&lng=126.9779", "lat=37.5663&lng=200"})
+            "skillLevel=EXPERT", "page=-1", "size=0", "size=51", "lat=100&lng=126.9779", "lat=37.5663&lng=200",
+            "excludeTeamIds=abc"})
     void 올바르지_않은_조건은_400이다(String query) {
         assertThat(list(query)).hasStatus(HttpStatus.BAD_REQUEST);
     }

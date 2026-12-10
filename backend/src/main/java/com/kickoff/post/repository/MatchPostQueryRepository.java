@@ -52,6 +52,10 @@ public class MatchPostQueryRepository {
             where.append(" and t.skill_level = :skillLevel");
             params.put("skillLevel", search.skillLevel().name());
         }
+        if (!search.excludeTeamIds().isEmpty()) {
+            where.append(" and p.host_team_id not in (:excludeTeamIds)");
+            params.put("excludeTeamIds", search.excludeTeamIds());
+        }
 
         long total = ((Number) query("select count(*)" + FROM_WHERE + where, params).getSingleResult()).longValue();
 

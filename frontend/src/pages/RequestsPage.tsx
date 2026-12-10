@@ -98,6 +98,11 @@ function RequestsBody({ teams }: { teams: MyTeam[] }) {
   }, [targetPost, settled, tab, received])
 
   const waiting = received.reduce((sum, query) => sum + pendingCount(query.data?.items ?? []), 0)
+  // 고른 팀의 것만 보이고, 필터 줄과 시트의 버튼은 지금 보이는 개수를 말한다. 받은 신청은 답할 수 있는 것만 센다.
+  const shown = narrowToTeam(teams, tab === 'received' ? received : sent, teamId)
+  const loaded = shown.queries.filter((query) => query.data)
+  const shownItems = loaded.flatMap((query) => query.data!.items)
+  const shownCount = loaded.length === 0 ? undefined : tab === 'received' ? pendingCount(shownItems) : shownItems.length
 
   return (
     <>
@@ -125,12 +130,12 @@ function RequestsBody({ teams }: { teams: MyTeam[] }) {
           보낸 신청
         </button>
       </div>
-      <TeamFilter teams={teams} value={teamId} onChange={setTeamId} />
+      <TeamFilter teams={teams} value={teamId} onChange={setTeamId} noun="신청" count={shownCount} />
       <div role="tabpanel" id="panel-requests" aria-labelledby={`tab-${tab}`} className="request-panel">
         {tab === 'received' ? (
-          <ReceivedList {...narrowToTeam(teams, received, teamId)} now={now} />
+          <ReceivedList {...shown} now={now} />
         ) : (
-          <SentList {...narrowToTeam(teams, sent, teamId)} now={now} />
+          <SentList {...shown} now={now} />
         )}
       </div>
     </>

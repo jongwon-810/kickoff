@@ -251,18 +251,28 @@ describe('우리 팀 글 목록 규칙', () => {
     expect(grouped.closed.map((post) => post.id)).toEqual([4, 3])
   })
 
-  it('받은 신청 줄은 답하지 않은 신청을 먼저, 없으면 글의 상태를 말한다', () => {
+  it('받은 신청 줄은 답하지 않은 신청을 먼저 말하고, 전부 답했으면 받은 수와 글의 상태를 말한다', () => {
     expect(receivedSummary({ status: 'OPEN', requestCount: 3, pendingCount: 2 })).toEqual({
-      title: '받은 신청 3건',
-      state: '답하지 않은 2건',
-      urgent: true,
+      kind: 'pending',
+      title: '답하지 않은 신청 2건',
+      note: '총 3건',
     })
+    expect(receivedSummary({ status: 'OPEN', requestCount: 2, pendingCount: 2 }).note).toBeNull()
+    expect(receivedSummary({ status: 'OPEN', requestCount: 2, pendingCount: 0 })).toEqual({
+      kind: 'received',
+      title: '받은 신청 2건',
+      note: '기다리는 중',
+    })
+    expect(receivedSummary({ status: 'CLOSED', requestCount: 2, pendingCount: 0 }).note).toBe('경기 확정')
+  })
+
+  it('받은 신청이 없으면 링크 없이 안내만 한다', () => {
     expect(receivedSummary({ status: 'OPEN', requestCount: 0, pendingCount: 0 })).toEqual({
-      title: '받은 신청 0건',
-      state: '기다리는 중',
-      urgent: false,
+      kind: 'none',
+      title: '아직 받은 신청이 없어요',
+      note: null,
     })
-    expect(receivedSummary({ status: 'CLOSED', requestCount: 2, pendingCount: 0 }).state).toBe('경기 확정')
+    expect(receivedSummary({ status: 'CLOSED', requestCount: 0, pendingCount: 0 }).title).toBe('받은 신청이 없었어요')
   })
 })
 
