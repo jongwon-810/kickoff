@@ -1,0 +1,72 @@
+# 운영 서버(AWS EC2, t4g.micro: ARM 메모리 1GB + 스왑 2GB)용.
+# 서버에서 이 파일과 같은 폴더에 .env(.env.prod.example 참고)를 두고 실행한다.
+#   docker compose -f compose.prod.yaml pull app && docker compose -f compose.prod.yaml up -d
+# 앞단의 Nginx와 HTTPS 인증서는 컨테이너가 아니라 서버에 직접 설치한다(infra/nginx/kickoff.conf).
+name: kickoff
+
+services:
+  app:
+    # GitHub Actions(backend-ci의 image 작업)가 main에 들어온 커밋마다 ARM 이미지를 올린다.
+    # 특정 커밋으로 되돌릴 때는 APP_TAG=<커밋 SHA>를 붙여 실행한다.
+    image: ghcr.io/jongwon-810/kickoff-backend:${APP_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/kickoff
+      DB_USERNAME: ${DB_USERNAME:?DB_USERNAME이 .env에 없습니다}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD가 .env에 없습니다}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET이 .env에 없습니다}
+      SPRINGDOC_API_DOCS_ENABLED: "false"
+      SPRINGDOC_SWAGGER_UI_ENABLED: "false"
+    # 서버 밖에서는 Nginx(443)를 거쳐서만 들어온다.
+    ports:
+      - "127.0.0.1:8080:8080"
+    # Dockerfile의 -XX:MaxRAMPercentage=70이 이 한도를 기준으로 힙을 잡는다(약 360MB).
+    mem_limit: 512m
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    command:
+      - --default-time-zone=+00:00
+      - --character-set-server=utf8mb4
+      # 메모리 1GB 서버에 맞춘 값. performance_schema만 꺼도 100MB 넘게 준다.
+      - --performance-schema=OFF
+      - --innodb-buffer-pool-size=128M
+      - --max-connections=50
+    environment:
+      MYSQL_DATABASE: kickoff
+      MYSQL_USER: ${DB_USERNAME}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD가 .env에 없습니다}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # -h 127.0.0.1: 초기화 중의 임시 서버(소켓 전용)를 준비 완료로 판단하지 않는다.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\""]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    # Refresh 토큰이 들어 있어 재시작해도 남도록 디스크에 기록한다. 가득 차면 지우지 않고 쓰기를 거절한다.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  mysql-data:
+  redis-data:
