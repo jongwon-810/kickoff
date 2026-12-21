@@ -202,6 +202,9 @@
 | `/me` | 내 정보 수정, 내 팀, 로그아웃 |
 
 ### 6.8 배포와 운영
+
+**변경 2026-12-21:** 백엔드, MySQL, Redis를 AWS EC2 한 대(시드니, t4g.micro, Docker Compose)로 옮겼습니다. 앞단은 서버에 설치한 Nginx + Let's Encrypt, 도메인은 `kickoff-api.duckdns.org`, 이미지는 GitHub Actions가 GHCR에 올립니다. Railway는 체험 기간이 끝나 멈췄고, 그 안의 데이터는 테스트용이라 옮기지 않았습니다. 이유와 절차는 `docs/pr/12-aws-ec2.md`, `docs/pr/12-2-vercel-ec2.md`에 있습니다. 아래 Railway 내용은 그 전의 기록입니다.
+
 - 테스트는 GitHub Actions(기존 CI)가 하고, 백엔드는 Railway가 `backend/Dockerfile`로 빌드해 실행합니다. 프론트는 Vercel이 배포합니다 `[변경 2026-12-02]`. 배포 시점(GitHub 연결 자동 배포 여부)은 배포 PR에서 정합니다.
 - Railway 서비스는 백엔드, MySQL, Redis 세 개입니다. Free 플랜은 월 $1 사용량 한도이고 서비스가 5~10분 동안 외부로 나가는 트래픽이 없으면 잠들며 서비스당 메모리가 0.5GB로 제한됩니다(Railway 문서, 2026-12-02 확인). 스프링 부트에는 빠듯해서 Hobby 플랜(월 $5, 사용량 $5 포함)을 전제로 합니다 `[제안]`. 요금은 서비스를 만들기 전에 다시 확인합니다.
 - MySQL 정기 백업(`mysqldump`)은 유지합니다. 방법은 배포 PR에서 정합니다. 첫날 Railway 사용량 알림과 한도를 확인합니다.

@@ -27,11 +27,11 @@ docker compose -f infra/compose.local.yaml up -d --wait
 - API 문서: http://localhost:8080/swagger-ui/index.html
 
 ### 환경 변수
-로컬에서는 설정할 것이 없습니다. 아래는 배포 환경(Railway)에서 설정하는 값입니다.
+로컬에서는 설정할 것이 없습니다. 아래는 배포 환경에서 쓰는 값입니다. 운영 서버(AWS EC2)에서는 `infra/compose.prod.yaml`이 넣어 주고, 비밀 값만 서버의 `infra/.env`에 둡니다(`docs/pr/12-aws-ec2.md`).
 
 | 이름 | 설명 |
 |---|---|
-| `PORT` | 서버가 들을 포트. Railway가 넣어 주며, 없으면 8080입니다. |
+| `PORT` | 서버가 들을 포트. 없으면 8080입니다. |
 | `DB_URL` | MySQL JDBC 주소. `jdbc:mysql://호스트:포트/데이터베이스` 형태입니다. |
 | `DB_USERNAME`, `DB_PASSWORD` | MySQL 사용자와 비밀번호 |
 | `REDIS_HOST`, `REDIS_PORT` | Redis 주소 |
@@ -81,7 +81,7 @@ http://localhost:5173 에 접속합니다. `/api` 요청은 `localhost:8080`의 
 $env:API_PROXY_TARGET = 'http://localhost:18080'
 ```
 
-회원가입과 로그인은 백엔드가 실행 중이어야 합니다. Refresh 쿠키가 `Secure`라서 `localhost` 대신 IP 주소(`http`)로 접속하면 새로고침할 때 로그인이 풀립니다. Vercel 배포 주소는 `frontend/vercel.json`의 rewrites로 `/api`를 Railway 백엔드에 넘깁니다. 같은 출처로 보이므로 Refresh 쿠키가 그대로 동작합니다.
+회원가입과 로그인은 백엔드가 실행 중이어야 합니다. Refresh 쿠키가 `Secure`라서 `localhost` 대신 IP 주소(`http`)로 접속하면 새로고침할 때 로그인이 풀립니다. Vercel 배포 주소는 `frontend/vercel.json`의 rewrites로 `/api`를 운영 서버(`https://kickoff-api.duckdns.org`, AWS EC2)에 넘깁니다. 같은 출처로 보이므로 Refresh 쿠키가 그대로 동작합니다.
 
 ### 지도 키 (구장 찾기 화면)
 
