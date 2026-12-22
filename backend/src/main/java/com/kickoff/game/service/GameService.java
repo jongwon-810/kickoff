@@ -17,6 +17,7 @@ import com.kickoff.team.domain.Team;
 import com.kickoff.team.domain.TeamRole;
 import com.kickoff.team.repository.TeamMemberRepository;
 import com.kickoff.team.repository.TeamRepository;
+import com.kickoff.notification.service.Notifier;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -43,14 +44,16 @@ public class GameService {
     private final TeamMemberRepository teamMembers;
     private final TeamRepository teams;
     private final ReviewRepository reviews;
+    private final Notifier notifier;
     private final Clock clock;
 
     public GameService(GameRepository games, TeamMemberRepository teamMembers, TeamRepository teams,
-            ReviewRepository reviews, Clock clock) {
+            ReviewRepository reviews, Notifier notifier, Clock clock) {
         this.games = games;
         this.teamMembers = teamMembers;
         this.teams = teams;
         this.reviews = reviews;
+        this.notifier = notifier;
         this.clock = clock;
     }
 
@@ -159,6 +162,7 @@ public class GameService {
         if (!now.isBefore(game.getMatchAt().minus(LATE_CANCEL_WINDOW))) {
             teams.incrementLateCancelCount(actor.getId());
         }
+        notifier.gameCanceled(game, actor, memberId);
     }
 
     /**
@@ -184,6 +188,7 @@ public class GameService {
             throw new BusinessException(ErrorCode.RESULT_NOT_PROPOSABLE);
         }
         game.propose(actor, request.homeScore(), request.awayScore(), now);
+        notifier.resultProposed(game, actor, memberId);
         return toDetail(game, memberId);
     }
 
@@ -192,6 +197,7 @@ public class GameService {
     public GameDetailResponse confirm(long memberId, long gameId) {
         var game = lockProposed(memberId, gameId);
         game.confirm();
+        notifier.resultConfirmed(game, memberId);
         return toDetail(game, memberId);
     }
 
@@ -200,6 +206,10 @@ public class GameService {
     public GameDetailResponse dispute(long memberId, long gameId) {
         var game = lockProposed(memberId, gameId);
         game.dispute();
+        // 이의를 낸 팀은 제안하지 않은 쪽이다.
+        var by = game.getResultProposedBy().getId().equals(game.getHomeTeam().getId())
+                ? game.getAwayTeam() : game.getHomeTeam();
+        notifier.resultDisputed(game, by, memberId);
         return toDetail(game, memberId);
     }
 
@@ -288,6 +298,7 @@ public class GameService {
         }
         var target = writer.getId().equals(game.getHomeTeam().getId()) ? game.getAwayTeam() : game.getHomeTeam();
         reviews.save(Review.noShowReport(game, writer.getId(), target.getId(), now));
+        notifier.noShowReported(game, target, memberId);
         return toDetail(game, memberId);
     }
 
@@ -356,6 +367,7 @@ public class GameService {
             return false;
         }
         game.confirm();
+        notifier.resultConfirmed(game, null);
         return true;
     }
 

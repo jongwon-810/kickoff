@@ -5,6 +5,7 @@ import static org.mockito.Mockito.mock;
 
 import com.kickoff.game.repository.GameRepository;
 import com.kickoff.game.service.GameService;
+import com.kickoff.notification.service.NotificationJobs;
 import com.kickoff.post.repository.MatchPostRepository;
 import com.kickoff.post.service.PostExpiryService;
 import com.kickoff.review.repository.ReviewRepository;
@@ -25,6 +26,7 @@ class SchedulingConfigTest {
             .withBean(GameService.class, () -> mock(GameService.class))
             .withBean(MatchPostRepository.class, () -> mock(MatchPostRepository.class))
             .withBean(PostExpiryService.class, () -> mock(PostExpiryService.class))
+            .withBean(NotificationJobs.class, () -> mock(NotificationJobs.class))
             .withBean(Clock.class, Clock::systemUTC)
             .withBean(MaintenanceScheduler.class);
 

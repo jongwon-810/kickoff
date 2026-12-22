@@ -4,6 +4,7 @@ import com.kickoff.game.domain.Game;
 import com.kickoff.game.repository.GameRepository;
 import com.kickoff.global.error.BusinessException;
 import com.kickoff.global.error.ErrorCode;
+import com.kickoff.notification.service.Notifier;
 import com.kickoff.post.domain.MatchPost;
 import com.kickoff.post.domain.PostStatus;
 import com.kickoff.post.repository.MatchPostRepository;
@@ -45,15 +46,17 @@ public class RequestService {
     private final TeamRepository teams;
     private final TeamMemberRepository teamMembers;
     private final GameRepository games;
+    private final Notifier notifier;
     private final Clock clock;
 
     public RequestService(MatchRequestRepository requests, MatchPostRepository posts, TeamRepository teams,
-            TeamMemberRepository teamMembers, GameRepository games, Clock clock) {
+            TeamMemberRepository teamMembers, GameRepository games, Notifier notifier, Clock clock) {
         this.requests = requests;
         this.posts = posts;
         this.teams = teams;
         this.teamMembers = teamMembers;
         this.games = games;
+        this.notifier = notifier;
         this.clock = clock;
     }
 
@@ -86,6 +89,7 @@ public class RequestService {
                 case CANCELED -> result.reapply(request.message());
             }
         }
+        notifier.requestReceived(result, memberId);
         initializeForResponse(result);
         return result;
     }
@@ -106,6 +110,7 @@ public class RequestService {
         requireLeader(memberId, request.getPost().getHostTeam().getId());
         requirePending(request);
         request.reject();
+        notifier.requestRejected(request, memberId);
         initializeForResponse(request);
         return request;
     }
@@ -141,8 +146,13 @@ public class RequestService {
         post.close();
         // 수락한 신청이 대기로 남은 채 일괄 거절에 걸리지 않도록 먼저 반영한다.
         requests.flush();
+        // 일괄 거절 전에 남은 대기 팀을 읽어 둔다(수락한 신청은 위에서 반영돼 빠진다).
+        var closedTeamIds = requests.findPendingApplicantTeamIds(post.getId());
         requests.rejectPendingByPostId(post.getId());
-        return games.save(new Game(post, applicant));
+        var game = games.save(new Game(post, applicant));
+        notifier.gameConfirmed(game, memberId);
+        notifier.requestsClosedByAccept(post, closedTeamIds, memberId);
+        return game;
     }
 
     /** 주최 팀의 팀장·운영진이 글의 신청을 최신순으로 본다. 없는 글 404, 권한 없음 403. */

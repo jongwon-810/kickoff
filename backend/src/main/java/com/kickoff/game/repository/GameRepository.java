@@ -101,6 +101,39 @@ public interface GameRepository extends JpaRepository<Game, Long> {
     List<Long> findAutoConfirmIds(Instant threshold, Pageable pageable);
 
     /**
+     * 경기 전날 알림 후보: [from, to)에 시작하는 예정 경기 중 아직 전날 알림이 없는 것. 이미 보낸 경기를 빼야 한 번에
+     * 보는 수가 차도 뒤 경기가 밀리지 않는다. 보낼지는 NotificationJobs가 잠근 뒤 정한다.
+     */
+    @Query("""
+            select g.id from Game g
+            where g.status = com.kickoff.game.domain.GameStatus.SCHEDULED
+              and g.matchAt >= :from and g.matchAt < :to
+              and not exists (select 1 from Notification n
+                              where n.dedupeKey = concat('game:', cast(g.id as String), ':eve'))
+            order by g.matchAt, g.id""")
+    List<Long> findEveCandidateIds(Instant from, Instant to, Pageable pageable);
+
+    /**
+     * 평가 마감 알림 후보: [endFrom, endTo]에 끝난, 취소·노쇼가 아닌 경기(끝 경계 포함: 종료 후 정확히 2일) 중 아직
+     * 할 일이 남은 팀이 있는 것. 팀마다 평가(노쇼 신고 포함)나 평가 마감 알림이 있으면 끝난 팀이다.
+     */
+    @Query("""
+            select g.id from Game g
+            where g.status <> com.kickoff.game.domain.GameStatus.CANCELED
+              and g.status <> com.kickoff.game.domain.GameStatus.NO_SHOW
+              and g.endAt >= :endFrom and g.endAt <= :endTo
+              and not (
+                (exists (select 1 from Review r where r.game = g and r.writerTeamId = g.homeTeam.id)
+                 or exists (select 1 from Notification n where n.dedupeKey
+                            = concat('game:', cast(g.id as String), ':review-due:', cast(g.homeTeam.id as String))))
+                and
+                (exists (select 1 from Review r where r.game = g and r.writerTeamId = g.awayTeam.id)
+                 or exists (select 1 from Notification n where n.dedupeKey
+                            = concat('game:', cast(g.id as String), ':review-due:', cast(g.awayTeam.id as String)))))
+            order by g.endAt, g.id""")
+    List<Long> findReviewDueCandidateIds(Instant endFrom, Instant endTo, Pageable pageable);
+
+    /**
      * 팀의 전적을 한 쿼리로 센다. 홈이든 원정이든 확정되어 스코어가 있는 경기(FINISHED)만 세고,
      * 취소·결과 대기·제안 중·이의 중인 경기는 세지 않는다.
      */
