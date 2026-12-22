@@ -48,6 +48,10 @@ public interface TeamMemberRepository extends JpaRepository<TeamMember, Long> {
             where tm.team.id = :teamId and tm.role = com.kickoff.team.domain.TeamRole.LEADER""")
     Optional<TeamMember> findLeaderWithMember(long teamId);
 
+    /** 알림 받을 사람: 그 팀에서 역할이 roles 중 하나인 회원 id. */
+    @Query("select tm.member.id from TeamMember tm where tm.team.id = :teamId and tm.role in :roles")
+    List<Long> findMemberIdsByTeamIdAndRoleIn(long teamId, Collection<TeamRole> roles);
+
     boolean existsByMemberIdAndRole(long memberId, TeamRole role);
 
     boolean existsByTeamIdAndMemberIdAndRoleIn(long teamId, long memberId, Collection<TeamRole> roles);

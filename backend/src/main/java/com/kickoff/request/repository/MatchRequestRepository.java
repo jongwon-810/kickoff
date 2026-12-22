@@ -100,6 +100,12 @@ public interface MatchRequestRepository extends JpaRepository<MatchRequest, Long
      * 글의 대기 신청을 모두 거절 상태로 바꾼다. 영속성 컨텍스트를 비우지 않는다. 비우면 이미 읽은 글이 분리되어
      * 뒤이은 상태 변경이 저장되지 않는다.
      */
+    /** 그 글의 대기 신청 팀 id. 일괄 거절(rejectPendingByPostId) 전에 읽어 알림을 보낸다. */
+    @Query("""
+            select r.applicantTeam.id from MatchRequest r
+            where r.post.id = :postId and r.status = com.kickoff.request.domain.RequestStatus.PENDING""")
+    List<Long> findPendingApplicantTeamIds(long postId);
+
     @Modifying
     @Query("""
             update MatchRequest r set r.status = com.kickoff.request.domain.RequestStatus.REJECTED

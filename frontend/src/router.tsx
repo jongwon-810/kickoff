@@ -8,6 +8,7 @@ import { LoginPage } from './pages/LoginPage'
 import { MePage } from './pages/MePage'
 import { MyPostsPage } from './pages/MyPostsPage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { NotificationsPage } from './pages/NotificationsPage'
 import { PostDetailPage } from './pages/PostDetailPage'
 import { PostCreatePage, PostEditPage } from './pages/PostFormPage'
 import { RequestsPage } from './pages/RequestsPage'
@@ -43,6 +44,7 @@ export const routes: RouteObject[] = [
           { path: 'me', element: <MePage /> },
           { path: 'me/teams/:teamId', element: <TeamDetailPage /> },
           { path: 'posts/mine', element: <MyPostsPage /> },
+          { path: 'notifications', element: <NotificationsPage />, handle: { hideNav: true } },
           { path: 'posts/new', element: <PostCreatePage />, handle: { hideNav: true } },
           { path: 'posts/:postId/edit', element: <PostEditPage />, handle: { hideNav: true } },
           { path: 'teams/join', element: <TeamStartPage />, handle: { hideNav: true } },

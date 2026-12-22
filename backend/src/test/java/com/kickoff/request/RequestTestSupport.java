@@ -31,6 +31,7 @@ import com.kickoff.team.domain.TeamMember;
 import com.kickoff.team.domain.TeamRole;
 import com.kickoff.team.repository.TeamMemberRepository;
 import com.kickoff.team.repository.TeamRepository;
+import com.kickoff.notification.repository.NotificationRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -97,6 +98,9 @@ abstract class RequestTestSupport {
     TokenService tokenService;
 
     @Autowired
+    NotificationRepository notifications;
+
+    @Autowired
     JdbcTemplate jdbc;
 
     @Autowired
@@ -110,6 +114,7 @@ abstract class RequestTestSupport {
     @AfterEach
     void 데이터를_지운다() {
         clock.reset();
+        notifications.deleteAll();
         reviews.deleteAll();
         games.deleteAll();
         matchRequests.deleteAll();

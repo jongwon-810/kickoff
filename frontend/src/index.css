@@ -4282,3 +4282,89 @@ button.pick-option[aria-pressed='true'] .pick-mark {
 .notification-section .profile-card {
   margin-bottom: 0;
 }
+
+/* 알림(N-2): 모집 탭 머리의 종 버튼과 /notifications 목록. */
+.home-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.bell-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--ink);
+  border-radius: 50%;
+}
+
+.bell-badge {
+  position: absolute;
+  top: 0.125rem;
+  right: 0;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.3rem;
+  color: var(--paper);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+  text-align: center;
+  background: var(--danger);
+  border-radius: 0.625rem;
+}
+
+.notification-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+.notification-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.notification-item {
+  display: grid;
+  grid-template-columns: 0.5rem 1fr auto;
+  align-items: baseline;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  padding: 0.875rem 1rem;
+  color: var(--slate);
+  text-decoration: none;
+}
+
+.notification-item.unread {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.notification-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--danger);
+  border-radius: 50%;
+}
+
+.notification-message {
+  grid-column: 2;
+}
+
+.notification-time {
+  color: var(--sub);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.notification-empty {
+  color: var(--sub);
+  text-align: center;
+}

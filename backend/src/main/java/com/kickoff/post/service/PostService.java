@@ -17,6 +17,7 @@ import com.kickoff.stadium.repository.StadiumRepository;
 import com.kickoff.team.domain.TeamRole;
 import com.kickoff.team.repository.TeamMemberRepository;
 import com.kickoff.team.repository.TeamRepository;
+import com.kickoff.notification.service.Notifier;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
@@ -50,15 +51,18 @@ public class PostService {
     private final TeamMemberRepository teamMembers;
     private final StadiumRepository stadiums;
     private final MatchRequestRepository requests;
+    private final Notifier notifier;
 
     public PostService(MatchPostRepository posts, MatchPostQueryRepository postQueries, TeamRepository teams,
-            TeamMemberRepository teamMembers, StadiumRepository stadiums, MatchRequestRepository requests) {
+            TeamMemberRepository teamMembers, StadiumRepository stadiums, MatchRequestRepository requests,
+            Notifier notifier) {
         this.posts = posts;
         this.postQueries = postQueries;
         this.teams = teams;
         this.teamMembers = teamMembers;
         this.stadiums = stadiums;
         this.requests = requests;
+        this.notifier = notifier;
     }
 
     /**
@@ -111,9 +115,11 @@ public class PostService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void cancel(long memberId, long postId) {
         var post = lockOpenPostOfManager(memberId, postId);
-        // 대기 신청이 닫힌 글에 남지 않게, 글을 잠근 채로 같은 트랜잭션에서 거절한다.
+        // 대기 신청이 닫힌 글에 남지 않게, 글을 잠근 채로 같은 트랜잭션에서 거절한다. 그 팀들에게 알린다.
+        var closedTeamIds = requests.findPendingApplicantTeamIds(postId);
         requests.rejectPendingByPostId(postId);
         post.cancel();
+        notifier.requestsClosedByPostDeleted(post, closedTeamIds, memberId);
     }
 
     /**
