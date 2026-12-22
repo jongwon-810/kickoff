@@ -262,6 +262,33 @@ describe('내 정보 화면', () => {
     expect(calls).toBe(1)
   })
 
+  it('로그아웃하면_이_기기의_푸시_구독을_지운다', async () => {
+    const endpoint = 'https://web.push.apple.com/abc'
+    const unsubscribe = vi.fn().mockResolvedValue(true)
+    const registration = { pushManager: { getSubscription: async () => ({ endpoint, unsubscribe }) } }
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { ready: Promise.resolve(registration), getRegistration: async () => registration },
+    })
+    let body: unknown
+    server.use(
+      http.post(LOGOUT, async ({ request }) => {
+        body = await request.json()
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    try {
+      await openMyPage()
+      await click('로그아웃')
+
+      expect(await heading(LOGIN_HEADING)).toBeInTheDocument()
+      expect(body).toEqual({ pushEndpoint: endpoint })
+      await waitFor(() => expect(unsubscribe).toHaveBeenCalled())
+    } finally {
+      Reflect.deleteProperty(navigator, 'serviceWorker')
+    }
+  })
+
   it('로그아웃_실패는_로그인_상태를_유지', async () => {
     server.use(http.post(LOGOUT, () => HttpResponse.error()))
     await openMyPage()

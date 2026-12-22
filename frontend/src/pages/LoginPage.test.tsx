@@ -59,6 +59,43 @@ describe('로그인 화면', () => {
     expect(bodies).toEqual([{ email: 'kim@example.com', password: 'test-password' }])
   })
 
+  it('이_기기가_푸시를_받던_중이면_로그인한_계정으로_구독을_옮긴다', async () => {
+    // 앞 사람이 로그아웃 없이 세션만 끝났어도, 이제 로그인한 사람의 알림이 오게 한다(알림 설계 7.2).
+    const endpoint = 'https://web.push.apple.com/abc'
+    const subscription = {
+      endpoint,
+      toJSON: () => ({ endpoint, keys: { p256dh: 'pkey', auth: 'akey' } }),
+      unsubscribe: vi.fn(),
+    }
+    const registration = { pushManager: { getSubscription: async () => subscription } }
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { ready: Promise.resolve(registration), getRegistration: async () => registration },
+    })
+    onTestFinished(() => {
+      Reflect.deleteProperty(navigator, 'serviceWorker')
+    })
+    const saved: { body: unknown; auth: string | null }[] = []
+    server.use(
+      http.post('*/api/v1/push/subscriptions', async ({ request }) => {
+        saved.push({ body: await request.json(), auth: request.headers.get('Authorization') })
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    loginApi()
+    renderRoute('/login')
+    await heading(LOGIN_HEADING)
+
+    await fillAndSubmit()
+
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0]).toEqual({
+      body: { endpoint, keys: { p256dh: 'pkey', auth: 'akey' } },
+      auth: `Bearer ${fakeToken('1')}`,
+    })
+    expect(subscription.unsubscribe).not.toHaveBeenCalled()
+  })
+
   it.each(['//evil.example', '/\\evil.example', '/\t/evil.example', 'https://evil.example'])(
     '외부_주소로는_이동하지_않는다: %j',
     async (from) => {

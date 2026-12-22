@@ -132,3 +132,16 @@ test('창을 먼저 앞으로 가져온 뒤 이동한다', async () => {
   await click({ url: '/games/3' })
   expect(order).toEqual(['focus', 'navigate'])
 })
+
+test('푸시가 오면 열린 창마다 알려서 화면을 갱신하게 한다', async () => {
+  const win = { url: `${ORIGIN}/`, postMessage: vi.fn() }
+  const other = { url: `${ORIGIN}/games/3`, postMessage: vi.fn() }
+  matchAll.mockResolvedValue([win, other])
+
+  await push({ json: () => ({ body: '새 알림', url: '/games/3' }) })
+
+  expect(matchAll).toHaveBeenCalledWith({ type: 'window', includeUncontrolled: true })
+  expect(win.postMessage).toHaveBeenCalledWith({ type: 'notification' })
+  expect(other.postMessage).toHaveBeenCalledWith({ type: 'notification' })
+  expect(showNotification).toHaveBeenCalled()
+})

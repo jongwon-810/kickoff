@@ -37,14 +37,24 @@ function readPush(data) {
   return { title: '킥오프', body: DEFAULT_BODY, url: '/' }
 }
 
+/** 열린 킥오프 화면에 푸시가 왔다고 알려 알림 개수·목록을 바로 다시 읽게 한다. */
+function tellOpenWindows() {
+  return Promise.resolve(self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+    .then((windows) => (windows || []).forEach((win) => win.postMessage({ type: 'notification' })))
+    .catch(() => undefined)
+}
+
 self.addEventListener('push', (event) => {
   const { title, body, url } = readPush(event.data)
   event.waitUntil(
-    self.registration.showNotification(title, {
-      body,
-      icon: '/icons/icon-192.png',
-      data: { url },
-    }),
+    Promise.all([
+      self.registration.showNotification(title, {
+        body,
+        icon: '/icons/icon-192.png',
+        data: { url },
+      }),
+      tellOpenWindows(),
+    ]),
   )
 })
 

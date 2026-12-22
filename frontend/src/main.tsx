@@ -5,6 +5,7 @@ import { createBrowserRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { createQueryClient } from './api/queryClient'
 import './index.css'
+import { listenForPush } from './pwa/listenForPush'
 import { registerServiceWorker } from './pwa/registerServiceWorker'
 import { routes } from './router'
 
@@ -20,3 +21,6 @@ createRoot(document.getElementById('root')!).render(
 )
 
 registerServiceWorker()
+if ('serviceWorker' in navigator) {
+  listenForPush(queryClient, navigator.serviceWorker)
+}

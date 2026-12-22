@@ -49,3 +49,8 @@ app:
     access-token-ttl: 30m
     refresh-token-ttl: 14d
     cookie-secure: true
+  # 푸시(VAPID). 비어 있으면 푸시만 끈다. 키는 npx web-push generate-vapid-keys로 만들어 .env에 넣는다.
+  push:
+    public-key: ${VAPID_PUBLIC_KEY:}
+    private-key: ${VAPID_PRIVATE_KEY:}
+    subject: ${VAPID_SUBJECT:}
