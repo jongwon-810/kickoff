@@ -5,6 +5,7 @@ import { createBrowserRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { createQueryClient } from './api/queryClient'
 import './index.css'
+import { registerServiceWorker } from './pwa/registerServiceWorker'
 import { routes } from './router'
 
 const router = createBrowserRouter(routes)
@@ -17,3 +18,5 @@ createRoot(document.getElementById('root')!).render(
     </QueryClientProvider>
   </StrictMode>,
 )
+
+registerServiceWorker()

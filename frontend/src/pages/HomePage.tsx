@@ -5,6 +5,7 @@ import { DateStrip } from '../components/DateStrip'
 import { LoadError } from '../components/LoadError'
 import { PostCard } from '../components/PostCard'
 import { FilterButton } from '../components/FilterButton'
+import { InstallBanner } from '../components/InstallGuide'
 import { PostFilter } from '../components/PostFilter'
 import { PostsHeader } from '../components/PostsHeader'
 import { PostTabs } from '../components/PostTabs'
@@ -57,6 +58,7 @@ export function HomePage() {
     <>
       <PostsHeader />
       <div className="page-body post-page">
+        <InstallBanner />
         <PostTabs current="all" showMine={teams.length > 0} pending={pending} />
         <DateStrip value={date} onChange={setDate} />
 

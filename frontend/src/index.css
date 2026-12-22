@@ -4220,3 +4220,65 @@ button.pick-option[aria-pressed='true'] .pick-mark {
 .team-dialog-more {
   gap: 0.25rem;
 }
+
+/* 홈 화면 추가 안내(N-1). iOS에서 홈 화면에 추가하기 전에만 보인다. */
+.install-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 0.5rem 0.75rem 1rem;
+  color: var(--yellow-ink);
+  background: var(--yellow-soft);
+  border-radius: var(--radius-card);
+}
+
+.install-banner .install-steps {
+  flex: 1;
+}
+
+.install-steps {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+}
+
+.install-icon {
+  font-size: 1.25rem;
+  line-height: 1.4;
+}
+
+.install-steps p {
+  margin: 0;
+}
+
+.install-title {
+  font-weight: 700;
+}
+
+.install-how {
+  font-size: 0.875rem;
+}
+
+.install-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  color: var(--yellow-ink);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+}
+
+.notification-section {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.notification-section .profile-card {
+  margin-bottom: 0;
+}

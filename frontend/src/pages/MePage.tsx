@@ -2,6 +2,7 @@ import { useState, type SubmitEvent } from 'react'
 import { useLogout, type Member } from '../api/auth'
 import { useMe, useUpdateMe } from '../api/member'
 import { useMyTeams } from '../api/team'
+import { NotificationSection } from '../components/InstallGuide'
 import { MyTeams } from '../components/MyTeams'
 import { PageHeader } from '../components/PageHeader'
 import { TextField } from '../components/TextField'
@@ -19,6 +20,7 @@ export function MePage() {
       <div className="page-body">
         <Profile isLeader={isLeader} />
         <MyTeams query={myTeams} />
+        <NotificationSection />
         <LogoutButton />
       </div>
     </>
