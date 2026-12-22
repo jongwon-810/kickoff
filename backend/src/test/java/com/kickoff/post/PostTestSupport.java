@@ -20,6 +20,7 @@ import com.kickoff.team.domain.TeamRole;
 import com.kickoff.team.repository.TeamMemberRepository;
 import com.kickoff.team.repository.TeamRepository;
 import com.kickoff.notification.repository.NotificationRepository;
+import com.kickoff.push.repository.PushSubscriptionRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import org.junit.jupiter.api.AfterEach;
@@ -72,6 +73,9 @@ abstract class PostTestSupport {
     NotificationRepository notifications;
 
     @Autowired
+    PushSubscriptionRepository pushSubscriptions;
+
+    @Autowired
     JdbcTemplate jdbc;
 
     /** 외래 키 때문에 신청 → 글 → 팀원 → 팀 → 구장 → 회원 순으로 지운다. */
@@ -79,6 +83,7 @@ abstract class PostTestSupport {
     @AfterEach
     void 데이터를_지운다() {
         notifications.deleteAll();
+        pushSubscriptions.deleteAll();
         matchRequests.deleteAll();
         matchPosts.deleteAll();
         teamMembers.deleteAll();

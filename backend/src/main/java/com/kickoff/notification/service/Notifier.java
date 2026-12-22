@@ -22,6 +22,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
+import com.kickoff.push.service.NotificationsCreated;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,11 +43,14 @@ public class Notifier {
 
     private final NotificationRepository notifications;
     private final TeamMemberRepository teamMembers;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
-    public Notifier(NotificationRepository notifications, TeamMemberRepository teamMembers, Clock clock) {
+    public Notifier(NotificationRepository notifications, TeamMemberRepository teamMembers,
+            ApplicationEventPublisher events, Clock clock) {
         this.notifications = notifications;
         this.teamMembers = teamMembers;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -204,8 +209,15 @@ public class Notifier {
             return this;
         }
 
+        /** 저장하고, 커밋된 뒤 기기로 보내도록 알린다(푸시는 PushSender가 트랜잭션 밖에서 한다). */
         void save() {
+            if (pending.isEmpty()) {
+                return;
+            }
             notifications.saveAll(pending);
+            events.publishEvent(new NotificationsCreated(pending.stream()
+                    .map(n -> new NotificationsCreated.Item(n.getMemberId(), n.getMessage(), n.getLink()))
+                    .toList()));
         }
     }
 }

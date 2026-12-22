@@ -3,6 +3,7 @@ package com.kickoff.member.controller;
 import com.kickoff.global.security.RefreshCookie;
 import com.kickoff.member.dto.IssuedTokens;
 import com.kickoff.member.dto.LoginRequest;
+import com.kickoff.member.dto.LogoutRequest;
 import com.kickoff.member.dto.MemberResponse;
 import com.kickoff.member.dto.SignupRequest;
 import com.kickoff.member.dto.TokenResponse;
@@ -52,8 +53,9 @@ public class AuthController {
 
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(
-            @CookieValue(name = RefreshCookie.NAME, required = false) String refreshToken) {
-        authService.logout(refreshToken);
+            @CookieValue(name = RefreshCookie.NAME, required = false) String refreshToken,
+            @RequestBody(required = false) LogoutRequest request) {
+        authService.logout(refreshToken, request == null ? null : request.pushEndpoint());
         return ResponseEntity.noContent()
                 .header(HttpHeaders.SET_COOKIE, refreshCookie.clear().toString())
                 .build();

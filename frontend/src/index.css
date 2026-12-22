@@ -4368,3 +4368,26 @@ button.pick-option[aria-pressed='true'] .pick-mark {
   color: var(--sub);
   text-align: center;
 }
+
+/* 푸시 켜기(N-3): 내 정보의 알림 칸. */
+.push-note {
+  margin: 0;
+  color: var(--slate);
+}
+
+.push-button {
+  width: 100%;
+  min-height: 2.75rem;
+  color: var(--yellow-ink);
+  font-weight: 700;
+  background: var(--yellow);
+  border: 0;
+  border-radius: var(--radius-control);
+}
+
+.push-on {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}

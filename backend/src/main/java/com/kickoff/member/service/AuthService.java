@@ -9,6 +9,7 @@ import com.kickoff.member.dto.IssuedTokens;
 import com.kickoff.member.dto.LoginRequest;
 import com.kickoff.member.repository.MemberRepository;
 import java.nio.charset.StandardCharsets;
+import com.kickoff.push.service.PushSubscriptionService;
 import java.util.UUID;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -21,16 +22,18 @@ public class AuthService {
     private final MemberRepository members;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
+    private final PushSubscriptionService pushSubscriptions;
     private final RefreshTokenStore refreshTokens;
     /** 없는 이메일일 때 비교할 해시. */
     private final String dummyHash;
 
     public AuthService(MemberRepository members, PasswordEncoder passwordEncoder,
-            TokenService tokenService, RefreshTokenStore refreshTokens) {
+            TokenService tokenService, RefreshTokenStore refreshTokens, PushSubscriptionService pushSubscriptions) {
         this.members = members;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
         this.refreshTokens = refreshTokens;
+        this.pushSubscriptions = pushSubscriptions;
         this.dummyHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -49,10 +52,12 @@ public class AuthService {
     }
 
     /** 이 기기의 토큰만 없앤다. 이미 발급한 Access 토큰은 만료될 때까지 유효하다. */
-    public void logout(String refreshToken) {
+    /** Refresh 토큰을 지우고, pushEndpoint가 있으면 그 기기가 더는 푸시를 받지 않게 구독도 지운다. */
+    public void logout(String refreshToken, String pushEndpoint) {
         if (refreshToken != null) {
             refreshTokens.revoke(refreshToken);
         }
+        pushSubscriptions.removeOnLogout(pushEndpoint);
     }
 
     private IssuedTokens issueTokens(long memberId) {
