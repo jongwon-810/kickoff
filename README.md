@@ -1,6 +1,14 @@
 # kickoff
 조기축구 팀 친선경기 매칭 서비스
 
+## 데모 계정
+https://kickoff-bay.vercel.app 에서 로그인하면 신청 수락, 경기, 스코어 확인을 바로 해 볼 수 있습니다.
+
+- 이메일: `demo@example.com`
+- 비밀번호: `kickoff-demo`
+
+여러 사람이 함께 쓰는 계정이라 개인 정보는 넣지 마세요. 팀과 경기는 모두 가짜 데이터이고 주기적으로 처음 상태로 되돌립니다(`docs/pr/13-demo-data.md`).
+
 ## 준비물
 - JDK 21
 - Node.js 24.14 이상
