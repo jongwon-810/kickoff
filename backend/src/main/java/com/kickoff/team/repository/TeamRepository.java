@@ -51,6 +51,8 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
      * 누구나 보는 팀 목록. 가려진 팀은 뺀다. q는 이름이나 지역에 들어 있는 글자, region은 지역의 앞부분,
      * formation은 11인·6인 어느 쪽이든 고른 포메이션이다. openOnly면 지금 모집 중인 글이 있는 팀만 본다.
      * 매너 평균이 높은 순이고, 평가가 없는 팀은 맨 뒤에 둔다.
+     * 모집 중 조건은 exists가 아니라 in이다. exists는 팀마다 그 팀의 글을 뒤지지만, in은 모집 중인 글의 팀을 한 번만
+     * 모아 두고 찾는다(팀 1만, 글 15만에서 약 1초와 0.08초. docs/pr/14-query-performance.md).
      */
     @Query(value = """
             select t from Team t
@@ -61,9 +63,9 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
               and (:formation is null
                    or concat(',', coalesce(t.formationsEleven, ''), ',', coalesce(t.formationsSix, ''), ',')
                       like concat('%,', :formation, ',%'))
-              and (:openOnly = false or exists (
-                   select p.id from MatchPost p
-                   where p.hostTeam.id = t.id and p.status = com.kickoff.post.domain.PostStatus.OPEN
+              and (:openOnly = false or t.id in (
+                   select p.hostTeam.id from MatchPost p
+                   where p.status = com.kickoff.post.domain.PostStatus.OPEN
                      and p.matchAt > :now))
             order by case when t.reviewCount = 0 then 1 else 0 end,
                      (case when t.reviewCount = 0 then 0.0 else (t.mannerScoreSum * 1.0 / t.reviewCount) end) desc,
@@ -77,9 +79,9 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
               and (:formation is null
                    or concat(',', coalesce(t.formationsEleven, ''), ',', coalesce(t.formationsSix, ''), ',')
                       like concat('%,', :formation, ',%'))
-              and (:openOnly = false or exists (
-                   select p.id from MatchPost p
-                   where p.hostTeam.id = t.id and p.status = com.kickoff.post.domain.PostStatus.OPEN
+              and (:openOnly = false or t.id in (
+                   select p.hostTeam.id from MatchPost p
+                   where p.status = com.kickoff.post.domain.PostStatus.OPEN
                      and p.matchAt > :now))""")
     Page<Team> search(String q, String region, SkillLevel skillLevel, String formation, boolean openOnly, Instant now,
             Pageable pageable);

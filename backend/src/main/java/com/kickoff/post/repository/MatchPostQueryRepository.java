@@ -19,11 +19,9 @@ public class MatchPostQueryRepository {
 
     private static final ZoneId KST = ZoneId.of("Asia/Seoul");
 
-    private static final String FROM_WHERE = """
-             from match_post p
-             join team t on t.id = p.host_team_id
-             join stadium s on s.id = p.stadium_id
-            where p.status = 'OPEN' and p.match_at > :now""";
+    private static final String JOIN_TEAM = " join team t on t.id = p.host_team_id";
+    private static final String JOIN_STADIUM = " join stadium s on s.id = p.stadium_id";
+    private static final String WHERE = " where p.status = 'OPEN' and p.match_at > :now";
 
     /** 정렬된 글 id 한 줄. distanceMeters는 기준 좌표가 없으면 null이다. */
     public record Row(long id, Double distanceMeters) {
@@ -57,7 +55,12 @@ public class MatchPostQueryRepository {
             params.put("excludeTeamIds", search.excludeTeamIds());
         }
 
-        long total = ((Number) query("select count(*)" + FROM_WHERE + where, params).getSingleResult()).longValue();
+        // 글에는 팀과 구장이 반드시 있어(NOT NULL, FK) 조인해도 개수가 같다. 조건에 쓰는 테이블만 조인하면,
+        // 조건이 없는 기본 목록은 인덱스(status, match_at)만 읽고 센다.
+        var countFrom = " from match_post p" + (search.skillLevel() == null ? "" : JOIN_TEAM)
+                + (search.region() == null ? "" : JOIN_STADIUM);
+        long total = ((Number) query("select count(*)" + countFrom + WHERE + where, params).getSingleResult())
+                .longValue();
 
         var distance = search.hasOrigin()
                 ? "ST_Distance_Sphere(s.location, ST_SRID(POINT(:lng, :lat), 4326))"
@@ -66,7 +69,7 @@ public class MatchPostQueryRepository {
             params.put("lat", search.lat());
             params.put("lng", search.lng());
         }
-        var sql = "select p.id, " + distance + " as distance" + FROM_WHERE + where
+        var sql = "select p.id, " + distance + " as distance from match_post p" + JOIN_TEAM + JOIN_STADIUM + WHERE + where
                 + " order by " + orderBy(search) + " limit :limit offset :offset";
         params.put("limit", search.size());
         params.put("offset", (long) search.page() * search.size());
