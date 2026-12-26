@@ -213,23 +213,19 @@ export function elapsedSinceEnd(game: Pick<Game, "endAt">, now: Date) {
   return hours < 24 ? `${hours}시간` : `${Math.floor(hours / 24)}일`;
 }
 
-/** 결과 대기 카드 위쪽 안내와 아래쪽 버튼 글자. 스코어 제안 상태에 따라 다르다. */
+/** 결과 대기 경기의 안내와 버튼 글자. 스코어 제안 상태에 따라 다르다. */
 export function awaitingNote(game: Game, now: Date) {
   switch (game.resultStatus) {
     case "PROPOSED":
-      return {
-        note: `${statusText(game, now)} · 응답이 없으면 ${AUTO_CONFIRM_HOURS}시간 뒤 자동 확정`,
-        cta: "스코어 확인하기",
-      };
+      return { note: `답이 없으면 ${AUTO_CONFIRM_HOURS}시간 뒤 자동 확정돼요`, cta: "스코어 확인" };
     case "DISPUTED":
+      return { note: "스코어에 이의가 제기됐어요", cta: "새 스코어 제안" };
+    default: {
+      const elapsed = elapsedSinceEnd(game, now);
       return {
-        note: `${statusText(game, now)} · 새 스코어를 제안해 주세요`,
-        cta: "새 스코어 제안하기",
+        note: elapsed === "방금" ? "방금 경기가 끝났어요" : `경기가 끝난 지 ${elapsed} 지났어요`,
+        cta: "스코어 입력",
       };
-    default:
-      return {
-        note: `${statusText(game, now)} · 경기가 끝난 지 ${elapsedSinceEnd(game, now)}`,
-        cta: "스코어 입력하기",
-      };
+    }
   }
 }

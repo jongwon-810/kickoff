@@ -68,9 +68,9 @@ export function TeamsPage() {
 
         {mine.length > 0 && (
           <section aria-labelledby="my-team-list-title">
-            <div className="section-title">
-              <h2 id="my-team-list-title">내 팀</h2>
-            </div>
+            <h2 id="my-team-list-title" className="agenda-title">
+              내 팀 <span>{mine.length}</span>
+            </h2>
             <ul className="team-list">
               {mine.map((team) => (
                 <li key={team.id}>
@@ -82,9 +82,11 @@ export function TeamsPage() {
         )}
 
         <section aria-labelledby="all-team-list-title">
-          <div className="section-title">
-            <h2 id="all-team-list-title">{filtering ? '찾은 팀' : '모든 팀'}{total === undefined ? '' : ` ${total}개`}</h2>
-          </div>
+          {/* 위에 따로 둔 내 팀은 빼고 세어, 숫자와 보이는 팀 수가 맞게 한다. */}
+          <h2 id="all-team-list-title" className="agenda-title">
+            {filtering ? '찾은 팀' : mine.length > 0 ? '다른 팀' : '모든 팀'}{' '}
+            {total !== undefined && <span>{total - mine.length}</span>}
+          </h2>
           <TeamList query={query} items={items} />
         </section>
       </div>

@@ -62,22 +62,23 @@ describe('경기 화면', () => {
     expect(screen.getByRole('link', { name: '모집글 보러 가기' })).toHaveAttribute('href', '/')
   })
 
-  it('카드는 상대 팀 이름 일시 구장 D-day를 보여 주고 상세로 링크한다', async () => {
+  it('예정 경기는 날짜 시각 상대 구장을 보여 주고 상세로 링크한다', async () => {
     loginAs([makeMyTeam()])
     server.use(teamGames(20, [makeGame({ id: 701 })]))
 
     renderRoute('/games')
 
-    const link = await screen.findByRole('link', { name: /번개FC/ })
+    // 날짜 칸은 눈에만 보이고, 링크가 날짜를 읽어 준다.
+    const link = await screen.findByRole('link', { name: /12월 10일 목요일.*10:00 – 12:00/ })
     expect(link).toHaveAttribute('href', '/games/701')
-    expect(within(link).getByText(/12\/10 목 10:00/)).toBeInTheDocument()
-    expect(within(link).getByText(/손기정체육공원/)).toBeInTheDocument()
-    expect(within(link).getByText('D-2')).toBeInTheDocument()
+    expect(within(link).getByText('vs 번개FC')).toBeInTheDocument()
+    expect(within(link).getByText('손기정체육공원')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: '예정' })).getByText('모레')).toBeInTheDocument()
     // 내 팀이 원정이므로 상대는 홈 팀이다. 팀이 하나뿐이면 우리 팀 이름은 따로 보이지 않는다.
     expect(within(link).queryByText('새벽FC')).not.toBeInTheDocument()
   })
 
-  it('경기 시간 중에는 진행 중, 당일에는 D-Day로 보인다', async () => {
+  it('경기 시간 중이면 경기 중 표시를 붙이고, 아직이면 붙이지 않는다', async () => {
     vi.setSystemTime(new Date('2026-12-10T01:30:00Z'))
     loginAs([makeMyTeam()])
     server.use(
@@ -89,8 +90,8 @@ describe('경기 화면', () => {
 
     renderRoute('/games')
 
-    expect(await screen.findByText('진행 중')).toBeInTheDocument()
-    expect(screen.getByText('D-Day')).toBeInTheDocument()
+    expect((await screen.findByText('경기 중')).closest('a')).toHaveAttribute('href', '/games/701')
+    expect(screen.getAllByText('오늘')).toHaveLength(2)
   })
 
   it('끝났지만 결과가 없는 경기는 결과 대기로 위에 모으고 탭에 수를 붙인다', async () => {
@@ -103,16 +104,16 @@ describe('경기 화면', () => {
     renderRoute('/games')
 
     const awaitingSection = await screen.findByRole('region', { name: '결과 대기' })
-    const waitingLink = within(awaitingSection).getByRole('link', { name: /스코어 입력 대기/ })
+    const waitingLink = within(awaitingSection).getByRole('link', { name: /스코어 입력/ })
     expect(waitingLink).toHaveAttribute('href', '/games/702')
-    expect(within(waitingLink).getByText(/경기가 끝난 지 2시간/)).toBeInTheDocument()
-    expect(within(waitingLink).getByText('스코어 입력하기')).toBeInTheDocument()
+    expect(within(waitingLink).getByText('경기가 끝난 지 2시간 지났어요')).toBeInTheDocument()
+    expect(within(waitingLink).getByText('스코어 입력')).toBeInTheDocument()
     const upcomingSection = screen.getByRole('region', { name: '예정' })
     expect(within(upcomingSection).getByRole('link')).toHaveAttribute('href', '/games/703')
-    expect(screen.getByRole('tab', { name: /예정·결과 대기/ })).toHaveTextContent('1')
+    expect(screen.getByRole('tab', { name: '진행 중, 결과 대기 1건' })).toHaveTextContent('1')
   })
 
-  it('스코어 제안 상태에 따라 결과 대기 카드의 안내와 버튼이 다르다', async () => {
+  it('스코어 제안 상태에 따라 안내와 버튼이 다르고, 이의가 제기된 경기만 경고색이다', async () => {
     vi.setSystemTime(new Date('2026-12-10T05:00:00Z'))
     loginAs([makeMyTeam()])
     server.use(
@@ -124,66 +125,10 @@ describe('경기 화면', () => {
 
     renderRoute('/games')
 
-    expect(await screen.findByText('스코어 확인하기')).toBeInTheDocument()
-    expect(screen.getByText(/72시간 뒤 자동 확정/)).toBeInTheDocument()
-    expect(screen.getByText('새 스코어 제안하기')).toBeInTheDocument()
-    expect(screen.getByText(/새 스코어를 제안해 주세요/)).toBeInTheDocument()
-  })
-
-  it('결과 대기와 예정 카드는 왼쪽에 날짜와 시각을 보이고 해야 할 일을 문장으로 쓴다', async () => {
-    vi.setSystemTime(new Date('2026-12-10T05:00:00Z'))
-    loginAs([makeMyTeam()])
-    server.use(
-      teamGames(20, [
-        makeGame({ id: 702 }),
-        makeGame({ id: 703, matchAt: '2026-12-20T01:00:00Z', endAt: '2026-12-20T03:00:00Z' }),
-      ]),
-    )
-
-    renderRoute('/games')
-
-    const awaiting = await screen.findByRole('link', { name: /스코어 입력 대기/ })
-    expect(within(awaiting).getByText('번개FC전 결과를 알려 주세요')).toBeInTheDocument()
-    expect(within(awaiting).getByText('손기정체육공원')).toBeInTheDocument()
-    // 날짜 열은 장식이라 접근성 이름에는 들어가지 않고, 시각은 읽는 글로 따로 있다.
-    expect(within(awaiting).getByText(/12\/10 목 10:00 – 12:00/)).toHaveClass('sr-only')
-    const upcoming = screen.getByRole('link', { name: /12\/20 일 10:00/ })
-    expect(upcoming).toHaveTextContent('번개FC와 경기가 있어요')
-    expect(upcoming).toHaveTextContent('12/20 일')
-    expect(upcoming).toHaveTextContent('10:00')
-  })
-
-  it('스코어 제안 상태에 따라 결과 대기 카드의 문장이 다르고, 이의 제기는 윤곽선 버튼이다', async () => {
-    vi.setSystemTime(new Date('2026-12-10T05:00:00Z'))
-    loginAs([makeMyTeam()])
-    server.use(
-      teamGames(20, [
-        makeGame({ id: 704, resultStatus: 'PROPOSED' }),
-        makeGame({ id: 705, resultStatus: 'DISPUTED', matchAt: '2026-12-10T01:30:00Z' }),
-      ]),
-    )
-
-    renderRoute('/games')
-
-    expect(await screen.findByText('번개FC전 스코어가 제안됐어요')).toBeInTheDocument()
-    expect(screen.getByText('번개FC전 스코어에 이의가 제기됐어요')).toBeInTheDocument()
-    expect(screen.getByText('새 스코어 제안하기')).toHaveClass('outline')
-    expect(screen.getByText('스코어 확인하기')).not.toHaveClass('outline')
-  })
-
-  it('예정 경기의 D-day는 7일 안이면 강조하고 그보다 멀면 회색이다', async () => {
-    loginAs([makeMyTeam()])
-    server.use(
-      teamGames(20, [
-        makeGame({ id: 701 }),
-        makeGame({ id: 703, matchAt: '2026-12-20T01:00:00Z', endAt: '2026-12-20T03:00:00Z' }),
-      ]),
-    )
-
-    renderRoute('/games')
-
-    expect(await screen.findByText('D-2')).toHaveClass('soon')
-    expect(screen.getByText('D-12')).not.toHaveClass('soon')
+    expect(await screen.findByText('스코어 확인')).toBeInTheDocument()
+    expect(screen.getByText('답이 없으면 72시간 뒤 자동 확정돼요')).not.toHaveClass('warn')
+    expect(screen.getByText('새 스코어 제안')).toBeInTheDocument()
+    expect(screen.getByText('스코어에 이의가 제기됐어요')).toHaveClass('warn')
   })
 
   it('지난 경기 탭은 우리 팀 기준 승무패와 스코어를 보여 주고 취소된 경기도 보인다', async () => {
@@ -200,7 +145,33 @@ describe('경기 화면', () => {
     const lost = within(list).getByRole('link', { name: /1 : 2/ })
     expect(lost).toHaveAttribute('href', '/games/706')
     expect(within(lost).getByText('패')).toBeInTheDocument()
-    expect(within(list).getByText('취소')).toBeInTheDocument()
+    expect(within(list).getByText('취소').closest('a')).not.toHaveTextContent(' : ')
+  })
+
+  it('지난 경기를 달마다 묶고, 올해가 아니면 해도 붙인다', async () => {
+    loginAs([makeMyTeam()])
+    // 2025-12-31T16:00Z는 한국 시간으로 2026년 1월 1일이다.
+    const at = (id: number, matchAt: string) => makeGame({ id, status: 'CANCELED', matchAt })
+    server.use(
+      teamGames(20, [], [
+        at(1, '2026-12-05T01:00:00Z'),
+        at(2, '2026-12-01T01:00:00Z'),
+        at(3, '2025-12-31T16:00:00Z'),
+        at(4, '2025-12-30T01:00:00Z'),
+      ]),
+      reputation(20, 0, 0, 0),
+    )
+
+    renderRoute('/games')
+    await userEvent.click(await screen.findByRole('tab', { name: '지난 경기' }))
+
+    const list = await screen.findByRole('region', { name: '지난 경기' })
+    expect(within(list).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
+      '12월',
+      '1월',
+      '2025년 12월',
+    ])
+    expect(within(list).getAllByRole('link')).toHaveLength(4)
   })
 
   it('지난 경기 맨 위에 팀별 전적을 보여 준다', async () => {
@@ -251,7 +222,7 @@ describe('경기 화면', () => {
     const links = within(section).getAllByRole('link')
     // 노을FC의 경기가 하루 빠르다. 노을FC가 홈이므로 상대는 원정 팀(새벽FC)이다.
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/games/707', '/games/706'])
-    expect(within(links[0]).getByText('새벽FC와 경기가 있어요')).toBeInTheDocument()
+    expect(within(links[0]).getByText('vs 새벽FC')).toBeInTheDocument()
     // 팀이 둘 이상이면 카드에 우리 팀 이름이 붙는다.
     expect(within(links[0]).getByText('노을FC')).toBeInTheDocument()
     expect(within(links[1]).getByText('새벽FC')).toBeInTheDocument()

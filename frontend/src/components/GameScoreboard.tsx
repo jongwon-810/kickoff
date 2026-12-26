@@ -9,7 +9,7 @@ import {
   statusText,
   upcomingBadge,
 } from '../pages/gameRules'
-import { formatMatchRange } from '../pages/postRules'
+import { formatDuration, formatMatchDate, teamInitial } from '../pages/postRules'
 
 /** 상태 배지의 모양. 알려야 할 일이 있으면 노랑, 끝났거나 예정이면 흰색, 취소·노쇼는 붉은색이다. */
 type Tone = 'accent' | 'plain' | 'danger'
@@ -31,28 +31,11 @@ function pillOf(game: GameDetail, now: Date): { text: string; tone: Tone } {
   return { text: `${statusText(game, now)} · ${upcomingBadge(game, now)}`, tone: 'plain' }
 }
 
-/** 보드 아래 한 줄. 누가 제안한 스코어인지, 확정됐는지. */
-function captionOf(game: GameDetail) {
-  if (game.status === 'FINISHED') {
-    return '스코어가 확정됐어요'
-  }
-  if (game.status === 'SCHEDULED' && game.resultStatus !== 'NONE' && game.resultProposedBy !== null) {
-    const proposer = game.resultProposedBy === game.home.id ? game.home : game.away
-    return `${proposer.name}의 제안 스코어`
-  }
-  return null
-}
-
-/** 팀 이름의 앞 두 글자. "FC"는 빼고 센다. */
-function initials(name: string) {
-  return name.replace(/^FC\s+|\s+FC$/, '').slice(0, 2)
-}
-
 function Team({ team, mine, tag }: { team: PostHost; mine: boolean; tag: string }) {
   return (
     <div className="board-team">
       <span className={mine ? 'board-avatar mine' : 'board-avatar'} aria-hidden="true">
-        {initials(team.name)}
+        {teamInitial(team.name)}
       </span>
       <strong className="board-team-name">{team.name}</strong>
       <span className={mine ? 'board-tag mine' : 'board-tag'}>{tag}</span>
@@ -62,13 +45,15 @@ function Team({ team, mine, tag }: { team: PostHost; mine: boolean; tag: string 
 
 /**
  * 경기 상세의 맨 위 카드. 우리 팀을 왼쪽에 두고 상태·일시·스코어(우리 팀 점수가 앞)를 보여 준다.
- * 스코어가 없으면 VS. 뒤에 축구장 선이 옅게 깔린다(장식이라 읽어 주지 않는다).
+ * 제안되거나 이의가 걸린 스코어는 흐리게 두고 "확정 전"을 붙인다. 스코어가 없으면 VS. 뒤에 축구장 선이 옅게 깔린다(장식이라 읽어 주지 않는다).
  */
 export function GameScoreboard({ game, now }: { game: GameDetail; now: Date }) {
   const { mine, opponent, mineIsHome } = sides(game, game.viewer.teamId)
   const pill = pillOf(game, now)
   const score = myScoreText(game, game.viewer.teamId)
-  const caption = captionOf(game)
+  const pending = game.status === 'SCHEDULED'
+  // 이의가 걸렸다는 말은 바로 아래 안내가 하므로, 배지는 화면 낭독기에만 남긴다.
+  const pillHidden = pending && game.resultStatus === 'DISPUTED' && !isNoShowPending(game)
 
   return (
     <section className="scoreboard" aria-label="경기 요약">
@@ -97,19 +82,26 @@ export function GameScoreboard({ game, now }: { game: GameDetail; now: Date }) {
         </g>
       </svg>
       <div className="board-head">
-        <p role="status" className={`board-pill pill-${pill.tone}`}>
+        <p role="status" className={pillHidden ? 'sr-only' : `board-pill pill-${pill.tone}`}>
           {pill.text}
         </p>
-        <span className="board-date">{formatMatchRange(game.matchAt, durationMin(game))}</span>
+        <span>{formatMatchDate(game.matchAt)}</span>
+        <strong>{formatDuration(game.matchAt, durationMin(game))}</strong>
       </div>
       <div className="board-teams">
         <Team team={mine} mine tag={`우리 팀 · ${mineIsHome ? '홈' : '원정'}`} />
         <div className="board-center">
-          {score ? <span className="board-score">{score}</span> : <span className="board-vs">VS</span>}
+          {score ? (
+            <>
+              <span className={pending ? 'board-score is-pending' : 'board-score'}>{score}</span>
+              <span className="board-tag">{pending ? '확정 전' : '확정'}</span>
+            </>
+          ) : (
+            <span className="board-vs">VS</span>
+          )}
         </div>
         <Team team={opponent} mine={false} tag={mineIsHome ? '원정' : '홈'} />
       </div>
-      {caption && <p className="board-caption">{caption}</p>}
     </section>
   )
 }

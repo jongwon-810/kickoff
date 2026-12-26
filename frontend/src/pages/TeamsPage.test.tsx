@@ -69,7 +69,7 @@ describe('팀 탭 목록', () => {
     )
     const { router } = renderRoute('/teams')
 
-    expect(await screen.findByRole('heading', { level: 2, name: '모든 팀 2개' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 2, name: '모든 팀 2' })).toBeInTheDocument()
     expect(screen.getByText('매너 높은 순')).toBeInTheDocument()
     const lightning = screen.getByRole('link', { name: /번개FC/ })
     expect(lightning).toHaveAttribute('href', '/teams/1')
@@ -173,17 +173,17 @@ describe('팀 탭 목록', () => {
 })
 
 describe('팀 탭의 내 팀', () => {
-  it('로그인하면 내 팀을 맨 위에 두고 모든 팀에서는 뺀다', async () => {
+  it('로그인하면 내 팀을 맨 위에 두고 나머지는 내 팀을 빼고 센다', async () => {
     loggedInWith([{ id: 2, name: '팀2', region: '서울 마포구', skillLevel: 'INTERMEDIATE', role: 'LEADER' }])
     listApi(() => page([item(1), item(2), item(3)], { totalElements: 3 }))
     renderRoute('/teams')
 
-    const mine = await screen.findByRole('region', { name: '내 팀' })
+    const mine = await screen.findByRole('region', { name: '내 팀 1' })
     const card = within(mine).getByRole('link', { name: /팀2/ })
     expect(card).toHaveAttribute('href', '/teams/2')
     await waitFor(() => expect(card).toHaveTextContent('팀원 9명'))
     expect(card).not.toHaveTextContent('4-3-3')
-    const all = screen.getByRole('region', { name: /모든 팀/ })
+    const all = screen.getByRole('region', { name: '다른 팀 2' })
     expect(within(all).queryByRole('link', { name: /팀2/ })).not.toBeInTheDocument()
     expect(within(all).getAllByRole('link')).toHaveLength(2)
   })
@@ -192,13 +192,13 @@ describe('팀 탭의 내 팀', () => {
     loggedInWith([{ id: 2, name: '팀2', region: '서울 마포구', skillLevel: 'INTERMEDIATE', role: 'MEMBER' }])
     listApi(() => page([item(1), item(2)]))
     renderRoute('/teams')
-    await screen.findByRole('region', { name: '내 팀' })
+    await screen.findByRole('region', { name: '내 팀 1' })
 
     await userEvent.click(screen.getByRole('button', { name: /필터/ }))
     await userEvent.selectOptions(screen.getByLabelText('지역'), '서울 마포구')
     await userEvent.click(screen.getByRole('button', { name: /팀 보기/ }))
 
-    await waitFor(() => expect(screen.queryByRole('region', { name: '내 팀' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('region', { name: /내 팀/ })).not.toBeInTheDocument())
     expect(screen.getByRole('link', { name: /팀2/ })).toBeInTheDocument()
   })
 
@@ -215,7 +215,7 @@ describe('팀 탭의 내 팀', () => {
     renderRoute('/teams')
 
     await screen.findByRole('link', { name: /팀1/ })
-    expect(screen.queryByRole('region', { name: '내 팀' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /내 팀/ })).not.toBeInTheDocument()
     expect(calls).toBe(0)
   })
 })

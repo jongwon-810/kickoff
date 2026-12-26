@@ -53,17 +53,6 @@ export function formatDuration(startIso: string, durationMin: number) {
   return `${clock(start)} – ${clock(end)}`
 }
 
-/** "12/6 일 06:00 – 08:00". 목록과 상세가 같은 모양으로 보여 준다. */
-export function formatMatchRange(startIso: string, durationMin: number) {
-  return `${formatMatchTime(startIso)} – ${formatDuration(startIso, durationMin).split(' – ')[1]}`
-}
-
-/** 카드 왼쪽 날짜 열의 두 줄. `{ date: '12/6 일', time: '06:00' }` (한국 시간). */
-export function formatMatchParts(iso: string) {
-  const date = kst(iso)
-  return { date: `${date.getUTCMonth() + 1}/${date.getUTCDate()} ${WEEKDAYS[date.getUTCDay()]}`, time: clock(date) }
-}
-
 /** "12월 13일 (일) 17:00"(한국 시간). 진행 시간을 주면 "12월 13일 (일) 17:00 – 19:00". */
 export function formatMatchWhen(iso: string, durationMin?: number) {
   const date = kst(iso)
@@ -130,17 +119,16 @@ export function agendaDay(matchIso: string, now: Date) {
   }
 }
 
+/** 지난 경기의 월별 제목. 올해가 아니면 해도 붙인다(한국 시간). */
+export function monthLabel(matchIso: string, now: Date) {
+  const date = kst(matchIso)
+  const month = `${date.getUTCMonth() + 1}월`
+  return date.getUTCFullYear() === kst(now.toISOString()).getUTCFullYear() ? month : `${date.getUTCFullYear()}년 ${month}`
+}
+
 /** 카드의 매너 칩 글자. */
 export function mannerChip(score: number | null) {
   return score === null ? '매너 평가 전' : `매너 ${score.toFixed(1)}`
-}
-
-/** 카드의 기록 칩. 노쇼나 당일 취소가 하나라도 있으면 경고 모양이다. */
-export function recordChip(host: Pick<PostHost, 'noShowCount' | 'lateCancelCount'>) {
-  if (host.noShowCount === 0 && host.lateCancelCount === 0) {
-    return { text: '노쇼·당일 취소 없음', warn: false }
-  }
-  return { text: `노쇼 ${host.noShowCount} · 당일 취소 ${host.lateCancelCount}`, warn: true }
 }
 
 /** 목록에 붙일 경고. 기록이 있는 것만 적고, 하나도 없으면 null이다. */

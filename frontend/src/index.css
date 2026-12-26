@@ -58,7 +58,7 @@ body {
   padding: 1.25rem;
 }
 
-/* 카드 한 벌: 연한 선 1px, 모서리 1rem, 그림자 없음. 상태는 맨 위 띠가 알려 준다. */
+/* 카드 한 벌: 연한 선 1px, 모서리 1rem, 그림자 없음. */
 .card {
   overflow: hidden;
   background: var(--paper);
@@ -66,125 +66,43 @@ body {
   border-radius: var(--radius-card);
 }
 
-.status-strip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  min-height: 2.5rem;
-  padding: 0.5rem 1rem;
-  font-size: 0.8125rem;
-  font-weight: 700;
-}
-
-.status-strip-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-}
-
-.status-strip-notes {
-  display: inline-flex;
-  gap: 0.75rem;
-}
-
-.status-strip-note {
-  font-weight: 500;
-}
-
-.status-strip.is-act {
-  color: var(--ink);
-  background: var(--yellow-soft);
-  border-bottom: 1px solid var(--line);
-}
-
-.status-strip.is-wait {
-  color: var(--slate);
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
-}
-
-.team-promise {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+/* 숫자 줄: 위아래 선 사이에 라벨과 큰 숫자를 놓는다. */
+.stat-row {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   margin: 0;
-  padding: 0.625rem 0.75rem;
+  padding: 0.875rem 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.stat-row > div {
+  display: grid;
+  justify-items: center;
+}
+
+.stat-row dt {
+  font-size: 0.8125rem;
+  color: var(--sub);
+}
+
+.stat-row dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 900;
+  line-height: 1.4;
+}
+
+.stat-row [data-tone='warn'] dd {
+  color: var(--danger);
+}
+
+.stat-row [data-tone='muted'] dd {
   font-size: 0.875rem;
   font-weight: 700;
-  color: var(--slate);
-  background: var(--panel);
-  border-radius: var(--radius-control);
-}
-
-.team-promise[data-warn='true'] {
-  color: var(--danger);
-  background: #fbe9e7;
-}
-
-.team-record-title {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.team-record-summary {
-  font-size: 0.8125rem;
+  line-height: 2;
   color: var(--sub);
-}
-
-.stat-cells {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.stat-cell {
-  display: grid;
-  align-content: start;
-  min-width: 0;
-  padding: 0.625rem;
-  color: var(--ink);
-  background: var(--panel);
-  border-radius: var(--radius-control);
-}
-
-.stat-cell-label {
-  font-size: 0.75rem;
-  color: var(--sub);
-}
-
-.stat-cell-value {
-  font-size: 1.125rem;
-  font-weight: 900;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-}
-
-.stat-cell[data-tone='dark'] {
-  color: var(--paper);
-  background: var(--slate);
-}
-
-.stat-cell[data-tone='dark'] .stat-cell-label {
-  color: var(--paper);
-}
-
-.stat-cell[data-tone='warn'] .stat-cell-value {
-  color: var(--danger);
-}
-
-.stat-cell[data-tone='muted'] .stat-cell-value {
-  font-size: 0.8125rem;
-  font-weight: 700;
-  line-height: 1.75;
-  white-space: nowrap;
-  color: var(--sub);
-}
-
-.status-strip.is-ok {
-  color: var(--paper);
-  background: var(--slate);
 }
 
 .app-without-nav {
@@ -458,17 +376,13 @@ button.text-button {
 }
 
 .team-cards {
-  display: grid;
   margin: 0;
   padding: 0;
-  overflow: hidden;
   list-style: none;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
 }
 
-.team-cards li + li {
+.team-cards li,
+.team-list li {
   border-top: 1px solid var(--line);
 }
 
@@ -476,8 +390,8 @@ button.text-button {
   display: flex;
   align-items: center;
   gap: 0.875rem;
-  min-height: 4rem;
-  padding: 0.875rem 1rem;
+  min-height: 4.5rem;
+  padding: 0.75rem 0;
   color: var(--ink);
   text-decoration: none;
   overflow-wrap: anywhere;
@@ -487,13 +401,12 @@ button.text-button {
   display: grid;
   flex: none;
   place-items: center;
-  width: 3rem;
-  height: 3rem;
-  font-size: 1.25rem;
-  font-weight: 900;
+  width: 2.75rem;
+  height: 2.75rem;
+  font-weight: 700;
   color: var(--paper);
-  background: var(--slate);
-  border-radius: var(--radius-control);
+  background: var(--ink);
+  border-radius: 50%;
 }
 
 .team-card-text {
@@ -503,7 +416,7 @@ button.text-button {
 }
 
 .team-card-text strong {
-  font-size: 1.0625rem;
+  font-size: 1rem;
 }
 
 .team-card-text span {
@@ -511,22 +424,53 @@ button.text-button {
   color: var(--sub);
 }
 
-.profile-card {
-  margin-bottom: 1.5rem;
-  padding: 1rem;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
+/* 내 정보 맨 위: 평소에는 글자만, 수정을 누르면 입력 칸이 열린다. */
+.profile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.75rem;
+}
+
+.profile-text {
+  display: grid;
+  min-width: 0;
+  font-size: 0.875rem;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+
+.profile-text strong {
+  font-size: 1.1875rem;
+  font-weight: 900;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.profile-text p {
+  margin: 0.25rem 0 0;
+}
+
+.profile > button.small {
+  flex: none;
+  border-radius: 999px;
+}
+
+.profile-form {
+  margin-bottom: 1.75rem;
+}
+
+.form-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
 }
 
 .team-detail {
   display: grid;
-  gap: 0.75rem;
-}
-
-.team-meta {
-  margin: 0;
-  color: var(--sub);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.625rem;
 }
 
 .team-section {
@@ -551,29 +495,73 @@ button.text-button {
   gap: 0.75rem;
 }
 
-.invite-code-text {
-  display: grid;
-  min-width: 0;
-}
-
-.invite-code-text h2 {
-  margin: 0;
-}
-
 .invite-code code {
+  font-family: inherit;
   font-size: 1.5rem;
   font-weight: 900;
   letter-spacing: 0.12em;
   overflow-wrap: anywhere;
 }
 
-.copy-button {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 0.375rem;
-  width: auto;
-  min-height: 2.75rem;
+.team-invite-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.team-invite-head > span {
+  font-size: 0.8125rem;
+  color: var(--sub);
+}
+
+.team-detail .team-section {
+  gap: 0;
+}
+
+/* 섹션 사이는 화면 끝까지 닿는 회색 띠로, 섹션 안의 줄은 가는 선으로 나눈다. 제목 바로 아래에는 선을 긋지 않는다. */
+.team-detail > section:not(.team-hero) + section::before,
+.team-reputation > .stat-row + div::before {
+  display: block;
+  height: 0.5rem;
+  margin: 0 -1.25rem 1.5rem;
+  content: '';
+  background: var(--panel);
+}
+
+.team-detail > section + section.team-formation:not(.team-hero)::before {
+  margin-bottom: 0.75rem;
+}
+
+.team-detail section h2 {
+  padding-bottom: 0.25rem;
+  font-size: 1.1875rem;
+  font-weight: 800;
+}
+
+.team-reputation > .stat-row {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+/* 내 팀의 "팀 소개" 탭: 탭 밑줄이 이미 있어 숫자 줄의 윗선은 뺀다. */
+#panel-team .stat-row {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.team-detail h2 + .team-row,
+.team-detail .team-invite-head + .team-row,
+.team-detail .team-row:first-child,
+.team-detail .agenda-day:first-child,
+.team-detail .member-list li:first-child {
+  border-top: 0;
+}
+
+.team-invite button.text-button {
+  margin: 0;
+  padding: 0;
+  justify-self: start;
 }
 
 .member-list {
@@ -585,7 +573,6 @@ button.text-button {
 .member-list li {
   display: grid;
   gap: 0.5rem;
-  padding: 0 1rem;
   border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
@@ -593,28 +580,24 @@ button.text-button {
 .member-row {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  min-height: 3.5rem;
+  gap: 0.5rem;
+  min-height: 4rem;
 }
 
 .member-row > :first-child {
-  flex: 1;
   min-width: 0;
+  font-weight: 700;
+}
+
+.member-row button {
+  flex: none;
+  margin-left: auto;
 }
 
 .member-role {
-  flex-shrink: 0;
-  padding: 0.125rem 0.625rem;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  color: var(--slate);
-  background: var(--panel);
-  border-radius: 999px;
-}
-
-.member-role.is-leader {
-  color: var(--yellow-ink);
-  background: var(--yellow);
+  flex: none;
+  font-size: 0.875rem;
+  color: var(--sub);
 }
 
 .back-header {
@@ -633,6 +616,7 @@ button.text-button {
 }
 
 .back-header-title {
+  margin: 0;
   font-size: 1.125rem;
   font-weight: 700;
 }
@@ -696,7 +680,11 @@ button.text-button {
 
 .logout {
   margin-top: 1.5rem;
-  text-align: center;
+}
+
+.logout button.text-button {
+  margin: 0;
+  padding: 0;
 }
 
 .bottom-nav {
@@ -811,6 +799,10 @@ button.small {
   min-height: 2.75rem;
   padding: 0 0.875rem;
   font-size: 0.875rem;
+}
+
+.member-list .manage-panel {
+  margin-bottom: 0.75rem;
 }
 
 .manage-panel {
@@ -988,16 +980,13 @@ button.stadium-item[aria-pressed='true'] {
 .write-button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   flex: none;
-  gap: 0.25rem;
-  min-height: 2.75rem;
-  padding: 0 1rem 0 0.75rem;
-  font-size: 0.9375rem;
-  font-weight: 700;
+  width: 2.75rem;
+  height: 2.75rem;
   color: var(--yellow-ink);
-  text-decoration: none;
   background: var(--yellow);
-  border-radius: 999px;
+  border-radius: 50%;
 }
 
 .post-page {
@@ -1232,14 +1221,6 @@ button.chip[aria-pressed='true'] {
   border: 2px solid var(--slate);
 }
 
-.post-list {
-  display: grid;
-  gap: 1rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .post-group {
   display: grid;
   gap: 0.75rem;
@@ -1256,10 +1237,9 @@ button.chip[aria-pressed='true'] {
 }
 
 .post-group-count {
-  margin-left: auto;
   color: var(--sub);
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-size: 1rem;
+  font-weight: 700;
 }
 
 /* 모집글 일정표: 왼쪽에 날짜, 오른쪽에 그날의 글. 카드 없이 가는 선으로만 나눈다. */
@@ -1268,9 +1248,11 @@ button.chip[aria-pressed='true'] {
   padding-top: 0.75rem;
 }
 
-/* 모집 화면에는 줄이 많아 필터 버튼의 테두리를 뺀다. 다른 탭의 필터 버튼은 그대로다. */
+/* 일정표 화면에는 줄이 많아 필터 버튼의 테두리를 뺀다. */
 .home-page button.filter-button,
-.home-page button.filter-button[aria-expanded='true'] {
+.games-page button.filter-button,
+.requests-page button.filter-button,
+.team-list-page button.filter-button {
   min-height: 2.75rem;
   padding: 0 0.25rem;
   color: var(--ink);
@@ -1282,6 +1264,23 @@ button.chip[aria-pressed='true'] {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* 묶음 제목("예정 3", "답이 온 신청 2"). */
+.agenda-title {
+  margin: 0;
+  padding-bottom: 0.625rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.agenda-title span {
+  color: var(--sub);
+}
+
+/* 날짜 칸 옆에 링크가 둘 이상이거나 버튼이 있을 때 감싸는 칸. */
+.agenda-body {
+  min-width: 0;
 }
 
 .agenda-day {
@@ -1296,7 +1295,7 @@ button.chip[aria-pressed='true'] {
   justify-items: center;
   align-content: start;
   margin: 0;
-  padding-top: 0.875rem;
+  padding: 0.875rem 0;
   font-size: 0.8125rem;
   font-weight: 400;
   line-height: 1.4;
@@ -1404,12 +1403,6 @@ button.chip[aria-pressed='true'] {
   color: var(--sub);
 }
 
-.post-card-date {
-  font-size: 0.8125rem;
-  font-weight: 700;
-  color: var(--ink);
-}
-
 .post-card-fee {
   flex: none;
   padding: 0.1875rem 0.6875rem;
@@ -1471,20 +1464,6 @@ button.chip[aria-pressed='true'] {
 }
 
 /* 우리 팀 글 카드는 시간·팀·구장만 보여 줘서 조금 더 가볍게 그린다. */
-.post-card-simple {
-  gap: 0.625rem;
-  border-radius: 1.25rem;
-}
-
-.post-card-simple .post-card-time strong {
-  font-size: 1.375rem;
-}
-
-.post-card-simple .post-card-initial {
-  width: 2.25rem;
-  height: 2.25rem;
-  font-size: 0.9375rem;
-}
 
 .record-chip {
   padding: 0.1875rem 0.625rem;
@@ -1504,7 +1483,8 @@ button.chip[aria-pressed='true'] {
 /* 모집글 상세 */
 .post-detail {
   display: grid;
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
   align-content: start;
 }
 
@@ -1524,24 +1504,12 @@ button.chip[aria-pressed='true'] {
 
 /* 팝업은 화면 가장자리에서 떨어져 떠 있고, 평판 칸은 두 줄로 넉넉하게 놓는다. */
 .sheet.team-dialog {
-  gap: 1.5rem;
-  width: calc(100% - 4rem);
+  gap: 1rem;
+  width: calc(100% - 2.5rem);
   max-width: 22rem;
   max-height: 80dvh;
-  padding: 1.5rem;
-  border-radius: var(--radius-card);
-}
-
-.team-dialog .team-reputation {
-  gap: 1.5rem;
-}
-
-.team-dialog .stat-cells[data-count='4'] {
-  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-}
-
-.team-dialog .stat-cell {
-  padding: 0.75rem 0.875rem;
+  padding: 1.25rem;
+  border-radius: 1.25rem;
 }
 
 .team-dialog-head {
@@ -1555,20 +1523,18 @@ button.chip[aria-pressed='true'] {
   min-width: 0;
 }
 
+.team-dialog-who p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--sub);
+}
+
 .team-dialog-who h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.1875rem;
   font-weight: 900;
+  line-height: 1.4;
   overflow-wrap: anywhere;
-}
-
-.team-dialog .team-hero-meta {
-  margin-top: 0.25rem;
-}
-
-.team-dialog .team-reputation {
-  padding: 0;
-  border: 0;
 }
 
 .dialog-close {
@@ -1587,33 +1553,6 @@ button.chip[aria-pressed='true'] {
   justify-self: start;
   font-weight: 700;
   color: var(--slate);
-}
-
-.info-list {
-  display: grid;
-  grid-template-columns: 3.5rem 1fr;
-  gap: 0.5rem 0.75rem;
-  margin: 0;
-}
-
-.info-list dt {
-  font-size: 0.875rem;
-  color: var(--sub);
-}
-
-.info-list dd {
-  display: grid;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.info-strong {
-  font-weight: 700;
-}
-
-.info-sub {
-  font-size: 0.875rem;
-  color: var(--sub);
 }
 
 .info-note {
@@ -1792,7 +1731,7 @@ button.chip[aria-pressed='true'] {
   margin: 0;
 }
 
-/* 신청 화면: 탭, 경기별 카드 */
+/* 신청 화면 */
 .team-chips {
   display: flex;
   flex-wrap: wrap;
@@ -1801,32 +1740,6 @@ button.chip[aria-pressed='true'] {
 
 .team-chips .chip {
   min-height: 2.75rem;
-}
-
-.segmented {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding: 0.25rem;
-  background: var(--panel);
-  border-radius: 0.875rem;
-}
-
-.segmented button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  min-height: 2.75rem;
-  color: var(--sub);
-  background: none;
-  border: 1px solid transparent;
-  border-radius: 0.625rem;
-}
-
-.segmented button[aria-selected='true'] {
-  color: var(--ink);
-  background: var(--paper);
-  border-color: var(--line);
 }
 
 .count-badge {
@@ -1841,7 +1754,8 @@ button.chip[aria-pressed='true'] {
 
 .request-panel {
   display: grid;
-  gap: 0.875rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
   align-content: start;
 }
 
@@ -1851,16 +1765,9 @@ button.chip[aria-pressed='true'] {
 
 .game-group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
 }
-
-
-
-
-
-
-
-
 
 .stat {
   display: grid;
@@ -1868,25 +1775,12 @@ button.chip[aria-pressed='true'] {
   line-height: 1.2;
 }
 
-.stat-label {
-  font-size: 0.75rem;
-  color: var(--sub);
-}
-
-.stat-value {
-  font-size: 1.25rem;
-  font-weight: 900;
-}
-
 .stat-danger {
   color: var(--danger);
 }
 
-
-
-/* 경기 목록: 카드(결과 대기·예정·지난 경기), 팀별 전적 */
-.games-page,
-.game-detail {
+/* 경기 목록과 팀별 전적 */
+.games-page {
   display: grid;
   gap: 1rem;
 }
@@ -1902,6 +1796,7 @@ button.chip[aria-pressed='true'] {
 
 .game-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
   align-content: start;
 }
@@ -1914,7 +1809,7 @@ button.chip[aria-pressed='true'] {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.375rem;
 }
 
 .game-group-title {
@@ -1924,8 +1819,8 @@ button.chip[aria-pressed='true'] {
 }
 
 .game-group-count {
-  font-size: 0.9375rem;
-  font-weight: 800;
+  font-size: 1rem;
+  font-weight: 700;
   color: var(--sub);
 }
 
@@ -1936,7 +1831,7 @@ button.chip[aria-pressed='true'] {
 .game-group-head h2 {
   margin: 0;
   font-size: 1rem;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .game-group-head > span {
@@ -1949,245 +1844,108 @@ button.chip[aria-pressed='true'] {
   margin-top: 0.75rem;
 }
 
-.game-list {
-  display: grid;
-  gap: 0.75rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.game-card {
-  overflow: hidden;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 1rem;
-}
-
-.game-card-link {
-  display: grid;
-  color: var(--ink);
-  text-decoration: none;
-}
-
-
-.game-card-main {
+/* 일정표 안의 할 일 줄: 왼쪽에 지금 상태, 오른쪽에 버튼. */
+.game-todo {
   display: flex;
   align-items: center;
-  gap: 0.875rem;
-  padding: 0.875rem 1rem;
-}
-
-.game-card-info {
-  display: grid;
-  flex: 1;
-  gap: 0.125rem;
-  min-width: 0;
-}
-
-.game-card-mine {
-  justify-self: start;
-  font-size: 0.75rem;
-  font-weight: 900;
-  line-height: 1.5;
-}
-
-.game-card-title {
-  font-size: 1.0625rem;
-  font-weight: 900;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-
-.game-card-meta {
-  font-size: 0.875rem;
-  color: var(--sub);
-}
-
-
-
-
-/* 결과 대기·예정 경기: 왼쪽 날짜·시각 열과 문장으로 쓴 카드 */
-.game-when {
-  display: grid;
-  align-content: start;
-  gap: 0.125rem;
-  line-height: 1.2;
-}
-
-.game-when span {
-  font-size: 0.75rem;
-  color: var(--sub);
-}
-
-.game-when strong {
-  font-size: 1rem;
-  font-weight: 800;
-}
-
-.game-row {
-  display: grid;
-  grid-template-columns: 3rem minmax(0, 1fr);
-  gap: 0.625rem;
-}
-
-.game-row > .game-when {
-  padding-top: 1.125rem;
-}
-
-.game-sentence {
-  display: grid;
-  gap: 0.875rem;
-  padding: 1.125rem;
-  color: var(--ink);
-  text-decoration: none;
-  border: 1px solid var(--line);
-  border-radius: 1.125rem;
-}
-
-.game-sentence-body {
-  display: grid;
-  gap: 0.125rem;
-  justify-items: start;
-  min-width: 0;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.375rem;
 }
 
 .game-note {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--sub);
-  overflow-wrap: anywhere;
+  min-width: 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
 }
 
 .game-note.warn {
   color: var(--danger);
 }
 
-.game-sentence-title {
-  margin-top: 0.375rem;
-  font-size: 1.0625rem;
-  font-weight: 800;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
+/* 줄 전체가 링크라 버튼 모양의 글자다. */
+.game-cta {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--yellow-ink);
+  background: var(--yellow);
+  border-radius: 999px;
 }
 
-.game-meta {
-  font-size: 0.8125rem;
+.game-past {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.game-past > svg {
+  flex: none;
+  margin-left: -0.375rem;
+}
+
+.game-month h3 {
+  margin: 0;
+  padding: 0.5rem 0;
+  font-size: 0.875rem;
+  font-weight: 700;
   color: var(--sub);
 }
 
-/* 팀이 여럿일 때 어느 팀의 경기인지. */
-.game-team {
-  margin-bottom: 0.25rem;
-  padding: 0.125rem 0.5rem;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  color: var(--slate);
-  background: var(--panel);
-  border-radius: 0.5rem;
+.game-month + .game-month {
+  margin-top: 0.75rem;
 }
 
-/* 내가 할 일 버튼. 이의가 제기된 경기는 윤곽선만 둔다. */
-.game-sentence-cta {
+.game-past-info {
   display: grid;
-  place-items: center;
-  min-height: 3rem;
-  font-weight: 700;
-  color: var(--paper);
-  background: var(--ink);
-  border-radius: 0.75rem;
-}
-
-.game-sentence-cta.outline {
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--ink);
-}
-
-/* 예정 경기: 카드 없이 구분선만 있는 한 줄 목록 */
-.game-list-flat {
-  gap: 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.game-flat-link {
-  display: grid;
-  grid-template-columns: 3rem minmax(0, 1fr) auto;
-  gap: 0.625rem;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: 0.875rem 0.25rem;
-  color: var(--ink);
-  text-decoration: none;
-  border-top: 1px solid var(--line);
-}
-
-.game-flat-info {
-  display: grid;
+  flex: 1;
+  overflow-wrap: anywhere;
   gap: 0.125rem;
-  justify-items: start;
   min-width: 0;
 }
 
-.game-flat-title {
-  font-size: 1rem;
-  font-weight: 700;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-.game-dday {
-  flex: none;
-  padding: 0.125rem 0.625rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--slate);
-  background: var(--panel);
-  border-radius: 1rem;
-}
-
-.game-dday.soon {
-  font-weight: 800;
-  color: var(--yellow-ink);
-  background: var(--yellow);
-}
-
-/* 지난 경기: 승·무·패는 색만으로 구분하지 않고 글자와 테두리도 다르게 준다. */
-.game-outcome {
+.game-result {
   display: grid;
   flex: none;
-  place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  justify-items: end;
+  gap: 0.25rem;
+}
+
+.game-result strong {
+  font-size: 1.25rem;
   font-weight: 900;
-  border: 2px solid transparent;
-  border-radius: 0.75rem;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+/* 결과 표시: 색만으로 구분하지 않고 글자로도 적는다. */
+.game-outcome {
+  flex: none;
+  padding: 0.0625rem 0.625rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--panel);
+  border-radius: 999px;
 }
 
 .outcome-win {
-  color: var(--yellow);
-  background: var(--ink);
-  border-color: var(--ink);
-}
-
-.outcome-draw {
-  color: var(--ink);
-  background: var(--line);
-  border-color: var(--line);
-}
-
-.outcome-loss {
-  color: var(--ink);
-  background: var(--paper);
-  border-color: var(--field-border);
+  color: var(--yellow-ink);
+  background: var(--yellow);
+  border-color: var(--yellow);
 }
 
 .outcome-canceled,
 .outcome-done {
   color: var(--sub);
-  background: var(--panel);
-  border-color: var(--panel);
+  background: var(--paper);
+  border-color: var(--line);
 }
 
 .outcome-no_show {
@@ -2196,31 +1954,10 @@ button.chip[aria-pressed='true'] {
   border-color: #fbeceb;
 }
 
-.game-card-score {
-  flex: none;
-  min-width: 3.5rem;
-  font-size: 1.375rem;
-  font-weight: 900;
-  text-align: right;
-}
-
-.game-card-arrow {
-  flex: none;
-  font-size: 1.5rem;
-  color: var(--field-border);
-}
-
-.team-records {
-  padding: 0.25rem 1.25rem;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 1rem;
-}
-
 .team-records h2 {
-  margin: 1rem 0 0;
+  margin: 0 0 0.625rem;
   font-size: 1rem;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .team-records ul {
@@ -2230,12 +1967,8 @@ button.chip[aria-pressed='true'] {
 }
 
 .team-records li {
-  padding: 1rem 0;
+  padding: 0.75rem 0;
   border-top: 1px solid var(--line);
-}
-
-.team-records li:first-child {
-  border-top: 0;
 }
 
 .team-record-head {
@@ -2245,9 +1978,13 @@ button.chip[aria-pressed='true'] {
   gap: 0.75rem;
 }
 
+.team-record-head > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .team-record-name {
-  font-size: 0.9375rem;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .team-record-games {
@@ -2256,14 +1993,15 @@ button.chip[aria-pressed='true'] {
 }
 
 .team-record-text {
-  font-size: 1.25rem;
+  flex: none;
+  font-size: 1.0625rem;
   font-weight: 900;
 }
 
 .team-record-bar {
   display: flex;
-  height: 0.5rem;
-  margin-top: 0.625rem;
+  height: 0.375rem;
+  margin-top: 0.5rem;
   overflow: hidden;
   background: var(--line);
   border-radius: 0.25rem;
@@ -2276,7 +2014,6 @@ button.chip[aria-pressed='true'] {
 .bar-draw {
   background: var(--field-border);
 }
-
 
 .request-status.status-finished {
   color: var(--paper);
@@ -2296,10 +2033,6 @@ button.chip[aria-pressed='true'] {
 .score-form {
   display: grid;
   gap: 0.75rem;
-  padding: 1.25rem;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 1rem;
 }
 
 .score-form p {
@@ -2308,38 +2041,36 @@ button.chip[aria-pressed='true'] {
 
 .score-inputs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
 }
 
 .score-inputs label {
   display: grid;
-  gap: 0.5rem;
-  font-size: 0.8125rem;
+  align-content: end;
+  gap: 0.375rem;
+  min-width: 0;
+  font-size: 0.875rem;
   font-weight: 700;
-  color: var(--slate);
+  overflow-wrap: anywhere;
 }
 
 .score-inputs input {
   width: 100%;
-  min-height: 3.5rem;
+  min-height: 3.75rem;
   font: inherit;
   font-size: 1.5rem;
   font-weight: 900;
   text-align: center;
   color: var(--ink);
   background: var(--paper);
-  border: 2px solid var(--field-border);
+  border: 1px solid var(--field-border);
   border-radius: 0.75rem;
 }
 
 .review-form {
   display: grid;
   gap: 0.75rem;
-  padding: 1.25rem;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 1rem;
 }
 
 .review-form h2,
@@ -2396,115 +2127,6 @@ button.neutral {
   background: var(--ink);
 }
 
-/* 신청 카드: 해야 할 일을 문장으로 쓴 제목 아래에 표와 버튼을 둔다. */
-.req-card {
-  display: grid;
-  gap: 0.875rem;
-  padding: 1.125rem;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 1.125rem;
-}
-
-.req-card-head {
-  display: grid;
-  gap: 0.375rem;
-}
-
-.req-eyebrow {
-  margin: 0;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--sub);
-}
-
-.req-card-titlerow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 0.5rem;
-}
-
-.req-ago {
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--sub);
-}
-
-.req-card-title {
-  margin: 0;
-  font-size: 1.1875rem;
-  font-weight: 800;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-.req-card-sub {
-  margin: 0;
-  font-size: 0.8125rem;
-  color: var(--sub);
-}
-
-/* 문장 속 팀 이름: 노란 밑줄이 그어진 글자 버튼. */
-.req-title-link {
-  display: inline;
-  min-height: 0;
-  font: inherit;
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-color: var(--yellow);
-  text-decoration-thickness: 3px;
-  text-underline-offset: 3px;
-}
-
-.req-card-me {
-  padding: 0 0.25rem;
-  margin: 0 -0.25rem;
-  background: linear-gradient(transparent 55%, var(--yellow, #ffd84d) 55%);
-}
-
-.req-facts {
-  display: grid;
-  grid-template-columns: 3.5rem minmax(0, 1fr);
-  gap: 0.375rem 0;
-  margin: 0;
-  font-size: 0.875rem;
-  line-height: 1.45;
-}
-
-.req-facts dt {
-  color: var(--sub);
-}
-
-.req-facts dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.req-facts b {
-  font-weight: 700;
-}
-
-.req-bubble {
-  justify-self: start;
-  max-width: 85%;
-  margin: 0;
-  padding: 0.625rem 0.875rem;
-  font-size: 0.875rem;
-  color: var(--slate);
-  background: var(--panel);
-  border-radius: 0.25rem 0.875rem 0.875rem 0.875rem;
-  overflow-wrap: anywhere;
-}
-
-/* 내가 보낸 메시지는 오른쪽에 노랗게. */
-.req-bubble-mine {
-  justify-self: end;
-  color: var(--yellow-ink);
-  background: var(--yellow-soft);
-  border-radius: 0.875rem 0.25rem 0.875rem 0.875rem;
-}
-
 .req-hint {
   margin: 0;
   font-size: 0.8125rem;
@@ -2518,13 +2140,6 @@ button.neutral {
   color: var(--slate);
   background: var(--panel);
   border-radius: 0.75rem;
-}
-
-button.req-cancel {
-  min-height: 2.75rem;
-  font-size: 0.875rem;
-  color: var(--slate);
-  border-color: var(--line);
 }
 
 /* 받은 신청 카드의 신청 팀 한 줄. */
@@ -2541,7 +2156,7 @@ button.req-cancel {
 }
 
 .applicant:last-child {
-  padding-bottom: 0;
+  padding-bottom: 1rem;
 }
 
 .applicant p {
@@ -2549,17 +2164,11 @@ button.req-cancel {
   overflow-wrap: anywhere;
 }
 
-.applicant-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
 .applicant-id {
-  display: grid;
-  gap: 0.125rem;
-  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.375rem;
 }
 
 .applicant-name {
@@ -2567,22 +2176,25 @@ button.req-cancel {
   justify-self: start;
   align-items: center;
   min-height: 2rem;
-  font-size: 0.9375rem;
+  font-size: 1rem;
+  text-align: left;
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
 .applicant-rep {
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   color: var(--sub);
 }
 
 .applicant-rep b {
-  font-weight: 700;
+  font-weight: 400;
 }
 
 .applicant-message {
-  font-size: 0.8125rem;
-  color: var(--slate);
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ink);
 }
 
 .applicant-message::before {
@@ -2594,9 +2206,19 @@ button.req-cancel {
 }
 
 .applicant-actions {
-  display: flex;
-  flex: none;
-  gap: 0.375rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.applicant-actions button,
+.post-row button.small,
+.notification-setting button.small,
+.invite-code button.small,
+.member-row button.small,
+.team-dialog .team-dialog-more {
+  border-radius: 999px;
 }
 
 .req-decline {
@@ -2605,68 +2227,6 @@ button.req-cancel {
 }
 
 /* 답이 온 신청: 한 줄씩. 수락은 그 경기로, 거절은 모집글로 간다. */
-.req-answered {
-  display: grid;
-  gap: 0.25rem;
-  margin-top: 0.5rem;
-}
-
-.req-answered-title {
-  margin: 0 0.25rem;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  color: var(--sub);
-}
-
-.req-answered-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-bottom: 1px solid var(--line);
-}
-
-.req-result {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 2.75rem;
-  padding: 0.875rem 0.25rem;
-  color: var(--sub);
-  text-decoration: none;
-  border-top: 1px solid var(--line);
-}
-
-.req-result.accepted {
-  color: var(--ink);
-}
-
-.req-result-text {
-  display: grid;
-  flex: 1;
-  gap: 0.125rem;
-  min-width: 0;
-}
-
-.req-result-title {
-  font-size: 0.9375rem;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.req-result.accepted .req-result-title {
-  font-weight: 700;
-}
-
-.req-result-sub {
-  font-size: 0.75rem;
-  color: var(--sub);
-}
-
-.req-result-go {
-  flex: none;
-  font-size: 0.8125rem;
-  font-weight: 700;
-}
 
 .req-error {
   display: grid;
@@ -2744,43 +2304,27 @@ button.req-cancel {
   border-radius: 1rem;
 }
 
-
 .apply-submit {
   min-height: 3.25rem;
 }
 
 /* 경기 상세: 위의 스코어보드, 안내, 구역 카드 */
-.game-bar {
-  display: flex;
-  align-items: center;
-  height: 3.5rem;
-  padding: 0 0.5rem;
-}
-
-.game-bar .close-link {
-  margin-left: 0;
-}
-
-.game-bar h1 {
-  flex: 1;
-  margin: 0 2.75rem 0 0;
-  font-size: 1.0625rem;
-  font-weight: 900;
-  text-align: center;
-}
-
 .game-detail {
-  gap: 1rem;
-  padding-top: 0.5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  padding-top: 0.75rem;
 }
 
 .scoreboard {
   position: relative;
-  padding: 1.25rem;
+  display: grid;
+  gap: 1.125rem;
+  padding: 1.25rem 0.75rem;
   overflow: hidden;
   color: var(--paper);
   background: var(--ink);
-  border-radius: 1.5rem;
+  border-radius: 1rem;
 }
 
 .board-pitch {
@@ -2805,26 +2349,25 @@ button.req-cancel {
 }
 
 .board-head,
-.board-teams,
-.board-caption {
+.board-teams {
   position: relative;
 }
 
 .board-head {
   display: grid;
   justify-items: center;
-  gap: 0.375rem;
+  font-size: 0.875rem;
 }
 
 .board-head p {
-  margin: 0;
+  margin: 0 0 0.5rem;
 }
 
 .board-pill {
-  padding: 0.25rem 0.75rem;
-  font-size: 0.75rem;
-  font-weight: 900;
-  border-radius: 1rem;
+  padding: 0.125rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  border-radius: 999px;
 }
 
 .pill-accent {
@@ -2842,17 +2385,11 @@ button.req-cancel {
   background: #fbeceb;
 }
 
-.board-date {
-  font-size: 0.8125rem;
-  color: #d5dbe1;
-}
-
 .board-teams {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: start;
-  gap: 0.5rem;
-  margin-top: 1.375rem;
+  gap: 0.375rem;
 }
 
 .board-team {
@@ -2864,57 +2401,57 @@ button.req-cancel {
 .board-avatar {
   display: grid;
   place-items: center;
-  width: 3.5rem;
-  height: 3.5rem;
-  font-size: 1.0625rem;
+  width: 3.25rem;
+  height: 3.25rem;
+  font-size: 1.25rem;
   font-weight: 900;
   color: var(--paper);
-  background: rgb(255 255 255 / 0.14);
+  background: #3d4853;
   border-radius: 50%;
-  box-shadow: 0 0 0 4px rgb(255 255 255 / 0.06);
 }
 
 .board-avatar.mine {
   color: var(--yellow-ink);
   background: var(--yellow);
-  box-shadow: 0 0 0 4px rgb(255 216 77 / 0.22);
 }
 
 .board-team-name {
-  margin-top: 0.625rem;
-  font-size: 1.0625rem;
+  margin-top: 0.5rem;
+  font-size: 0.9375rem;
   line-height: 1.35;
   overflow-wrap: anywhere;
+  /* "강서번개축구 / 단"처럼 한 글자만 다음 줄로 떨어지지 않게 줄 길이를 고르게 맞춘다. */
+  text-wrap: balance;
 }
 
 .board-tag {
-  margin-top: 0.375rem;
-  padding: 0.125rem 0.625rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: #d5dbe1;
-  background: rgb(255 255 255 / 0.14);
-  border-radius: 1rem;
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  color: #c3cbd3;
 }
 
 .board-tag.mine {
-  font-weight: 900;
-  color: var(--yellow-ink);
-  background: var(--yellow);
+  color: var(--yellow);
 }
 
 .board-center {
   display: grid;
-  place-items: center;
-  min-height: 3.5rem;
+  justify-items: center;
+  align-content: center;
+  min-height: 3.25rem;
 }
 
 .board-score {
-  font-size: 2.75rem;
+  font-size: min(2.5rem, 10vw);
   font-weight: 900;
-  line-height: 1;
+  line-height: 3.25rem;
   letter-spacing: -1px;
+  white-space: nowrap;
   color: var(--yellow);
+}
+
+.board-score.is-pending {
+  color: #aeb6be;
 }
 
 .board-vs {
@@ -2927,24 +2464,9 @@ button.req-cancel {
   border-radius: 1rem;
 }
 
-.board-caption {
-  margin: 1.125rem 0 0;
-  padding: 0.5rem 0.75rem;
-  font-size: 0.75rem;
-  text-align: center;
-  color: #d5dbe1;
-  background: rgb(255 255 255 / 0.08);
-  border-radius: 0.75rem;
-}
-
 .game-notes {
   display: grid;
   gap: 0.25rem;
-  padding: 0.875rem 1rem;
-  font-size: 0.875rem;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 1rem;
 }
 
 .game-notes:empty {
@@ -2961,194 +2483,201 @@ button.req-cancel {
   gap: 0.75rem;
 }
 
-.game-section {
+/* 지금 할 일: 안내와 버튼. 안내할 것도 누를 것도 없으면 자리를 차지하지 않는다. */
+.game-now {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
 
-.game-section h2 {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 900;
+.game-now:not(:has(p, button)) {
+  display: none;
 }
 
-.game-box {
-  display: grid;
-  gap: 0.75rem;
-  padding: 1rem;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 1rem;
-}
-
-.game-box p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.game-team-head {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.game-team-head .team-link-button {
-  font-size: 1.0625rem;
-  font-weight: 900;
-}
-
-.game-team-head .board-tag {
-  margin-top: 0;
-}
-
-.team-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-}
-
-.team-stat {
-  display: grid;
-  gap: 0.125rem;
-  justify-items: center;
-  padding: 0.625rem 0.25rem;
-  text-align: center;
-  background: var(--panel);
-  border-radius: 0.75rem;
-}
-
-.team-stat .stat-label {
-  font-size: 0.75rem;
-}
-
-.team-stat .stat-value {
-  font-size: 1.125rem;
-}
-
-.call-link {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  min-height: 3rem;
-  font-weight: 900;
-  color: var(--ink);
-  text-decoration: none;
-  background: var(--paper);
-  border: 2px solid var(--ink);
-  border-radius: 0.75rem;
-}
-
-/* 모집글 상세(D-3-2) */
-.detail-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-right: 1.25rem;
-}
-
-.detail-top .back-header {
-  padding-right: 0;
-}
-
-.post-detail {
-  padding-bottom: 11rem;
-}
-
-.post-hero-body {
-  display: grid;
-  gap: 1rem;
-  padding: 1.125rem 1rem 1rem;
-}
-
-.post-hero-body p {
-  margin: 0;
-}
-
-.post-hero-title {
-  margin: 0;
-  font-size: 1.5rem;
-  font-weight: 900;
-  line-height: 1.3;
-  letter-spacing: -0.02em;
-  overflow-wrap: anywhere;
-}
-
-.post-hero-rows {
-  display: grid;
-  gap: 0.875rem;
-}
-
-.info-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-}
-
-.info-row > div {
-  min-width: 0;
-}
-
-.info-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  color: var(--slate);
-  background: var(--panel);
-  border-radius: var(--radius-control);
-}
-
-.info-main {
-  font-size: 1rem;
-  font-weight: 700;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-.post-hero-note {
-  padding: 0.75rem 0.875rem;
+.game-lead {
   font-size: 0.9375rem;
-  background: var(--panel);
-  border-radius: var(--radius-control);
-}
-
-.host-card {
-  display: grid;
-  gap: 0.75rem;
-  padding: 1rem;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-}
-
-.host-card-label {
-  font-size: 0.8125rem;
-  font-weight: 700;
   color: var(--sub);
 }
 
-.host-card-head {
+/* 스코어와 평가를 함께 할 수 있을 때 두 일을 선으로 나눈다. */
+.game-actions > * + .review-form {
+  margin-top: 0.75rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.game-now button {
+  border-radius: 999px;
+}
+
+.band-section button.game-team {
+  width: 100%;
+  padding: 0.75rem 0;
+  font-weight: 400;
+  text-align: left;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.game-team strong span {
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.team-card-text .is-warn {
+  color: var(--danger);
+}
+
+.contact-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 0.75rem;
 }
 
-.host-card-who {
-  display: grid;
-  flex: 1;
+.contact-row > div {
   min-width: 0;
-}
-
-.host-card-name {
-  font-size: 1.125rem;
-  font-weight: 900;
   overflow-wrap: anywhere;
 }
 
-.post-detail .team-section {
-  padding: 1rem;
+.call-link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--panel);
+  border-radius: 999px;
+}
+
+/* 모집글 상세와 경기 상세: 카드 없이 회색 띠로 섹션을 나눈다(팀 상세와 같은 모양). */
+.post-detail {
+  padding-bottom: 8rem;
+}
+
+.band-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  gap: 0.75rem;
+}
+
+.band-section::before {
+  height: 0.5rem;
+  margin: 0 -1.25rem 0.75rem;
+  content: '';
+  background: var(--panel);
+}
+
+.band-section h2,
+.game-now h2 {
+  margin: 0;
+  font-size: 1.1875rem;
+  font-weight: 800;
+}
+
+.band-section p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.band-section .team-list li:first-child {
+  border-top: 0;
+}
+
+.fact-sub {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+
+.post-hero {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.post-hero-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+  font-size: 0.875rem;
+  color: var(--sub);
+}
+
+.post-hero-chip {
+  padding: 0.125rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--panel);
+  border-radius: 999px;
+}
+
+.post-hero-chip.is-open {
+  color: var(--yellow-ink);
+  background: var(--yellow-soft);
+}
+
+.post-hero-when {
+  display: grid;
+  font-weight: 700;
+}
+
+.post-hero-when strong {
+  font-size: 2rem;
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+}
+
+.post-hero .team-row:first-child {
+  border-top: 0;
+}
+
+.team-activity dd.post-hero-note {
+  font-weight: 400;
+}
+
+.host-head {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+.band-section > .stat-row {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+button.host-open {
+  flex: none;
+  padding: 0 1rem;
+  font-size: 0.9375rem;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--panel);
+  border-radius: 999px;
+}
+
+.sent-message::before {
+  content: "“";
+}
+
+.sent-message::after {
+  content: "”";
+}
+
+.sent-message {
+  font-size: 0.9375rem;
+  white-space: pre-line;
 }
 
 .received-summary {
@@ -3200,25 +2729,34 @@ button.req-cancel {
   margin: 0;
 }
 
-.apply-bar-note {
-  display: flex;
+/* 낸 신청의 상태가 있을 때: 상태와 버튼을 한 줄에 둔다. */
+.apply-bar.is-row {
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 0.875rem;
-  color: var(--sub);
 }
 
-.apply-bar-chip {
-  padding: 0.125rem 0.625rem;
-  font-size: 0.8125rem;
-  font-weight: 800;
-  color: #fff;
-  background: var(--ink);
+.apply-bar.is-row > button,
+.apply-bar.is-row > .button-link {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  font-size: 0.9375rem;
+}
+
+.apply-bar > button,
+.apply-bar > .button-link {
   border-radius: 999px;
 }
 
-.apply-bar-message {
+.apply-bar-note strong {
+  font-size: 1rem;
+  color: var(--ink);
+}
+
+.apply-bar-note {
+  display: grid;
+  min-width: 0;
   font-size: 0.875rem;
+  color: var(--sub);
   overflow-wrap: anywhere;
 }
 
@@ -3435,39 +2973,30 @@ button.stepper-button {
   border-bottom: 1px solid var(--line);
 }
 
-.post-tabs a {
+/* 모집 탭은 주소가 바뀌는 링크, 신청·경기 탭은 같은 화면 안의 버튼이다. */
+.post-tabs a,
+.post-tabs button {
   display: flex;
   align-items: center;
   gap: 0.375rem;
   min-height: 2.75rem;
   margin-bottom: -1px;
+  padding: 0;
+  font-weight: 400;
   color: var(--sub);
   text-decoration: none;
+  background: none;
+  border: 0;
   border-bottom: 2px solid transparent;
+  border-radius: 0;
 }
 
-.post-tabs a[aria-current='page'] {
+.post-tabs a[aria-current='page'],
+.post-tabs button[aria-selected='true'],
+.post-tabs button[aria-pressed='true'] {
   font-weight: 700;
   color: var(--ink);
   border-bottom-color: var(--ink);
-}
-
-.my-post-card {
-  display: grid;
-  gap: 0;
-  overflow: hidden;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 1.25rem;
-  box-shadow: 0 1px 0 var(--line);
-}
-
-.my-post-main {
-  display: grid;
-  gap: 0.625rem;
-  padding: 1rem 1rem 0.75rem;
-  color: inherit;
-  text-decoration: none;
 }
 
 /* 시간·팀·구장 아래의 한 줄. 위와는 가는 선으로만 나눈다. */
@@ -3475,14 +3004,16 @@ button.stepper-button {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  min-height: 3rem;
-  margin: 0 1rem;
+  min-height: 2.75rem;
+  margin: -0.625rem 0 0.25rem;
   color: var(--ink);
   text-decoration: none;
-  border-top: 1px solid var(--line);
 }
 
 .my-post-requests.none {
+  align-items: flex-start;
+  min-height: 0;
+  padding-bottom: 0.875rem;
   font-size: 0.875rem;
   color: var(--sub);
 }
@@ -3500,10 +3031,6 @@ button.stepper-button {
   font-weight: 700;
 }
 
-.my-post-requests-title.urgent {
-  font-weight: 800;
-}
-
 .my-post-requests-note {
   font-size: 0.8125rem;
   color: var(--sub);
@@ -3511,7 +3038,6 @@ button.stepper-button {
 
 .my-post-requests svg {
   flex: none;
-  margin-left: auto;
 }
 
 button.post-group-toggle {
@@ -3530,6 +3056,7 @@ button.post-group-toggle {
 }
 
 .post-group-chevron {
+  margin-left: auto;
   transition: transform 0.15s;
 }
 
@@ -3546,128 +3073,56 @@ button.post-group-toggle[aria-expanded='true'] .post-group-chevron {
 /* 팀 상세 */
 .team-hero {
   display: grid;
-  grid-template-columns: 4rem 1fr;
-  align-items: center;
-  gap: 0.125rem 1rem;
-  padding: 1.25rem 1rem;
+  gap: 0.75rem;
 }
 
-.team-hero-initial {
-  display: grid;
-  grid-row: 1 / span 2;
-  place-items: center;
-  width: 4rem;
-  height: 4rem;
-  font-size: 1.625rem;
-  font-weight: 900;
-  color: var(--paper);
-  background: var(--slate);
-  border-radius: var(--radius-card);
+.team-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+.team-hero-top > div {
+  min-width: 0;
+}
+
+.team-hero-top p {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--sub);
+}
+
+.team-hero .team-card-initial {
+  width: 3.5rem;
+  height: 3.5rem;
+  font-size: 1.25rem;
 }
 
 .team-hero h1 {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.375rem;
   font-weight: 900;
-  line-height: 1.25;
+  line-height: 1.35;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
 
-.hero-chip {
-  display: inline-flex;
-  align-items: center;
-  height: 1.625rem;
-  padding: 0 0.625rem;
-  font-size: 0.75rem;
-  font-weight: 700;
-  color: var(--slate);
-  white-space: nowrap;
-  background: var(--panel);
-  border-radius: 999px;
-}
-
-.team-hero-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-  margin: 0.25rem 0 0;
-}
-
-.team-detail .team-section {
-  padding: 1rem;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-}
-
-.team-detail .team-section h2 {
-  font-size: 1rem;
-  color: var(--ink);
-}
-
 .team-reputation {
   display: grid;
-  gap: 1.25rem;
-  padding: 1rem;
+  gap: 1.625rem;
 }
-
-.team-reputation .team-section {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-}
-
-.team-reputation .team-section h2 {
-  font-size: 1rem;
-  color: var(--ink);
-}
-
-.team-detail .team-invite h2 {
-  font-size: 0.75rem;
-  font-weight: 500;
-  color: var(--sub);
-}
-
-.team-detail .team-members {
-  gap: 0;
-  padding: 0;
-}
-
-.team-detail .team-members h2 {
-  padding: 1rem 1rem 0.75rem;
-}
-
-.record-line.none {
-  font-size: 1rem;
-  font-weight: 400;
-  color: var(--sub);
-}
-
 
 /* ---- 팀 탭: 팀 상세의 소개·포메이션·활동·최근 경기, 팀 목록, 팀 정보 고치기 ---- */
-.team-hero-name {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.team-hero h1 {
-  margin: 0;
-}
 
 .team-intro {
-  grid-column: 1 / -1;
-  margin: 0.625rem 0 0;
-  padding: 0.75rem 0.875rem;
+  margin: 0;
   font-size: 0.9375rem;
-  line-height: 1.6;
-  background: var(--panel);
-  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
 }
 
 .team-intro.is-empty {
+  padding: 0.75rem 0.875rem;
+  border-radius: var(--radius-control);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3678,23 +3133,41 @@ button.post-group-toggle[aria-expanded='true'] .post-group-chevron {
   border: 1px dashed var(--field-border);
 }
 
-.team-card-body {
-  display: grid;
-  gap: 0.75rem;
-  padding: 1rem;
-}
-
-.team-card-body h2,
-.team-recent h2 {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 700;
+/* 팀 상세에서 제목 아래에 가는 선을 긋고 놓는 한 줄. */
+.team-row {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
 }
 
 .team-note {
   margin: 0;
   font-size: 0.875rem;
   color: var(--sub);
+}
+
+.team-formation {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.team-formation h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.team-formation button.pick-chip {
+  font-weight: 400;
+  color: var(--sub);
+  background: var(--panel);
+  border-color: var(--panel);
+}
+
+.team-formation button.pick-chip[aria-pressed='true'] {
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--yellow-soft);
+  border-color: var(--yellow-soft);
 }
 
 .team-empty {
@@ -3775,152 +3248,46 @@ button.pick-chip[aria-pressed='true'] {
   display: block;
   width: 100%;
   height: auto;
-  background: var(--slate);
+  background: var(--panel);
   border-radius: var(--radius-control);
 }
 
 .pitch-lines * {
   fill: none;
-  stroke: #fff;
-  stroke-opacity: 0.38;
+  stroke: #c3cbd3;
   stroke-width: 1.5;
 }
 
 .pitch-dot {
-  fill: var(--yellow);
+  fill: var(--ink);
   stroke: var(--ink);
   stroke-width: 2;
 }
 
 .pitch-dot.is-keeper {
-  fill: var(--paper);
+  fill: var(--yellow);
 }
 
 .team-activity {
-  display: grid;
-  gap: 0.75rem;
   margin: 0;
 }
 
-.team-activity > div {
-  display: flex;
-  align-items: flex-start;
+.team-activity .team-row {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
   gap: 0.75rem;
 }
 
-.team-activity svg {
-  margin-top: 0.125rem;
-  color: var(--sub);
-}
-
 .team-activity dt {
-  font-size: 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.7;
   color: var(--sub);
 }
 
 .team-activity dd {
   margin: 0;
-  font-size: 0.9375rem;
-  font-weight: 500;
-}
-
-.team-record {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.team-record-line {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-}
-
-.team-record-line strong {
-  font-size: 1.125rem;
-  font-weight: 900;
-}
-
-.team-record-line span {
-  font-size: 0.875rem;
-  color: var(--sub);
-}
-
-.team-record .team-record-bar {
-  height: 0.625rem;
-  margin-top: 0;
-  border-radius: 0.3125rem;
-}
-
-.team-recent {
-  padding: 0;
-}
-
-.team-recent-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 1rem 1rem 0.75rem;
-}
-
-.team-recent-head span {
-  font-size: 0.8125rem;
-  color: var(--sub);
-}
-
-.team-recent ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.team-recent li {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 3.5rem;
-  padding: 0 1rem;
-  border-top: 1px solid var(--line);
-}
-
-.team-recent-date {
-  width: 2.75rem;
-  font-size: 0.8125rem;
-  color: var(--sub);
-}
-
-.team-recent-vs {
-  flex: 1;
-  min-width: 0;
+  font-weight: 700;
   overflow-wrap: anywhere;
-  font-weight: 500;
-}
-
-.team-recent-result {
-  display: grid;
-  place-items: center;
-  width: 2rem;
-  height: 1.75rem;
-  font-size: 0.875rem;
-  font-weight: 900;
-  background: var(--panel);
-  border-radius: 0.5rem;
-}
-
-.team-recent-result[data-result='WIN'] {
-  color: var(--paper);
-  background: var(--slate);
-}
-
-.team-recent-result[data-result='LOSS'] {
-  color: var(--sub);
-}
-
-.team-recent > .team-note {
-  padding: 0 1rem 1rem;
-}
-
-.team-detail .team-manage-title {
-  margin-top: 0.75rem;
 }
 
 .section-title span {
@@ -3933,20 +3300,23 @@ button.pick-chip[aria-pressed='true'] {
   display: grid;
   /* 안쪽 칸의 기본 너비가 넓어도 화면 밖으로 늘어나지 않게 한다. */
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
+  gap: 0.75rem;
   align-content: start;
+}
+
+.team-list-page section + section {
+  margin-top: 0.75rem;
 }
 
 .search-field {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  min-height: 3.25rem;
-  padding: 0 0.875rem;
+  gap: 0.625rem;
+  min-height: 3rem;
+  padding: 0 1rem;
   color: var(--sub);
-  background: var(--paper);
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-control);
+  background: var(--panel);
+  border-radius: 999px;
 }
 
 .search-field:focus-within {
@@ -4073,50 +3443,9 @@ button.filter-chip[aria-pressed='true'] {
 }
 
 .team-list {
-  display: grid;
-  gap: 0.75rem;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.team-list-page .section-title {
-  margin-bottom: 0.625rem;
-}
-
-.team-list-card {
-  display: flex;
-  align-items: center;
-  gap: 0.875rem;
-  padding: 0.875rem 1rem;
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.team-list-text {
-  display: grid;
-  flex: 1;
-  gap: 0.25rem;
-  min-width: 0;
-}
-
-.team-list-name {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 1.0625rem;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-
-.team-list-text .team-hero-meta {
-  margin: 0;
-}
-
-.team-list-meta {
-  font-size: 0.8125rem;
-  color: var(--sub);
 }
 
 .team-list-manner {
@@ -4258,7 +3587,11 @@ button.pick-option[aria-pressed='true'] .pick-mark {
 }
 
 /* 팝업의 대표 포메이션과 자세히 보기 */
-.team-dialog-formation {
+.stat-row + .team-dialog-line {
+  margin-top: 1rem;
+}
+
+.team-dialog-line {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4267,9 +3600,8 @@ button.pick-option[aria-pressed='true'] .pick-mark {
   color: var(--sub);
 }
 
-.team-dialog-formation strong {
-  font-size: 1.0625rem;
-  font-weight: 900;
+.team-dialog-line strong {
+  font-weight: 700;
   color: var(--ink);
 }
 
@@ -4335,8 +3667,10 @@ button.pick-option[aria-pressed='true'] .pick-mark {
   margin-top: 1.5rem;
 }
 
-.notification-section .profile-card {
-  margin-bottom: 0;
+.notification-setting {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
 
 /* 알림(N-2): 모집 탭 머리의 종 버튼과 /notifications 목록. */
@@ -4379,9 +3713,6 @@ button.pick-option[aria-pressed='true'] .pick-mark {
   margin: 0;
   padding: 0;
   list-style: none;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
 }
 
 .notification-list li + li {
@@ -4394,7 +3725,7 @@ button.pick-option[aria-pressed='true'] .pick-mark {
   align-items: baseline;
   gap: 0.625rem;
   min-height: 2.75rem;
-  padding: 0.875rem 1rem;
+  padding: 0.875rem 0;
   color: var(--slate);
   text-decoration: none;
 }

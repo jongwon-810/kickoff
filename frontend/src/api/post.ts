@@ -1,4 +1,4 @@
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "./client";
 import type { Paged } from "./stadium";
 import type { SkillLevel } from "./team";
@@ -78,8 +78,8 @@ export type PostInput = {
 /** 수정은 주최 팀을 바꿀 수 없고, 보내지 않은 항목은 그대로다. */
 export type PostUpdate = Partial<Omit<PostInput, "hostTeamId">>;
 
-/** 한 번에 받는 글 수. 목록은 한 페이지로 충분하다. */
-export const POST_PAGE_SIZE = 20;
+/** 한 번에 받는 글 수. 더 있으면 "더 보기"로 다음 쪽을 이어 붙인다. */
+export const POST_PAGE_SIZE = 10;
 
 /** 모집글 조회 키는 모두 'posts'로 시작해, 글이 바뀌면 all 하나로 다시 불러온다. */
 export const postKeys = {
@@ -93,16 +93,18 @@ export const postKeys = {
 
 /** 모집 중인 글 목록. 비어 있는 필터는 보내지 않는다. enabled가 false면 조건이 갖춰질 때까지 기다린다. */
 export function usePosts(filters: PostFilters, options: { enabled?: boolean } = {}) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: postKeys.list(filters),
     enabled: options.enabled,
-    queryFn: async ({ signal }) => {
+    initialPageParam: 0,
+    queryFn: async ({ pageParam, signal }) => {
       const { date, region, skillLevel, sort, origin, excludeTeamIds } = filters;
       const response = await apiClient.get<Paged<Post>>("/posts", {
         params: {
           sort,
           lat: origin.lat,
           lng: origin.lng,
+          page: pageParam,
           size: POST_PAGE_SIZE,
           ...(date && { date }),
           ...(region && { region }),
@@ -113,6 +115,7 @@ export function usePosts(filters: PostFilters, options: { enabled?: boolean } = 
       });
       return response.data;
     },
+    getNextPageParam: (last) => ((last.page + 1) * last.size < last.totalElements ? last.page + 1 : undefined),
   });
 }
 

@@ -9,6 +9,7 @@ import { PostHero } from '../components/PostHero'
 import { PostHostCard } from '../components/PostHostCard'
 import { PostManageMenu } from '../components/PostManageMenu'
 import { ReceivedSummary } from '../components/ReceivedSummary'
+import { SentRequest } from '../components/SentRequest'
 import { StadiumMap } from '../components/StadiumMap'
 
 export function PostDetailPage() {
@@ -50,21 +51,23 @@ function PostBody({ post }: { post: Post }) {
   const { stadium } = post
   return (
     <>
-      <div className="detail-top">
-        <BackHeader to="/" label="뒤로" />
-        {post.canManage && post.status === 'OPEN' && <PostManageMenu post={post} />}
-      </div>
-      <PageHeader title="모집글" />
+      <BackHeader
+        to="/"
+        label="뒤로"
+        title="모집글"
+        heading
+        action={post.canManage && post.status === 'OPEN' ? <PostManageMenu post={post} /> : undefined}
+      />
       <div className="page-body post-detail">
         <PostHero post={post} />
+        {post.canManage && <ReceivedSummary post={post} />}
         <PostHostCard host={post.host} />
+        <SentRequest postId={post.id} />
 
-        <section className="team-section card" aria-labelledby="place-title">
+        <section className="band-section" aria-labelledby="place-title">
           <h2 id="place-title">구장 위치</h2>
           <StadiumMap origin={null} stadiums={[stadium]} selectedId={stadium.id} onSelect={() => {}} />
         </section>
-
-        {post.canManage && <ReceivedSummary post={post} />}
       </div>
       <ApplyBar post={post} />
     </>

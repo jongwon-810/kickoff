@@ -8,7 +8,8 @@ import { PageHeader } from '../components/PageHeader'
 import { Skeleton, StateCard } from '../components/StateCard'
 import { TeamRecords } from '../components/TeamRecords'
 import { TeamFilter } from '../components/TeamFilter'
-import { mergeGames, splitActive } from './gameRules'
+import { mergeGames, splitActive, type MineGame } from './gameRules'
+import { monthLabel } from './postRules'
 import { narrowToTeam } from './teamFilter'
 
 /** 지난 경기는 처음에 이만큼만 보이고 "더 보기"로 늘린다. */
@@ -81,17 +82,17 @@ function TeamsGames({ teams }: { teams: MyTeam[] }) {
 
   return (
     <>
-      <div className="segmented" role="tablist" aria-label="경기 종류">
+      <div className="post-tabs" role="tablist" aria-label="경기 종류">
         <button
           type="button"
           role="tab"
           id="tab-active"
-          aria-label={waiting > 0 ? `예정·결과 대기, 결과 대기 ${waiting}건` : undefined}
+          aria-label={waiting > 0 ? `진행 중, 결과 대기 ${waiting}건` : undefined}
           aria-selected={tab === 'active'}
           aria-controls="panel-games"
           onClick={() => setTab('active')}
         >
-          예정·결과 대기
+          진행 중
           {waiting > 0 && <span className="count-badge">{waiting}</span>}
         </button>
         <button
@@ -160,11 +161,11 @@ function ActiveList({ teams, queries, now }: { teams: MyTeam[]; queries: GamesQu
           <div className="game-group-head">
             <div className="game-group-title">
               <h2 id="games-awaiting">결과 대기</h2>
-              <span className="game-group-count warn">{awaiting.length}</span>
+              <span className="game-group-count">{awaiting.length}</span>
             </div>
             <span>먼저 처리해 주세요</span>
           </div>
-          <ul className="game-list">
+          <ul className="agenda">
             {awaiting.map((game) => (
               <GameCard key={game.id} game={game} now={now} showTeam={teams.length > 1} />
             ))}
@@ -179,7 +180,7 @@ function ActiveList({ teams, queries, now }: { teams: MyTeam[]; queries: GamesQu
               <span className="game-group-count">{upcoming.length}</span>
             </div>
           </div>
-          <ul className="game-list game-list-flat">
+          <ul className="agenda">
             {upcoming.map((game) => (
               <GameCard key={game.id} game={game} now={now} showTeam={teams.length > 1} />
             ))}
@@ -189,6 +190,18 @@ function ActiveList({ teams, queries, now }: { teams: MyTeam[]; queries: GamesQu
       {truncated && <p className="hint">팀마다 최근 {GAME_PAGE_SIZE}건만 보여요.</p>}
     </>
   )
+}
+
+/** 시간순으로 놓인 경기를 달마다 묶는다. */
+function groupByMonth(games: MineGame[], now: Date) {
+  const groups: { month: string; games: MineGame[] }[] = []
+  for (const game of games) {
+    const month = monthLabel(game.matchAt, now)
+    const last = groups.at(-1)
+    if (last?.month === month) last.games.push(game)
+    else groups.push({ month, games: [game] })
+  }
+  return groups
 }
 
 function PastList({ teams, queries, now }: { teams: MyTeam[]; queries: GamesQuery[]; now: Date }) {
@@ -211,14 +224,21 @@ function PastList({ teams, queries, now }: { teams: MyTeam[]; queries: GamesQuer
       {games.length > 0 && (
         <section className="game-group" aria-labelledby="games-past">
           <div className="game-group-head">
-            <h2 id="games-past">지난 경기</h2>
-            <span>{games.length}건</span>
+            <div className="game-group-title">
+              <h2 id="games-past">지난 경기</h2>
+              <span className="game-group-count">{games.length}</span>
+            </div>
           </div>
-          <ul className="game-list">
-            {games.slice(0, shown).map((game) => (
-              <GameCard key={game.id} game={game} now={now} showTeam={teams.length > 1} />
-            ))}
-          </ul>
+          {groupByMonth(games.slice(0, shown), now).map(({ month, games }) => (
+            <div key={month} className="game-month">
+              <h3>{month}</h3>
+              <ul className="agenda">
+                {games.map((game) => (
+                  <GameCard key={game.id} game={game} now={now} showTeam={teams.length > 1} />
+                ))}
+              </ul>
+            </div>
+          ))}
           {shown < games.length && (
             <button type="button" className="secondary" onClick={() => setShown(shown + PAST_STEP)}>
               더 보기

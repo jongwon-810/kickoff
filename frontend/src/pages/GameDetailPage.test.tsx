@@ -59,17 +59,17 @@ describe("경기 상세", () => {
         name: "경기 상세",
       }),
     ).toBeInTheDocument();
-    // 일시는 스코어보드와 경기 정보 두 곳에 나온다.
-    expect(screen.getAllByText(/12\/10 목 10:00/)).toHaveLength(2);
+    expect(screen.getByText("12월 10일 목요일")).toBeInTheDocument();
+    expect(screen.getByText(/^10:00 – /)).toBeInTheDocument();
     expect(screen.getByText("손기정체육공원")).toBeInTheDocument();
     expect(screen.getByText("서울특별시 중구 청파로 456")).toBeInTheDocument();
     expect(screen.getByTestId("map")).toHaveAttribute(
       "data-names",
       "손기정체육공원",
     );
-    expect(screen.getByRole("button", { name: "번개FC" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "새벽FC" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "번개FC" }));
+    expect(screen.getByRole("button", { name: /번개FC/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /새벽FC/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /번개FC/ }));
     expect(await screen.findByRole("dialog")).toHaveTextContent("번개FC");
     expect(screen.getByText("4.6")).toBeInTheDocument();
     expect(screen.getByText("4.2")).toBeInTheDocument();
@@ -88,7 +88,7 @@ describe("경기 상세", () => {
     const section = await screen.findByRole("region", { name: "상대 연락처" });
     expect(within(section).getByText("정주최")).toBeInTheDocument();
     expect(
-      within(section).getByRole("link", { name: "01044443333" }),
+      within(section).getByRole("link", { name: "전화하기" }),
     ).toHaveAttribute("href", "tel:01044443333");
   });
 
@@ -131,7 +131,7 @@ describe("경기 상세", () => {
 
     renderRoute("/games/700");
 
-    expect(await screen.findByText("경기가 끝났어요.")).toBeInTheDocument();
+    expect(await screen.findByText("확정")).toBeInTheDocument();
     expect(screen.getByText("1 : 2")).toBeInTheDocument();
   });
 
@@ -142,7 +142,7 @@ describe("경기 상세", () => {
     renderRoute("/games/700");
 
     expect(
-      await screen.findByText("스코어를 입력해 주세요."),
+      await screen.findByText(/스코어를 기다리고 있어요/),
     ).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("스코어 입력 대기");
   });
@@ -509,7 +509,7 @@ describe("스코어", () => {
       within(panel).getByRole("button", { name: "스코어 확인" }),
     );
 
-    expect(await screen.findByText("경기가 끝났어요.")).toBeInTheDocument();
+    expect(await screen.findByText("확정")).toBeInTheDocument();
     expect(asked).toBe(true);
     expect(screen.getByText("1 : 2")).toBeInTheDocument();
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
@@ -542,8 +542,11 @@ describe("스코어", () => {
       }),
     );
 
-    expect(await screen.findByText(/이의가 제기된 스코어/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "새 스코어를 제안해 주세요" })).toBeInTheDocument();
+    expect(screen.getByText(/1 : 2에 이의가 제기됐어요/)).toBeInTheDocument();
+    expect(screen.queryByText(/이의가 제기된 스코어예요/)).not.toBeInTheDocument();
     expect(screen.getByText("1 : 2")).toBeInTheDocument();
+    expect(screen.getByText("확정 전")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "스코어 제안" }),
     ).toBeInTheDocument();
@@ -929,7 +932,7 @@ describe("노쇼", () => {
     ).toHaveTextContent(/12\/13/);
     expect(screen.getByRole("status")).toHaveTextContent("노쇼 신고 대기");
     expect(
-      screen.queryByText("스코어를 입력해 주세요."),
+      screen.queryByText(/스코어를 기다리고 있어요/),
     ).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "노쇼 반박" }));
     const panel = screen.getByRole("alertdialog", {

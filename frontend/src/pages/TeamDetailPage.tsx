@@ -9,10 +9,11 @@ import { LoadError } from '../components/LoadError'
 import { TeamManageMenu } from '../components/TeamManageMenu'
 import { TeamMembers } from '../components/TeamMembers'
 import { TeamProfileBody } from '../components/TeamProfileBody'
+import { TeamProfileHero } from '../components/TeamProfileHero'
 import { TeamNotFound } from './TeamProfilePage'
 
 /**
- * 내 정보에서 고른 내 팀. 팀 탭의 팀 상세와 같은 본문 아래에 팀원만 보는 관리(초대 코드, 팀원, 수정·탈퇴)가 붙는다.
+ * 내 정보에서 고른 내 팀. 먼저 팀원만 보는 초대 코드와 팀원 명단이 보이고, "팀 소개" 탭은 팀 탭의 팀 상세와 같은 본문이다.
  * 팀원이 아니면 팀 탭의 팀 상세로 보낸다.
  */
 export function TeamDetailPage() {
@@ -35,6 +36,7 @@ function TeamDetail({ id }: { id: number }) {
   const myId = useSessionUserId()
   // 명단은 이 화면에서 한 번만 구독해 아래 두 곳에 내려 준다. 따로 구독하면 실패한 조회가 다시 요청된다.
   const members = useTeamMembers(id, isMember)
+  const [tab, setTab] = useState<'members' | 'profile'>('members')
 
   if (profile.isError) {
     if (profile.error instanceof ApiError && profile.error.status === 404) {
@@ -65,24 +67,50 @@ function TeamDetail({ id }: { id: number }) {
       <BackHeader
         to="/me"
         label="뒤로"
-        title="팀"
+        title="내 팀"
         action={<TeamManageMenu teamId={id} role={myRole} memberCount={members.data?.length} />}
       />
       <div className="page-body team-detail">
-        <TeamProfileBody profile={profile.data} editable={isLeader} />
-        <div className="section-title team-manage-title">
-          <h2>팀 관리</h2>
-          <span>팀원에게만 보여요</span>
+        <TeamProfileHero profile={profile.data} editable={isLeader} />
+        <div className="post-tabs" role="tablist" aria-label="내 팀">
+          <button
+            type="button"
+            role="tab"
+            id="tab-members"
+            aria-selected={tab === 'members'}
+            aria-controls="panel-team"
+            onClick={() => setTab('members')}
+          >
+            팀원·초대
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-profile"
+            aria-selected={tab === 'profile'}
+            aria-controls="panel-team"
+            onClick={() => setTab('profile')}
+          >
+            팀 소개
+          </button>
         </div>
-        <InviteCode id={id} isLeader={isLeader} />
-        <TeamMembers teamId={id} members={members} myId={myId} isLeader={isLeader} />
-        {isLeader && (
-          <p className="hint">
-            {members.data?.length === 1
-              ? '팀원이 들어오면 위임할 수 있어요. 그만두려면 팀을 삭제하세요.'
-              : '팀장은 위임해야 나갈 수 있어요.'}
-          </p>
-        )}
+        <div role="tabpanel" id="panel-team" aria-labelledby={`tab-${tab}`} className="team-detail">
+          {tab === 'profile' ? (
+            <TeamProfileBody profile={profile.data} editable={isLeader} />
+          ) : (
+            <>
+              <InviteCode id={id} isLeader={isLeader} />
+              <TeamMembers teamId={id} members={members} myId={myId} isLeader={isLeader} />
+              {isLeader && (
+                <p className="hint">
+                  {members.data?.length === 1
+                    ? '팀원이 들어오면 위임할 수 있어요. 그만두려면 팀을 삭제하세요.'
+                    : '팀장은 위임해야 나갈 수 있어요.'}
+                </p>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </>
   )
@@ -110,24 +138,23 @@ function InviteCode({ id, isLeader }: { id: number; isLeader: boolean }) {
   return (
     <section className="team-section team-invite" aria-labelledby="invite-code-title">
       {isError && <LoadError error={error} onRetry={() => refetch()} />}
-      <div className="invite-code">
-        <div className="invite-code-text">
-          <h2 id="invite-code-title">초대 코드</h2>
-          {data && <code>{data}</code>}
-        </div>
-        {data && (
-          <button type="button" className="secondary copy-button" onClick={() => copy(data)}>
-            복사
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="9" y="9" width="11" height="11" rx="2" />
-              <path d="M5 15V6a2 2 0 012-2h9" />
-            </svg>
-          </button>
-        )}
+      <div className="team-invite-head">
+        <h2 id="invite-code-title" className="agenda-title">
+          초대 코드
+        </h2>
+        <span>팀원에게만 보여요</span>
       </div>
+      {data && (
+        <div className="invite-code team-row">
+          <code>{data}</code>
+          <button type="button" className="primary small" onClick={() => copy(data)}>
+            복사
+          </button>
+        </div>
+      )}
       {isLeader && data && !confirming && (
-        <button type="button" className="secondary" onClick={() => setConfirming(true)}>
-          코드 재발급
+        <button type="button" className="text-button" onClick={() => setConfirming(true)}>
+          코드 새로 만들기
         </button>
       )}
       {confirming && (

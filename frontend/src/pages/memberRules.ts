@@ -32,3 +32,8 @@ export function phoneError(value: string) {
   }
   return '휴대전화 번호를 확인해 주세요.'
 }
+
+/** 숫자만 담긴 휴대전화 번호를 "010-1234-5678"로 띄운다. 자릿수가 다르면 그대로 둔다. */
+export function formatPhone(phone: string) {
+  return phone.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3')
+}

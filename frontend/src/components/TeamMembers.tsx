@@ -30,7 +30,9 @@ export function TeamMembers({ teamId, members, myId, isLeader }: Props) {
   }
   return (
     <section className="team-section team-members" aria-labelledby="members-title">
-      <h2 id="members-title">팀원 {members.data.length}명</h2>
+      <h2 id="members-title" className="agenda-title">
+        팀원 <span>{members.data.length}</span>
+      </h2>
       <ul className="member-list">
         {members.data.map((member) => {
           const canManage = isLeader && String(member.memberId) !== myId
@@ -39,11 +41,14 @@ export function TeamMembers({ teamId, members, myId, isLeader }: Props) {
             <li key={member.memberId}>
               <div className="member-row">
                 <span>{member.nickname}</span>
-                <span className={member.role === 'LEADER' ? 'member-role is-leader' : 'member-role'}>{ROLE_LABELS[member.role]}</span>
+                <span className="member-role">
+                  {ROLE_LABELS[member.role]}
+                  {String(member.memberId) === myId && ' · 나'}
+                </span>
                 {canManage && (
                   <button
                     type="button"
-                    className="secondary small"
+                    className="req-decline small"
                     aria-label={`${member.nickname} 관리`}
                     aria-expanded={open}
                     onClick={() => setOpenId(open ? undefined : member.memberId)}

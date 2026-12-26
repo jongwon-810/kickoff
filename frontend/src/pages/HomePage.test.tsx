@@ -52,7 +52,8 @@ describe('홈 화면 - 모집글 목록', () => {
       sort: 'TIME',
       lat: '37.5663',
       lng: '126.9779',
-      size: '20',
+      page: '0',
+      size: '10',
     })
   })
 
@@ -72,12 +73,54 @@ describe('홈 화면 - 모집글 목록', () => {
     expect(await screen.findByText('모집 중인 글이 없어요')).toBeInTheDocument()
   })
 
-  it('전체 글이 보여 준 것보다 많으면 알려 준다', async () => {
-    postApi(() => pagedPosts([makePost()], 35))
+  const pageOf = (url: URL, total: number) => {
+    const page = Number(url.searchParams.get('page'))
+    const count = Math.min(10, total - page * 10)
+    const items = Array.from({ length: count }, (_, index) => makePost({ id: page * 10 + index + 1 }))
+    return { items, page, size: 10, totalElements: total }
+  }
 
+  it('열 개가 넘으면 더 보기로 다음 글을 이어 붙이고, 다 보이면 버튼이 사라진다', async () => {
+    postApi((url) => pageOf(url, 13))
     renderRoute('/')
 
-    expect(await screen.findByText('35개 중 1개만 보여 드려요. 조건을 좁혀 보세요.')).toBeInTheDocument()
+    expect(await screen.findAllByRole('link', { name: /번개FC/ })).toHaveLength(10)
+    expect(screen.getByText('13개 · 시간순')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '더 보기' }))
+
+    await waitFor(() => expect(screen.getAllByRole('link', { name: /번개FC/ })).toHaveLength(13))
+    expect(requests.map((url) => url.searchParams.get('page'))).toEqual(['0', '1'])
+    // 같은 날의 글은 다음 쪽에서 와도 한 묶음에 들어간다.
+    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument()
+  })
+
+  it('글이 열 개면 더 보기가 없다', async () => {
+    postApi((url) => pageOf(url, 10))
+    renderRoute('/')
+
+    expect(await screen.findAllByRole('link', { name: /번개FC/ })).toHaveLength(10)
+    expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument()
+  })
+
+  it('다음 글을 불러오지 못해도 보던 글은 남고 다시 누를 수 있다', async () => {
+    let failing = true
+    server.use(
+      http.get(POSTS, ({ request }) => {
+        const url = new URL(request.url)
+        return url.searchParams.get('page') === '1' && failing ? HttpResponse.error() : HttpResponse.json(pageOf(url, 12))
+      }),
+    )
+    renderRoute('/')
+    await userEvent.click(await screen.findByRole('button', { name: '더 보기' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('글을 더 불러오지 못했어요')
+    expect(screen.getAllByRole('link', { name: /번개FC/ })).toHaveLength(10)
+
+    failing = false
+    await userEvent.click(screen.getByRole('button', { name: '더 보기' }))
+    await waitFor(() => expect(screen.getAllByRole('link', { name: /번개FC/ })).toHaveLength(12))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('불러오지 못하면 안내하고 다시 시도할 수 있다', async () => {
