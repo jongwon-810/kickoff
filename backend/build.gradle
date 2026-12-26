@@ -66,6 +66,9 @@ tasks.named('test') {
     useJUnitPlatform {
         excludeTags 'performance'
     }
+    // 테스트 클래스를 JVM 2개에 나눠 동시에 돌린다. JVM마다 자기 MySQL·Redis 컨테이너를 띄우므로 데이터가 섞이지 않는다.
+    // 컨테이너가 두 배로 떠서 PC에서는 메모리가 빠듯하다. CI(GitHub Actions가 CI=true를 넣는다)에서만 켠다.
+    maxParallelForks = System.getenv('CI') ? 2 : 1
     // PC 시간대가 KST여도 UTC 저장이 유지되는지 확인하기 위해 테스트는 KST로 실행한다.
     jvmArgs '-Duser.timezone=Asia/Seoul'
 }
