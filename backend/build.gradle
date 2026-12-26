@@ -71,7 +71,7 @@ tasks.named('test') {
 }
 
 tasks.register('performanceTest', Test) {
-    description = '더미 데이터로 반경 검색의 인덱스 전후를 잰다. 결과 표를 콘솔에 출력한다.'
+    description = '더미 데이터로 반경 검색의 인덱스 전후와 목록 조회 시간을 잰다. 결과 표를 콘솔에 출력한다.'
     group = 'verification'
     testClassesDirs = sourceSets.test.output.classesDirs
     classpath = sourceSets.test.runtimeClasspath
