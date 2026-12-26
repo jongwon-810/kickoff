@@ -30,10 +30,11 @@ jobs:
       # Windows에서 커밋하면 실행 권한이 없으므로 sh로 호출한다.
       - run: sh ./gradlew build
 
-  # 테스트를 통과한 main 커밋만 운영 서버(EC2 t4g, ARM)용 이미지로 만들어 GHCR에 올린다.
+  # main 커밋을 운영 서버(EC2 t4g, ARM)용 이미지로 만들어 GHCR에 올린다.
+  # 테스트는 PR에서 이미 통과했으므로 build를 기다리지 않고 동시에 만든다. 그래서 백엔드 코드는 PR로만 올린다.
+  # main의 build가 실패해도 이미지는 올라간다. 배포(EC2에서 pull)는 사람이 하므로 build가 빨간색이면 배포하지 않는다.
   # 공개 저장소는 ARM 러너를 무료로 쓸 수 있어, 에뮬레이션(QEMU) 없이 Dockerfile을 그대로 빌드한다.
   image:
-    needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
     permissions:
