@@ -4374,6 +4374,8 @@ button.pick-option[aria-pressed='true'] .pick-mark {
 
 .notification-list {
   display: grid;
+  /* 띄어쓰기 없는 긴 팀 이름이 목록을 화면 밖으로 밀지 않게 한다. */
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -4388,7 +4390,7 @@ button.pick-option[aria-pressed='true'] .pick-mark {
 
 .notification-item {
   display: grid;
-  grid-template-columns: 0.5rem 1fr auto;
+  grid-template-columns: 0.5rem minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 0.625rem;
   min-height: 2.75rem;
@@ -4411,6 +4413,17 @@ button.pick-option[aria-pressed='true'] .pick-mark {
 
 .notification-message {
   grid-column: 2;
+  overflow-wrap: anywhere;
+}
+
+.notification-score {
+  grid-column: 2 / -1;
+  justify-self: start;
+  padding: 0.25rem 0.75rem;
+  color: var(--ink);
+  background: var(--yellow-soft);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
 }
 
 .notification-time {

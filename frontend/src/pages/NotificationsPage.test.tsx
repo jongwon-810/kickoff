@@ -96,3 +96,14 @@ test('목록 20건이 다 읽혔어도 그 뒤에 안읽은 알림이 있으면 
   await screen.findByRole('link', { name: /본 알림/ })
   await waitFor(() => expect(screen.getByRole('button', { name: '모두 읽음' })).toBeEnabled())
 })
+
+test('스코어 알림은 둘째 줄의 점수를 따로 보여 준다', async () => {
+  login()
+  const message = '노원불도저가 스코어를 입력했어요. 확인해 주세요\n새벽이슬FC 2 : 3 노원불도저'
+  server.use(http.get(LIST, () => HttpResponse.json(paged([item(1, message, false), item(2, '한 줄 알림', false)]))))
+  renderRoute('/notifications')
+
+  expect(await screen.findByText('노원불도저가 스코어를 입력했어요. 확인해 주세요')).toBeInTheDocument()
+  expect(screen.getByText('새벽이슬FC 2 : 3 노원불도저')).toHaveClass('notification-score')
+  expect(document.querySelectorAll('.notification-score')).toHaveLength(1)
+})

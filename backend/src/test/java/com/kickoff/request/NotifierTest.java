@@ -60,7 +60,18 @@ class NotifierTest extends GameTestBase {
         inTx(game, g -> notifier.resultProposed(g, g.getHomeTeam(), homeLeaderId));
 
         assertThat(byMember().keySet()).containsExactlyInAnyOrder(awayLeaderId, awayManagerId);
-        assertThat(messageOf(awayManagerId)).isEqualTo("FC 홈이 스코어 3:2를 입력했어요. 확인해 주세요");
+        assertThat(messageOf(awayManagerId))
+                .isEqualTo("FC 홈이 스코어를 입력했어요. 확인해 주세요\nFC 원정 2 : 3 FC 홈");
+    }
+
+    @Test
+    void 원정_팀이_스코어를_제안하면_홈_팀_점수를_앞에_쓴다() {
+        var game = game(MATCH_AT);
+        setGameResult(game, com.kickoff.game.domain.ResultStatus.PROPOSED, 3, 2, away, MATCH_AT.plusSeconds(9000));
+        inTx(game, g -> notifier.resultProposed(g, g.getAwayTeam(), awayLeaderId));
+
+        assertThat(messageOf(homeLeaderId))
+                .isEqualTo("FC 원정이 스코어를 입력했어요. 확인해 주세요\nFC 홈 3 : 2 FC 원정");
     }
 
     @Test

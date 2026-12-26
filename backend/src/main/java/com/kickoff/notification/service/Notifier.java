@@ -1,6 +1,5 @@
 package com.kickoff.notification.service;
 
-import static com.kickoff.notification.service.NotificationText.object;
 import static com.kickoff.notification.service.NotificationText.subject;
 import static com.kickoff.notification.service.NotificationText.toward;
 import static com.kickoff.notification.service.NotificationText.when;
@@ -103,11 +102,13 @@ public class Notifier {
         batch.save();
     }
 
+    /** 점수는 둘째 줄에 받는 팀을 앞에 두고 팀 이름과 함께 쓴다. 경기 상세 화면의 순서와 같아야 헷갈리지 않는다. */
     public void resultProposed(Game game, Team by, long actorId) {
-        var score = game.getHomeScore() + ":" + game.getAwayScore();
+        var receiver = opponentOf(game, by);
         new Batch(NotificationType.RESULT_PROPOSED, gameLink(game), actorId, null)
-                .to(opponentOf(game, by).getId(), MANAGERS, by.getName() + subject(by.getName()) + " 스코어 " + score
-                        + object(score) + " 입력했어요. 확인해 주세요")
+                .to(receiver.getId(), MANAGERS, by.getName() + subject(by.getName()) + " 스코어를 입력했어요. 확인해 주세요\n"
+                        + receiver.getName() + " " + scoreOf(game, receiver) + " : " + scoreOf(game, by) + " "
+                        + by.getName())
                 .save();
     }
 
@@ -171,6 +172,10 @@ public class Notifier {
 
     private static Team opponentOf(Game game, Team team) {
         return team.getId().equals(game.getHomeTeam().getId()) ? game.getAwayTeam() : game.getHomeTeam();
+    }
+
+    private static int scoreOf(Game game, Team team) {
+        return team.getId().equals(game.getHomeTeam().getId()) ? game.getHomeScore() : game.getAwayScore();
     }
 
     private static String gameLink(Game game) {

@@ -59,27 +59,33 @@ function NotificationList({ items }: { items: Notification[] }) {
 
   return (
     <ul className="notification-list" aria-label="알림 목록">
-      {items.map((item) => (
-        <li key={item.id}>
-          <Link
-            to={item.link}
-            className={item.read ? 'notification-item' : 'notification-item unread'}
-            onClick={(event) => {
-              event.preventDefault()
-              if (!item.read) {
-                markRead.mutate(item.id)
-              }
-              navigate(item.link)
-            }}
-          >
-            {!item.read && <span className="notification-dot" aria-hidden="true" />}
-            <span className="notification-message">{item.message}</span>
-            <time className="notification-time" dateTime={item.createdAt}>
-              {formatNotificationTime(item.createdAt, now)}
-            </time>
-          </Link>
-        </li>
-      ))}
+      {items.map((item) => {
+        // 스코어 알림은 둘째 줄이 "우리 팀 2 : 3 상대 팀"이다. 나머지는 한 줄이다.
+        const [text, score] = item.message.split('\n')
+        return (
+          <li key={item.id}>
+            <Link
+              to={item.link}
+              className={item.read ? 'notification-item' : 'notification-item unread'}
+              onClick={(event) => {
+                event.preventDefault()
+                if (!item.read) {
+                  markRead.mutate(item.id)
+                }
+                navigate(item.link)
+              }}
+            >
+              {!item.read && <span className="notification-dot" aria-hidden="true" />}
+              <span className="notification-message">{text}</span>
+              <time className="notification-time" dateTime={item.createdAt}>
+                {formatNotificationTime(item.createdAt, now)}
+              </time>
+              {/* 점수가 줄 끝에서 갈라지지 않도록 " : "의 공백을 줄바꿈 없는 공백으로 바꾼다. */}
+              {score && <span className="notification-score">{score.replace(' : ', '\u00a0:\u00a0')}</span>}
+            </Link>
+          </li>
+        )
+      })}
     </ul>
   )
 }
