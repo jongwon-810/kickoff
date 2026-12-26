@@ -19,12 +19,13 @@ export function DateStrip({ value, onChange }: Props) {
     <div className="date-strip" role="group" aria-label="날짜">
       <button
         type="button"
-        className="date-chip date-chip-all"
+        className="date-chip"
         aria-label="모든 날짜"
         aria-pressed={value === ''}
         onClick={() => onChange('')}
       >
-        전체
+        <span aria-hidden="true">날짜</span>
+        <strong aria-hidden="true">전체</strong>
       </button>
       {days.map(({ date, month, day, weekday }) => (
         <button

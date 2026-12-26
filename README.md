@@ -1,142 +1,131 @@
-# kickoff
-조기축구 팀 친선경기 매칭 서비스
+# 킥오프
 
-## 데모 계정
-https://kickoff-bay.vercel.app 에서 로그인하면 신청 수락, 경기, 스코어 확인을 바로 해 볼 수 있습니다.
+조기축구 팀끼리 친선경기 상대를 찾고, 경기 결과와 상대 팀 평가까지 남기는 서비스입니다.
 
-- 이메일: `demo@example.com`
-- 비밀번호: `kickoff-demo`
+**[배포 사이트 바로가기](https://kickoff-bay.vercel.app)**
 
-여러 사람이 함께 쓰는 계정이라 개인 정보는 넣지 마세요. 팀과 경기는 모두 가짜 데이터이고 주기적으로 처음 상태로 되돌립니다(`docs/pr/13-demo-data.md`).
+| 데모 계정 | |
+|---|---|
+| 이메일 | `demo@example.com` |
+| 비밀번호 | `kickoff-demo` |
 
-## 준비물
-- JDK 21
-- Node.js 24.14 이상
-- Docker Desktop (로컬 DB와 백엔드 테스트에 필요)
-- Python 3.9 이상 (구장 시드를 다시 받을 때만)
+로그인하면 신청 수락, 경기, 스코어 확인을 바로 해 볼 수 있습니다. 여러 사람이 함께 쓰는 계정이라 개인 정보는 넣지 마세요. 팀과 경기는 가짜 데이터이고 주기적으로 처음 상태로 되돌립니다.
 
-## 로컬 실행 (PowerShell, 저장소 루트에서)
+## 화면
 
-Docker Desktop을 켠 뒤 서버를 실행합니다.
+| 모집글 목록 | 모집글 상세 | 팀 상세 | 구장 찾기 |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/images/post-list.jpg" width="200" alt="날짜별 모집글 목록"> | <img src="docs/images/post-detail.jpg" width="200" alt="경기 일정과 주최 팀 평판이 보이는 모집글 상세"> | <img src="docs/images/team-detail.jpg" width="200" alt="팀 소개와 포메이션이 보이는 팀 상세"> | <img src="docs/images/stadium-map.jpg" width="200" alt="지도에 표시된 반경 안의 구장"> |
+
+## 주요 기능
+
+- **팀**: 초대 코드로 팀원을 모으고 포메이션, 전적, 매너 점수를 보여 줍니다.
+- **매칭**: 모집글을 올리고, 신청한 팀 중 하나를 수락하면 경기가 만들어집니다.
+- **경기**: 두 팀이 스코어를 확인하고 서로 매너를 평가합니다. 노쇼는 신고할 수 있습니다.
+- **구장 찾기**: 지도에서 반경 안의 서울 공공 구장을 찾습니다.
+- **알림**: 신청, 경기 확정, 취소를 앱 안 목록과 휴대폰 푸시로 알려 줍니다.
+
+## 기술 스택
+
+| 구분 | 사용 기술 |
+|---|---|
+| 백엔드 | Java 21, Spring Boot 4.1, Spring Security(JWT), JPA, QueryDSL, Flyway |
+| 데이터 | MySQL 8.4, Redis 8(로그인 유지용 Refresh 토큰) |
+| 프론트 | React 19, TypeScript, TanStack Query, Vite, PWA |
+| 인프라 | AWS EC2(ARM), Docker Compose, Nginx, GitHub Actions, Vercel |
+| 테스트 | JUnit 5, Testcontainers, Vitest, MSW |
+
+## 구조
+
+```mermaid
+flowchart LR
+    user([사용자]) --> vercel["Vercel<br/>React 화면"]
+    vercel -->|/api| nginx
+    subgraph ec2["AWS EC2"]
+        nginx["Nginx<br/>HTTPS"] --> app["Spring Boot"]
+        app --> mysql[("MySQL")]
+        app --> redis[("Redis")]
+    end
+    app -.->|푸시| push["브라우저 푸시 서버"]
+    push -.-> user
+    actions["GitHub Actions<br/>테스트, 이미지 빌드"] --> ghcr["GHCR<br/>이미지 저장소"]
+    ghcr -->|직접 배포| app
+```
+
+백엔드 테스트에 걸리는 CI 시간은 테스트 설정과 병렬 실행을 손봐 **6분 21초에서 2분 58초**로 줄였습니다. [자세히](docs/pr/15-ci-time.md)
+
+## 문제 해결
+
+시간은 모두 개발 PC에서 더미 데이터로 잰 값입니다.
+
+### 1. 동시에 수락하면 경기가 여러 개 생기는 문제
+
+같은 요청을 동시에 보내는 실험을 단계마다 20번씩 반복했습니다.
+
+| 문제 건수 | 잠금 없음 | 유니크 제약 + 버전 확인 | 팀과 글 잠금 |
+|---|:---:|:---:|:---:|
+| 같은 글의 신청 5개를 동시에 수락 | 중복 경기 80 | 교착 80 | **0** |
+| 한 팀의 시간이 겹치는 두 경기를 동시에 수락 | 겹침 20 | 겹침 20 | **0** |
+
+- **원인**: 글 상태를 읽고 경기를 만드는 사이에 다른 요청이 끼어들었습니다. 유니크 제약은 중복 경기만 막고, 서로 다른 글에서 생기는 시간 겹침은 막지 못했습니다.
+- **해결**: 두 팀을 번호 순서로 잠그고 글을 잠근 뒤, 신청 상태를 다시 읽고 확인합니다. 순서가 늘 같아서 서로 기다리며 멈추는 교착도 생기지 않습니다.
+- **선택 이유**: DB가 하나라서 Redis 분산 락은 쓰지 않았습니다. 대신 같은 글에 요청이 몰리면 차례로 기다립니다.
+
+[측정 과정과 코드 설명](docs/pr/09-2-accept.md)
+
+### 2. 데이터가 많을 때 느린 목록
+
+글 15만 건, 경기 10만 건, 팀 1만 개를 넣고 쟀습니다.
+
+| 조회 | 전 | 후 | 고친 방법 |
+|---|---:|---:|---|
+| 홈 모집글 목록 | 183ms | **50ms** | 개수를 셀 때 필요 없는 팀, 구장 조인을 뺌 |
+| "모집 중" 팀 필터 | 861ms | **208ms** | 팀마다 글을 찾던 `exists`를 한 번만 모아 찾는 `in`으로 바꿈 |
+
+- **인덱스를 추가하지 않은 이유**: 후보 두 개를 만들어 재 보니 해당 쿼리는 빨라졌지만, 가장 자주 쓰는 홈의 글 20건 조회가 1ms 미만에서 21ms와 133ms로 느려졌습니다.
+- **재발 방지**: 목록이 1건일 때와 10건일 때의 쿼리 수가 같은지 테스트로 확인해 N+1 문제를 막습니다.
+
+[측정 결과와 남은 한계](docs/pr/14-query-performance.md)
+
+### 3. 반경 안의 구장 찾기
+
+| 구장 5만 건 | 모든 거리 계산 | 공간 인덱스 사용 |
+|---|---:|---:|
+| 반경 1km | 289ms | **6.2ms** |
+| 반경 3km | 285ms | **29ms** |
+
+- **해결**: 반경을 덮는 사각형으로 후보를 먼저 좁히고(공간 인덱스), 남은 구장만 실제 거리로 다시 거릅니다.
+- **한계**: 반경 20km는 서울 대부분을 덮어 후보가 줄지 않고 오히려 느립니다(359ms → 829ms). 지금은 구장이 약 40곳이라 문제가 되지 않습니다.
+
+[측정 결과](docs/pr/07-1-stadium-radius.md)
+
+### 4. 푸시 서버가 느려도 수락은 느려지지 않게
+
+- **문제**: 수락을 처리하는 중에 푸시까지 보내면 외부 서버의 지연이나 실패가 수락에 영향을 줍니다.
+- **해결**: 알림은 수락과 함께 DB에 저장하고, 푸시는 저장이 확정된 뒤 별도 스레드에서 보냅니다. 수락이 실패해 되돌려지면 푸시도 보내지 않습니다.
+- **한계**: 전송에 실패한 푸시는 다시 보내지 않습니다. 내용은 앱의 알림 목록에 남습니다.
+
+[설계와 코드 설명](docs/pr/n-3-push.md)
+
+## 실행 방법
+
+JDK 21, Node.js 24.14 이상, Docker Desktop이 필요합니다. 저장소 루트에서 실행합니다.
 
 ```powershell
+# 백엔드 (MySQL과 Redis 컨테이너도 함께 켜집니다)
 cd backend; .\gradlew.bat bootRun
 ```
 
-MySQL(3307)과 Redis(6380) 컨테이너가 꺼져 있으면 서버가 함께 켭니다. **서버를 꺼도 컨테이너는 남습니다.** Windows에서 `Ctrl+C`로 `bootRun`을 끄면 컨테이너를 멈추는 단계까지 가지 못하므로, 개발을 마치면 아래의 `down`으로 내립니다.
-
-자동으로 켜는 것은 `bootRun`에만 있습니다. IDE에서 직접 실행하거나 jar로 실행할 때는 먼저 컨테이너를 띄웁니다.
-
 ```powershell
-docker compose -f infra/compose.local.yaml up -d --wait
-```
-
-- 확인: http://localhost:8080/api/v1/hello
-- API 문서: http://localhost:8080/swagger-ui/index.html
-
-### 환경 변수
-로컬에서는 설정할 것이 없습니다. 아래는 배포 환경에서 쓰는 값입니다. 운영 서버(AWS EC2)에서는 `infra/compose.prod.yaml`이 넣어 주고, 비밀 값만 서버의 `infra/.env`에 둡니다(`docs/pr/12-aws-ec2.md`).
-
-| 이름 | 설명 |
-|---|---|
-| `PORT` | 서버가 들을 포트. 없으면 8080입니다. |
-| `DB_URL` | MySQL JDBC 주소. `jdbc:mysql://호스트:포트/데이터베이스` 형태입니다. |
-| `DB_USERNAME`, `DB_PASSWORD` | MySQL 사용자와 비밀번호 |
-| `REDIS_HOST`, `REDIS_PORT` | Redis 주소 |
-| `SPRING_DATA_REDIS_USERNAME`, `SPRING_DATA_REDIS_PASSWORD` | Redis에 비밀번호가 있을 때만 설정합니다. 로컬 Redis에는 없습니다. |
-| `JWT_SECRET` | Access 토큰 서명 키(32바이트 이상). 비워 두면 서버를 시작할 때 임시 키를 만들며, 다시 시작하면 발급한 Access 토큰만 무효가 됩니다. 배포 환경에서는 반드시 설정합니다. |
-| `SPRINGDOC_API_DOCS_ENABLED`, `SPRINGDOC_SWAGGER_UI_ENABLED` | 운영에서는 `false`로 두어 API 문서를 닫습니다. |
-
-### 배포용 이미지 (Docker Desktop이 켜져 있어야 합니다)
-
-`backend/Dockerfile`이 jar를 만들어 실행합니다. 테스트는 하지 않으므로(CI가 합니다) 빌드는 빠릅니다. 이미지에는 접속 정보가 없고 실행할 때 환경 변수로 받습니다.
-
-```powershell
-docker build -t kickoff-backend backend
-```
-
-로컬 MySQL·Redis(위 Compose)를 켠 상태에서 컨테이너로 실행해 볼 수 있습니다.
-
-```powershell
-docker run --rm -p 8081:8080 -e DB_URL=jdbc:mysql://host.docker.internal:3307/kickoff -e REDIS_HOST=host.docker.internal -e REDIS_PORT=6380 kickoff-backend
-```
-
-http://localhost:8081/api/v1/hello 로 확인합니다.
-
-개발을 마치면 다음 명령으로 컨테이너를 내립니다. DB 데이터는 볼륨에 남습니다.
-
-```powershell
-docker compose -f infra/compose.local.yaml down
-```
-
-## 프론트 실행 (새 터미널, 저장소 루트에서)
-
-처음 한 번 패키지를 설치합니다.
-
-```powershell
+# 프론트 (새 터미널)
 npm ci --prefix frontend
-```
-
-개발 서버를 실행합니다.
-
-```powershell
 npm run dev --prefix frontend
 ```
 
-http://localhost:5173 에 접속합니다. `/api` 요청은 `localhost:8080`의 백엔드로 전달됩니다. 다른 포트의 백엔드를 쓰려면 개발 서버를 실행하기 전에 설정합니다.
-
-```powershell
-$env:API_PROXY_TARGET = 'http://localhost:18080'
-```
-
-회원가입과 로그인은 백엔드가 실행 중이어야 합니다. Refresh 쿠키가 `Secure`라서 `localhost` 대신 IP 주소(`http`)로 접속하면 새로고침할 때 로그인이 풀립니다. Vercel 배포 주소는 `frontend/vercel.json`의 rewrites로 `/api`를 운영 서버(`https://kickoff-api.duckdns.org`, AWS EC2)에 넘깁니다. 같은 출처로 보이므로 Refresh 쿠키가 그대로 동작합니다.
-
-### 지도 키 (구장 찾기 화면)
-
-구장 찾기(`/stadiums`)의 지도는 카카오맵을 씁니다. 키가 없어도 화면은 열리고 목록은 동작하며, 지도 자리에 안내만 보입니다.
-
-1. [카카오 개발자](https://developers.kakao.com)에서 앱을 만들고 **카카오맵 사용 설정**을 켭니다.
-2. **플랫폼 키 → JavaScript 키 → JavaScript SDK 도메인**에 `http://localhost:5173`과 Vercel 주소(`https://….vercel.app`, 끝에 `/` 없이)를 등록합니다.
-3. 로컬: `frontend/.env.local`에 키를 넣고 개발 서버를 다시 켭니다. 이 파일은 저장소에 올라가지 않습니다.
-
-```
-VITE_KAKAO_MAP_KEY=여기에_JavaScript_키
-```
-
-4. 배포: Vercel 프로젝트의 Environment Variables에 같은 이름으로 넣고 **다시 배포**합니다. `VITE_` 값은 빌드할 때 코드에 들어가므로, 값을 바꾸면 다시 배포해야 반영됩니다.
-
-JavaScript 키는 브라우저에 노출되는 값이라 비밀은 아니고, 등록한 도메인에서만 쓸 수 있게 막는 것이 보호 수단입니다.
-
-## 프론트 테스트 (저장소 루트에서)
-
-```powershell
-npm test --prefix frontend
-```
-
-린트는 `npm run lint --prefix frontend`, 빌드는 `npm run build --prefix frontend`입니다.
-
-## 백엔드 테스트 (`backend/`에서)
-
-Docker가 실행 중이면 테스트용 컨테이너를 알아서 띄웁니다. Compose는 필요 없습니다.
-
-```powershell
-.\gradlew.bat test
-```
-
-## 구장 시드 다시 받기 (저장소 루트에서)
-
-서버를 켜면 서울 공공 구장 39곳이 자동으로 들어갑니다(`backend/src/main/resources/db/seed`). 구장을 새로 받을 때만 아래를 씁니다. 루트 `.env`에 `DATA_GO_KR_KEY=공공데이터포털 인증키`가 있어야 합니다. 스크립트는 파이썬 표준 라이브러리만 씁니다.
-
-```powershell
-python tools/stadium-seed/collect.py
-```
-
-이미 적용된 `V4`는 고치지 않습니다(Flyway 체크섬). 그래서 받은 결과가 `V4`와 다르면 스크립트가 실패하며, 결과를 따로 보려면 출력 파일 경로를 인자로 줍니다. 이미 들어간 구장과 겹치지 않는 새 마이그레이션은 직접 다듬어야 합니다(`external_key`가 unique입니다). 스크립트의 거르는 규칙 테스트는 다음과 같습니다.
-
-```powershell
-python -m unittest discover -s tools/stadium-seed -v
-```
+http://localhost:5173 에 접속합니다. 환경 변수, 지도 키, 테스트 방법은 [개발 가이드](docs/development.md)에 있습니다.
 
 ## 문서
-- [설계](docs/superpowers/specs/2026-11-27-match-service-design.md)
-- [PR별 설명](docs/pr/)
+
+- [서비스 설계](docs/superpowers/specs/2026-11-27-match-service-design.md)
+- [PR별 설명](docs/pr/): 기능마다 문제, 선택지, 결정 이유를 적었습니다.
+- [개발 가이드](docs/development.md)

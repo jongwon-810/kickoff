@@ -175,6 +175,6 @@ describe('우리 팀 글', () => {
 
     const mine = await screen.findByRole('link', { name: '우리 팀 글, 답하지 않은 신청 3건' })
     expect(mine).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('link', { name: '전체' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: '모집 중' })).toHaveAttribute('href', '/')
   })
 })

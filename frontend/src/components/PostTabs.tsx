@@ -8,13 +8,13 @@ type Props = {
   pending: number
 }
 
-/** 모집 탭 위쪽의 `전체 / 우리 팀 글` 전환. 우리 팀 글에는 답하지 않은 신청 수를 붙인다. */
+/** 모집 탭 위쪽의 `모집 중 / 우리 팀 글` 전환. 우리 팀 글에는 답하지 않은 신청 수를 붙인다. */
 export function PostTabs({ current, showMine, pending }: Props) {
   if (!showMine) return null
   return (
     <nav className="post-tabs" aria-label="모집글 보기">
       <Link to="/" aria-current={current === 'all' ? 'page' : undefined}>
-        전체
+        모집 중
       </Link>
       <Link
         to="/posts/mine"

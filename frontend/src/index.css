@@ -986,14 +986,18 @@ button.stadium-item[aria-pressed='true'] {
 }
 
 .write-button {
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
   flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  padding: 0 1rem 0 0.75rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
   color: var(--yellow-ink);
+  text-decoration: none;
   background: var(--yellow);
-  border-radius: 50%;
+  border-radius: 999px;
 }
 
 .post-page {
@@ -1010,7 +1014,7 @@ button.stadium-item[aria-pressed='true'] {
 /* 날짜 줄: 가로로 밀어 넘긴다. 스크롤바는 숨기되 손가락·마우스 휠로 넘길 수 있다. */
 .date-strip {
   display: flex;
-  gap: 0.5rem;
+  gap: 0.125rem;
   margin: 0 -1.25rem;
   padding: 0.25rem 1.25rem;
   overflow-x: auto;
@@ -1026,16 +1030,14 @@ button.date-chip {
   flex: none;
   justify-items: center;
   align-content: center;
-  gap: 0.125rem;
   min-width: 3.25rem;
-  min-height: 4rem;
-  padding: 0.5rem 0;
+  min-height: 3.5rem;
+  padding: 0.375rem 0;
   font-size: 0.75rem;
   font-weight: 400;
   color: var(--sub);
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 1rem;
+  background: none;
+  border-radius: var(--radius-control);
 }
 
 button.date-chip strong {
@@ -1043,22 +1045,9 @@ button.date-chip strong {
   color: var(--ink);
 }
 
-button.date-chip-all {
-  min-width: 3.75rem;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  color: var(--ink);
-}
-
 button.date-chip[aria-pressed='true'] {
-  color: #d6dbe0;
-  background: var(--slate);
-  border-color: var(--slate);
-}
-
-button.date-chip[aria-pressed='true'] strong,
-button.date-chip-all[aria-pressed='true'] {
-  color: var(--paper);
+  color: var(--ink);
+  background: var(--yellow-soft);
 }
 
 .summary-row {
@@ -1266,15 +1255,6 @@ button.chip[aria-pressed='true'] {
   font-weight: 800;
 }
 
-.post-group-relative {
-  padding: 0.125rem 0.5rem;
-  border-radius: 999px;
-  background: var(--ink);
-  color: #fff;
-  font-size: 0.75rem;
-  font-weight: 800;
-}
-
 .post-group-count {
   margin-left: auto;
   color: var(--sub);
@@ -1282,17 +1262,116 @@ button.chip[aria-pressed='true'] {
   font-weight: 600;
 }
 
-.post-card {
-  display: grid;
+/* 모집글 일정표: 왼쪽에 날짜, 오른쪽에 그날의 글. 카드 없이 가는 선으로만 나눈다. */
+.home-page {
   gap: 0.75rem;
-  padding: 1rem;
+  padding-top: 0.75rem;
+}
+
+/* 모집 화면에는 줄이 많아 필터 버튼의 테두리를 뺀다. 다른 탭의 필터 버튼은 그대로다. */
+.home-page button.filter-button,
+.home-page button.filter-button[aria-expanded='true'] {
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
   color: var(--ink);
+  background: none;
+  border: 0;
+}
+
+.agenda {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agenda-day {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  gap: 0.875rem;
+  border-top: 1px solid var(--line);
+}
+
+.agenda-head {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  margin: 0;
+  padding-top: 0.875rem;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--sub);
+}
+
+.agenda-head strong {
+  font-size: 1.5625rem;
+  font-weight: 900;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.agenda-near {
+  margin-top: 0.25rem;
+  padding: 0.0625rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--yellow-ink);
+  background: var(--yellow);
+  border-radius: 999px;
+}
+
+.agenda-posts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agenda-posts li + li {
+  border-top: 1px solid var(--panel);
+}
+
+.post-row {
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.875rem 0;
+  font-size: 0.875rem;
+  color: var(--sub);
   text-decoration: none;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 1.5rem;
-  box-shadow: 0 1px 0 var(--line);
   overflow-wrap: anywhere;
+}
+
+.post-row-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.post-row-top strong {
+  font-size: 1.1875rem;
+  font-weight: 900;
+  line-height: 1.35;
+  letter-spacing: -0.3px;
+  color: var(--ink);
+}
+
+.post-row-team {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.375rem;
+}
+
+.post-row-name {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.post-row-warning {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--danger);
 }
 
 .post-card-top {
@@ -1391,33 +1470,7 @@ button.chip[aria-pressed='true'] {
   color: var(--sub);
 }
 
-.post-card-place {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5625rem 0.75rem;
-  font-size: 0.875rem;
-  color: var(--slate);
-  background: var(--panel);
-  border-radius: 0.875rem;
-}
-
-.post-card-place svg {
-  flex: none;
-}
-
-.post-card-stadium {
-  flex: 1;
-  min-width: 0;
-}
-
-.post-card-distance {
-  flex: none;
-  font-weight: 700;
-  color: var(--ink);
-}
-
-/* 모집글 목록 카드는 시간·팀·구장만 보여 줘서 조금 더 가볍게 그린다. */
+/* 우리 팀 글 카드는 시간·팀·구장만 보여 줘서 조금 더 가볍게 그린다. */
 .post-card-simple {
   gap: 0.625rem;
   border-radius: 1.25rem;
@@ -1431,17 +1484,6 @@ button.chip[aria-pressed='true'] {
   width: 2.25rem;
   height: 2.25rem;
   font-size: 0.9375rem;
-}
-
-.post-card-simple .post-card-place {
-  padding: 0;
-  background: none;
-  border-radius: 0;
-}
-
-.post-card-record {
-  flex: none;
-  margin-left: auto;
 }
 
 .record-chip {
@@ -3388,30 +3430,26 @@ button.stepper-button {
 
 /* 우리 팀 글(D-3-4) */
 .post-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.25rem;
-  padding: 0.25rem;
-  background: var(--panel);
-  border-radius: 1rem;
+  display: flex;
+  gap: 1.25rem;
+  border-bottom: 1px solid var(--line);
 }
 
 .post-tabs a {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 0.375rem;
   min-height: 2.75rem;
-  font-weight: 700;
+  margin-bottom: -1px;
   color: var(--sub);
   text-decoration: none;
-  border-radius: 0.75rem;
+  border-bottom: 2px solid transparent;
 }
 
 .post-tabs a[aria-current='page'] {
+  font-weight: 700;
   color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--line);
+  border-bottom-color: var(--ink);
 }
 
 .my-post-card {

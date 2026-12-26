@@ -115,6 +115,21 @@ export function groupPostsByDay(posts: Post[]) {
   return groups
 }
 
+/** 일정표 왼쪽의 날짜 칸. 달은 이번 달이 아닐 때만, 가까운 날(오늘·내일·모레)은 표시를 붙인다(한국 시간). */
+export function agendaDay(matchIso: string, now: Date) {
+  const date = kst(matchIso)
+  const today = kst(now.toISOString())
+  const sameMonth =
+    date.getUTCFullYear() === today.getUTCFullYear() && date.getUTCMonth() === today.getUTCMonth()
+  const relative = relativeDayLabel(matchIso, now)
+  return {
+    weekday: WEEKDAYS[date.getUTCDay()],
+    day: String(date.getUTCDate()),
+    month: sameMonth ? null : `${date.getUTCMonth() + 1}월`,
+    near: relative === '' || relative.startsWith('D-') ? null : relative,
+  }
+}
+
 /** 카드의 매너 칩 글자. */
 export function mannerChip(score: number | null) {
   return score === null ? '매너 평가 전' : `매너 ${score.toFixed(1)}`
@@ -126,6 +141,15 @@ export function recordChip(host: Pick<PostHost, 'noShowCount' | 'lateCancelCount
     return { text: '노쇼·당일 취소 없음', warn: false }
   }
   return { text: `노쇼 ${host.noShowCount} · 당일 취소 ${host.lateCancelCount}`, warn: true }
+}
+
+/** 목록에 붙일 경고. 기록이 있는 것만 적고, 하나도 없으면 null이다. */
+export function recordWarning(host: Pick<PostHost, 'noShowCount' | 'lateCancelCount'>) {
+  const parts = [
+    host.noShowCount > 0 ? `노쇼 ${host.noShowCount}회` : null,
+    host.lateCancelCount > 0 ? `당일 취소 ${host.lateCancelCount}회` : null,
+  ].filter(Boolean)
+  return parts.length > 0 ? parts.join(' · ') : null
 }
 
 /** 매너 점수는 소수 한 자리. 평가가 없으면 안내 문구. */

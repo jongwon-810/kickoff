@@ -319,7 +319,7 @@ describe('홈 화면 - 날짜 묶음', () => {
     expect(heads[1]).toHaveTextContent('1개')
   })
 
-  it('거리순이면 묶지 않고 카드에 날짜를 보여 준다', async () => {
+  it('거리순이면 묶지 않고 글마다 날짜를 붙인다', async () => {
     postApi(() => pagedPosts([makePost({ id: 1 }), makePost({ id: 2 })]))
     renderRoute('/')
     await screen.findAllByRole('heading', { level: 2 })
@@ -424,7 +424,7 @@ describe('홈 화면 - 우리 팀 글 탭', () => {
     expect(screen.queryByRole('navigation', { name: '모집글 보기' })).not.toBeInTheDocument()
   })
 
-  it('팀장·운영진이면 전체와 우리 팀 글 탭이 있고, 우리 팀 글은 /posts/mine으로 간다', async () => {
+  it('팀장·운영진이면 모집 중과 우리 팀 글 탭이 있고, 우리 팀 글은 /posts/mine으로 간다', async () => {
     loginWithTeams([10])
     postApi(() => pagedPosts([makePost()]))
 
@@ -432,7 +432,7 @@ describe('홈 화면 - 우리 팀 글 탭', () => {
 
     const mine = await screen.findByRole('link', { name: '우리 팀 글' })
     expect(mine).toHaveAttribute('href', '/posts/mine')
-    expect(screen.getByRole('link', { name: '전체' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: '모집 중' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('팀원뿐이면 탭이 없다', async () => {
