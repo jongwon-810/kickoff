@@ -8,7 +8,6 @@ export function MyTeamCard({ team }: { team: MyTeam }) {
   return (
     <TeamListCard
       {...team}
-      mine
       memberCount={profile.data?.memberCount}
       record={reputation.data}
       mannerScore={reputation.data?.mannerScore}

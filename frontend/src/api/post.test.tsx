@@ -57,9 +57,10 @@ describe('모집글 조회', () => {
       sort: 'TIME',
       lat: '37.5663',
       lng: '126.9779',
-      size: '20',
+      page: '0',
+      size: '10',
     })
-    expect(result.current.data?.items[0].host.name).toBe('번개FC')
+    expect(result.current.data?.pages[0].items[0].host.name).toBe('번개FC')
   })
 
   it('목록은 날짜, 지역, 실력 필터를 있을 때만 보낸다', async () => {

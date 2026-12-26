@@ -80,7 +80,7 @@ describe('신청 화면', () => {
 })
 
 describe('받은 신청', () => {
-  it('같은 경기에 온 신청을 카드 하나에 모아 팀끼리 비교하게 한다', async () => {
+  it('같은 경기에 온 신청을 한 묶음에 모아 팀끼리 비교하게 한다', async () => {
     loginAs([makeMyTeam()])
     server.use(
       received(20, [
@@ -107,20 +107,20 @@ describe('받은 신청', () => {
     expect(within(first).getByRole('button', { name: '야간FC' })).toBeInTheDocument()
     expect(within(first).getByText('한 판 붙어요')).toBeInTheDocument()
     expect(within(first).queryByText('새싹FC')).not.toBeInTheDocument()
-    // 보조 줄의 날짜는 한국 시간이다. 머리는 링크가 아니라서 모집글로 돌아가지 않는다.
-    expect(first).toHaveTextContent('12월 6일 (일) 06:00 – 08:00 · 손기정체육공원')
+    // 날짜는 한국 시간이다. 머리는 링크가 아니라서 모집글로 돌아가지 않는다.
+    expect(first).toHaveTextContent(/12월 6일 일요일06:00 – 08:00.*손기정체육공원/)
     expect(within(first).queryByRole('link')).not.toBeInTheDocument()
     // 노쇼가 있는 팀은 숫자가 경고색이다.
     const noShows = first.querySelectorAll('.stat-danger')
     expect(noShows).toHaveLength(1)
-    expect(noShows[0]).toHaveTextContent('2')
+    expect(noShows[0]).toHaveTextContent('노쇼 2회')
 
     expect(within(second).queryByText(/확정돼요/)).not.toBeInTheDocument()
     expect(within(second).getByRole('button', { name: '새싹FC' })).toBeInTheDocument()
     expect(within(second).getByRole('button', { name: '수락' })).toBeInTheDocument()
   })
 
-  it('한 팀만 신청하면 제목에 이름을 쓰고, 이름 끝 받침에 맞게 조사를 붙인다', async () => {
+  it('한 팀만 신청하면 묶음 이름에 팀 이름을 쓰고, 이름 끝 받침에 맞게 조사를 붙인다', async () => {
     loginAs([makeMyTeam()])
     server.use(
       received(20, [
@@ -134,8 +134,8 @@ describe('받은 신청', () => {
     const [first, second] = await screen.findAllByRole('region')
     expect(within(first).getByRole('heading')).toHaveTextContent('천둥이 경기를 신청했어요')
     expect(within(second).getByRole('heading')).toHaveTextContent('야간FC가 경기를 신청했어요')
-    // 경기 정보는 제목 아래 한 줄로, 신청한 팀과 메시지는 줄로 보인다.
-    expect(first).toHaveTextContent('12월 6일 (일) 06:00 – 08:00 · 손기정체육공원')
+    // 경기 정보는 위에 한 번, 신청한 팀과 메시지는 줄로 보인다.
+    expect(first).toHaveTextContent(/12월 6일 일요일06:00 – 08:00.*손기정체육공원/)
     expect(first).toHaveTextContent('상급 · 매너 4.2')
     expect(first).not.toHaveTextContent('노쇼')
     expect(within(first).getByText('한 판 붙어요')).toBeInTheDocument()
@@ -354,7 +354,7 @@ describe('보낸 신청', () => {
     await userEvent.click(await screen.findByRole('tab', { name: '보낸 신청' }))
   }
 
-  it('보낸 신청은 대기 중이면 카드, 수락·거절은 한 줄로 보여 준다', async () => {
+  it('보낸 신청은 답 기다리는 중과 답이 온 신청으로 나눠 보여 준다', async () => {
     loginAs([makeMyTeam()])
     server.use(
       sent(20, [
@@ -372,7 +372,7 @@ describe('보낸 신청', () => {
 
     await openSent()
 
-    // 대기 중 카드 하나, 그 아래 수락됨·거절됨 한 줄 순이다.
+    // 대기 중 하나, 그 아래 수락됨·거절됨 순이다.
     const cards = await screen.findAllByRole('region')
     expect(cards).toHaveLength(1)
     const pending = cards[0]
@@ -383,7 +383,9 @@ describe('보낸 신청', () => {
     const accepted = screen.getByRole('link', { name: /수락했어요/ })
     expect(accepted).toHaveAttribute('href', '/games/9')
     expect(accepted).toHaveTextContent('천둥FC가 수락했어요')
-    expect(accepted).toHaveTextContent('경기 보기')
+    expect(accepted).toHaveTextContent('경기 확정')
+    expect(screen.getByRole('heading', { name: '답 기다리는 중 1' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: '답이 온 신청 2' })).toBeInTheDocument()
     const rejected = screen.getByRole('link', { name: /거절됐어요/ })
     expect(rejected).toHaveAttribute('href', '/posts/3')
     expect(accepted.compareDocumentPosition(rejected) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -518,7 +520,11 @@ describe('팀이 여러 개일 때', () => {
       received(20, [makeRequest({ post: ourPost(), applicant: applicant(30, '천둥FC') })]),
       received(21, [makeRequest({ id: 600, post: nightPost(), applicant: applicant(40, '새싹FC') })]),
       sent(20, [makeRequest({ id: 700 })]),
-      sent(21, [makeRequest({ id: 701, applicant: applicant(21, '야간FC') })]),
+      // 취소한 신청은 목록에 없으므로 개수에도 넣지 않는다.
+      sent(21, [
+        makeRequest({ id: 701, applicant: applicant(21, '야간FC') }),
+        makeRequest({ id: 702, applicant: applicant(21, '야간FC'), status: 'CANCELED' }),
+      ]),
     )
     renderRoute('/requests')
     await screen.findByText('천둥FC')

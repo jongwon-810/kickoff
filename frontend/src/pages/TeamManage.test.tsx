@@ -84,7 +84,7 @@ async function openTeam(options: Parameters<typeof setup>[0]) {
   const context = setup(options)
   const view = renderRoute('/me/teams/7')
   await screen.findByText('ABCD2345')
-  await screen.findByRole('heading', { level: 2, name: `팀원 ${options.members?.length ?? 3}명` })
+  await screen.findByRole('heading', { level: 2, name: `팀원 ${options.members?.length ?? 3}` })
   return { ...context, ...view }
 }
 
@@ -100,7 +100,7 @@ describe('팀 상세의 관리 기능', () => {
       expect(screen.queryByRole('menuitem', { name: '팀 삭제' })).not.toBeInTheDocument()
       expect(screen.queryByRole('menuitem', { name: '팀 정보 수정' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /관리$/ })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: '코드 재발급' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: '코드 새로 만들기' })).not.toBeInTheDocument()
     })
 
     it('팀원이 아니면 팀 탭의 팀 상세로 가고 명단을 요청하지 않는다', async () => {
@@ -248,10 +248,10 @@ describe('팀 상세의 관리 기능', () => {
     })
   })
 
-  describe('초대 코드 재발급', () => {
+  describe('초대 코드 새로 만들기', () => {
     it('확인하고 새 코드를 보여 준다', async () => {
       const { calls } = await openTeam({ myId: 1, role: 'LEADER' })
-      await userEvent.click(await button('코드 재발급'))
+      await userEvent.click(await button('코드 새로 만들기'))
 
       const confirm = await dialog('초대 코드를 새로 만들까요?')
       expect(confirm).toHaveAccessibleDescription('이전 코드로는 들어올 수 없어요.')
@@ -265,7 +265,7 @@ describe('팀 상세의 관리 기능', () => {
 
     it('취소하면 요청하지 않는다', async () => {
       const { calls } = await openTeam({ myId: 1, role: 'LEADER' })
-      await userEvent.click(await button('코드 재발급'))
+      await userEvent.click(await button('코드 새로 만들기'))
 
       await userEvent.click(within(await dialog('초대 코드를 새로 만들까요?')).getByRole('button', { name: '취소' }))
 

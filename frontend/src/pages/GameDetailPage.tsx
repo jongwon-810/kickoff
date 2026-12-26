@@ -2,23 +2,24 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { ApiError } from "../api/error";
 import { useGame, type GameDetail } from "../api/game";
+import type { PostHost } from "../api/post";
 import { BackHeader } from "../components/BackHeader";
 import { GameActions } from "../components/GameActions";
 import { GameScoreboard } from "../components/GameScoreboard";
 import { LoadError } from "../components/LoadError";
 import { PageHeader } from "../components/PageHeader";
 import { StadiumMap } from "../components/StadiumMap";
+import { formatPhone } from "./memberRules";
 import {
   AUTO_CONFIRM_HOURS,
-  durationMin,
   isAwaitingResult,
   isNoShowPending,
   sides,
 } from "./gameRules";
 import {
   formatMannerScore,
-  formatMatchRange,
   formatMatchTime,
+  teamInitial,
 } from "./postRules";
 import { TeamPopupButton } from "../components/TeamPopupButton";
 import { SKILL_LABELS } from "./teamRules";
@@ -85,132 +86,120 @@ function GameBody({ game }: { game: GameDetail }) {
 
   return (
     <>
-      <header className="game-bar">
-        <Link to="/games" className="close-link" aria-label="뒤로">
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M15 6l-6 6 6 6" />
-          </svg>
-        </Link>
-        <h1>경기 상세</h1>
-      </header>
+      <BackHeader to="/games" label="뒤로" title="경기 상세" heading />
       <div className="page-body game-detail">
         <GameScoreboard game={game} now={now} />
 
-        <div className="game-notes">
-          {game.status === "CANCELED" && canceledBy && game.canceledAt && (
-            <p>{`취소한 팀: ${canceledBy.name} · ${formatMatchTime(game.canceledAt)}`}</p>
-          )}
-          {game.status === "FINISHED" && <p>경기가 끝났어요.</p>}
-          {game.status === "SCHEDULED" &&
-            !noShowPending &&
-            isAwaitingResult(game, now) &&
-            game.resultStatus === "NONE" && <p>스코어를 입력해 주세요.</p>}
-          <NoShowNote game={game} />
-          {game.status === "SCHEDULED" && <ResultNote game={game} />}
-          {game.viewer.myMannerScore !== null && (
-            <p>{`평가를 남겼어요 (${game.viewer.myMannerScore}점)`}</p>
-          )}
+        <div className="game-now">
+          <div className="game-notes">
+            {game.status === "CANCELED" && canceledBy && game.canceledAt && (
+              <p>{`취소한 팀: ${canceledBy.name} · ${formatMatchTime(game.canceledAt)}`}</p>
+            )}
+            {game.status === "SCHEDULED" &&
+              !noShowPending &&
+              isAwaitingResult(game, now) &&
+              game.resultStatus === "NONE" &&
+              !game.viewer.canPropose && <p>스코어를 기다리고 있어요. 두 팀의 팀장·운영진이 입력할 수 있어요.</p>}
+            <NoShowNote game={game} />
+            {game.status === "SCHEDULED" && <ResultNote game={game} />}
+            {game.viewer.myMannerScore !== null && (
+              <p>{`평가를 남겼어요 (${game.viewer.myMannerScore}점)`}</p>
+            )}
+          </div>
+          <GameActions game={game} />
         </div>
 
-        <GameActions game={game} />
-
-        <section className="game-section" aria-labelledby="game-info-title">
-          <h2 id="game-info-title">경기 정보</h2>
-          <div className="game-box">
-            <dl className="info-list">
-              <dt>일시</dt>
-              <dd>{formatMatchRange(game.matchAt, durationMin(game))}</dd>
-              <dt>구장</dt>
-              <dd>
-                <span className="info-strong">{stadium.name}</span>
-                <span className="info-sub">{stadium.address}</span>
-              </dd>
-            </dl>
-            <StadiumMap
-              origin={null}
-              stadiums={[stadium]}
-              selectedId={stadium.id}
-              onSelect={() => {}}
-            />
+        <section className="band-section" aria-labelledby="game-info-title">
+          <h2 id="game-info-title">구장</h2>
+          <div>
+            <strong>{stadium.name}</strong>
+            <span className="fact-sub">{stadium.address}</span>
           </div>
+          <StadiumMap
+            origin={null}
+            stadiums={[stadium]}
+            selectedId={stadium.id}
+            onSelect={() => {}}
+          />
         </section>
 
-        <section className="game-section" aria-labelledby="game-teams-title">
+        <section className="band-section" aria-labelledby="game-teams-title">
           <h2 id="game-teams-title">두 팀</h2>
-          {[mine, opponent].map((team) => (
-            <div key={team.id} className="game-box game-team">
-              <div className="game-team-head">
-                <TeamPopupButton team={team}>{team.name}</TeamPopupButton>
-                {team.id === mine.id && <span className="board-tag mine">우리 팀</span>}
-              </div>
-              <p className="team-meta">
-                {team.region} · {SKILL_LABELS[team.skillLevel]}
-              </p>
-              <div className="team-stats">
-                <div className="team-stat">
-                  <span className="stat-label">
-                    {team.reviewCount > 0 ? `매너 · ${team.reviewCount}건` : "매너"}
-                  </span>
-                  <strong className="stat-value">
-                    {formatMannerScore(team.mannerScore)}
-                  </strong>
-                </div>
-                <div className="team-stat">
-                  <span className="stat-label">노쇼</span>
-                  <strong className="stat-value">{team.noShowCount}</strong>
-                </div>
-                <div className="team-stat">
-                  <span className="stat-label">당일 취소</span>
-                  <strong className="stat-value">{team.lateCancelCount}</strong>
-                </div>
-              </div>
-            </div>
-          ))}
+          <ul className="team-list">
+            {[mine, opponent].map((team) => (
+              <li key={team.id}>
+                <TeamRow team={team} mine={team.id === mine.id} />
+              </li>
+            ))}
+          </ul>
         </section>
 
         {game.opponentContact && (
           <section
-            className="game-section"
+            className="band-section"
             aria-labelledby="game-contact-title"
           >
             <h2 id="game-contact-title">상대 연락처</h2>
-            <div className="game-box">
-              <p className="info-strong">{game.opponentContact.nickname}</p>
+            <div className="contact-row">
+              <div>
+                <strong>{game.opponentContact.nickname}</strong>
+                <span className="fact-sub">{formatPhone(game.opponentContact.phone)}</span>
+              </div>
               <a
                 href={`tel:${game.opponentContact.phone}`}
                 className="call-link"
               >
                 <svg
-                  width="20"
-                  height="20"
+                  width="18"
+                  height="18"
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="2.2"
+                  strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                   aria-hidden="true"
                 >
                   <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" />
                 </svg>
-                {game.opponentContact.phone}
+                전화하기
               </a>
-              <p className="hint">경기가 끝나고 7일 뒤까지 볼 수 있어요.</p>
             </div>
+            <p className="hint">경기가 끝나고 7일 뒤까지 볼 수 있어요.</p>
           </section>
         )}
       </div>
     </>
+  );
+}
+
+/** 두 팀의 한 줄. 팀 목록과 같은 모양이고, 누르면 팀 정보 팝업이 뜬다. */
+function TeamRow({ team, mine }: { team: PostHost; mine: boolean }) {
+  const bad = team.noShowCount > 0 || team.lateCancelCount > 0;
+  return (
+    <TeamPopupButton team={team} className="team-card game-team">
+      <span className="team-card-initial" aria-hidden="true">
+        {teamInitial(team.name)}
+      </span>
+      <span className="team-card-text">
+        <strong>
+          {team.name}
+          {mine && <span> 우리 팀</span>}
+        </strong>
+        <span>{`${SKILL_LABELS[team.skillLevel]} · ${team.region}`}</span>
+        <span className={bad ? "is-warn" : undefined}>
+          {`노쇼 ${team.noShowCount} · 당일 취소 ${team.lateCancelCount}`}
+        </span>
+      </span>
+      <span className="team-list-manner">
+        <span>매너</span>
+        {team.mannerScore === null ? (
+          <em>평가 없음</em>
+        ) : (
+          <strong>{formatMannerScore(team.mannerScore)}</strong>
+        )}
+      </span>
+    </TeamPopupButton>
   );
 }
 
@@ -247,6 +236,10 @@ function NoShowNote({ game }: { game: GameDetail }) {
 /** 제안된 스코어와 이의 중인 스코어의 안내. 스코어 자체는 맨 위 카드에 보인다. */
 function ResultNote({ game }: { game: GameDetail }) {
   if (game.resultStatus !== "PROPOSED" && game.resultStatus !== "DISPUTED") {
+    return null;
+  }
+  // 다시 제안할 수 있는 사람에게는 입력칸 위의 안내가 같은 말을 한다.
+  if (game.resultStatus === "DISPUTED" && game.viewer.canPropose) {
     return null;
   }
   const mine = game.resultProposedBy === game.viewer.teamId;

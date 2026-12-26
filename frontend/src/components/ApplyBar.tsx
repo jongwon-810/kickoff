@@ -85,7 +85,7 @@ export function ApplyBar({ post }: { post: Post }) {
       return <Sent post={post} request={state.request} />
     case 'accepted':
       return (
-        <Bar chip="수락됨" note="경기가 확정됐어요">
+        <Bar state="수락됨" note="경기가 확정됐어요">
           <Link
             to={state.request.gameId === null ? '/games' : `/games/${state.request.gameId}`}
             className="button-link primary"
@@ -96,7 +96,7 @@ export function ApplyBar({ post }: { post: Post }) {
       )
     case 'rejected':
       return (
-        <Bar chip="거절됨" note="이 글에는 다시 신청할 수 없어요.">
+        <Bar state="거절됨" note="이 글에는 다시 신청할 수 없어요.">
           <Link to="/" className="button-link secondary">
             다른 모집글 보기
           </Link>
@@ -105,12 +105,13 @@ export function ApplyBar({ post }: { post: Post }) {
   }
 }
 
-function Bar({ chip, note, children }: { chip?: string; note: string; children?: React.ReactNode }) {
+/** 이미 낸 신청의 상태(state)가 있으면 상태·안내와 버튼을 한 줄에 놓고, 없으면 안내 아래에 버튼을 넓게 둔다. */
+function Bar({ state, note, children }: { state?: string; note: string; children?: React.ReactNode }) {
   return (
-    <div className="apply-bar" role="region" aria-label="신청">
+    <div className={state ? 'apply-bar is-row' : 'apply-bar'} role="region" aria-label="신청">
       <p className="apply-bar-note">
-        {chip && <span className="apply-bar-chip">{chip}</span>}
-        {note}
+        {state && <strong>{state}</strong>}
+        <span>{note}</span>
       </p>
       {children}
     </div>
@@ -141,8 +142,7 @@ function Sent({ post, request }: { post: Post; request: MatchRequest }) {
   const [confirming, setConfirming] = useState(false)
 
   return (
-    <Bar chip="대기 중" note={`${request.applicant.name}으로 신청했어요`}>
-      {request.message && <p className="apply-bar-message">{request.message}</p>}
+    <Bar state="답 기다리는 중" note={`${request.applicant.name} 이름으로 신청`}>
       {!confirming && (
         <button type="button" className="secondary" onClick={() => setConfirming(true)}>
           신청 취소

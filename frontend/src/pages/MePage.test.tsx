@@ -57,10 +57,17 @@ function updateApi(respond: () => Response | Promise<Response>) {
   return bodies
 }
 
-/** A로 로그인한 상태에서 내 정보를 열고, 입력 칸이 보일 때까지 기다린다. */
+/** A로 로그인한 상태에서 내 정보를 연다. */
 async function openMyPage() {
   const view = renderRoute('/me')
-  await screen.findByLabelText('이메일')
+  await screen.findByText('a@example.com')
+  return view
+}
+
+/** 내 정보를 열고 수정을 눌러 입력 칸을 연다. */
+async function openEdit() {
+  const view = await openMyPage()
+  await click('수정')
   return view
 }
 
@@ -104,14 +111,14 @@ describe('내 정보 화면', () => {
 
     it('팀장이면_전화번호_안내', async () => {
       server.use(http.get(MY_TEAMS, () => HttpResponse.json([LIGHTNING])))
-      await openMyPage()
+      await openEdit()
 
       expect(await screen.findByText('팀장인 동안에는 지울 수 없어요')).toBeInTheDocument()
     })
 
     it('팀장이_아니면_전화번호_안내가_없다', async () => {
       server.use(http.get(MY_TEAMS, () => HttpResponse.json([{ ...LIGHTNING, role: 'MEMBER' }])))
-      await openMyPage()
+      await openEdit()
       await screen.findByRole('link', { name: /FC 번개/ })
 
       expect(screen.queryByText('팀장인 동안에는 지울 수 없어요')).not.toBeInTheDocument()
@@ -152,27 +159,48 @@ describe('내 정보 화면', () => {
   it('내_정보를_보여준다', async () => {
     await openMyPage()
 
+    // 처음에는 글자만 보이고, 수정을 눌러야 입력 칸이 열린다.
+    expect(screen.getByText('에이')).toBeInTheDocument()
+    expect(screen.getByText('010-1111-2222')).toBeInTheDocument()
+    expect(screen.queryByLabelText('닉네임')).not.toBeInTheDocument()
+    await click('수정')
+
     expect(field('이메일')).toHaveValue('a@example.com')
     expect(field('이메일')).toHaveAttribute('readonly')
     expect(field('닉네임')).toHaveValue('에이')
     expect(field('전화번호 (선택)')).toHaveValue('01011112222')
   })
 
+  it('취소하면_저장하지_않고_닫힌다', async () => {
+    const bodies = updateApi(() => HttpResponse.json(A))
+    await openEdit()
+    await replace('닉네임', '바꾸다맘')
+
+    await click('취소')
+
+    expect(screen.getByText('에이')).toBeInTheDocument()
+    expect(screen.queryByLabelText('닉네임')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '수정' })).toHaveFocus()
+    expect(bodies).toHaveLength(0)
+  })
+
   it('수정하면_저장하고_알려준다', async () => {
     const bodies = updateApi(() => HttpResponse.json({ ...A, nickname: '새이름', phone: null }))
-    await openMyPage()
+    await openEdit()
 
     await replace('닉네임', '새이름')
     await replace('전화번호 (선택)', '')
     await click('저장')
 
     expect(await screen.findByText('저장했습니다.')).toBeInTheDocument()
+    expect(screen.getByText('새이름')).toBeInTheDocument()
+    expect(screen.queryByLabelText('닉네임')).not.toBeInTheDocument()
     expect(bodies).toEqual([{ nickname: '새이름', phone: '' }])
   })
 
   it('저장한_값은_다시_열어도_바로_보인다', async () => {
     updateApi(() => HttpResponse.json({ ...A, nickname: '새이름' }))
-    const { router } = await openMyPage()
+    const { router } = await openEdit()
     await replace('닉네임', '새이름')
     await click('저장')
     await screen.findByText('저장했습니다.')
@@ -187,7 +215,7 @@ describe('내 정보 화면', () => {
     await act(() => router.navigate('/'))
     await act(() => router.navigate('/me'))
 
-    expect(await screen.findByLabelText('닉네임')).toHaveValue('새이름')
+    expect(await screen.findByText('새이름')).toBeInTheDocument()
   })
 
   it('저장_중에는_다시_보낼_수_없다', async () => {
@@ -196,7 +224,7 @@ describe('내 정보 화면', () => {
       await reply.opened
       return HttpResponse.json(A)
     })
-    await openMyPage()
+    await openEdit()
 
     await click('저장')
     await waitFor(() => expect(screen.getByRole('button', { name: '저장' })).toBeDisabled())
@@ -214,7 +242,7 @@ describe('내 정보 화면', () => {
         { status: 400 },
       ),
     )
-    await openMyPage()
+    await openEdit()
 
     await click('저장')
 
@@ -224,7 +252,7 @@ describe('내 정보 화면', () => {
 
   it('규칙에_맞지_않으면_저장하지_않는다', async () => {
     const bodies = updateApi(() => HttpResponse.json(A))
-    await openMyPage()
+    await openEdit()
 
     await replace('닉네임', '김')
     await replace('전화번호 (선택)', '-')
@@ -242,7 +270,7 @@ describe('내 정보 화면', () => {
 
     await click('다시 시도')
 
-    expect(await screen.findByLabelText('이메일')).toHaveValue('a@example.com')
+    expect(await screen.findByText('a@example.com')).toBeInTheDocument()
   })
 
   it('로그아웃하면_로그인_화면', async () => {
@@ -299,7 +327,7 @@ describe('내 정보 화면', () => {
       '로그아웃하지 못했습니다. 다시 시도해 주세요.',
     )
     expect(session.getStatus()).toBe('authenticated')
-    expect(field('이메일')).toHaveValue('a@example.com')
+    expect(screen.getByText('a@example.com')).toBeInTheDocument()
   })
 
   it('다른_계정으로_로그인하면_이전_정보가_없다', async () => {
@@ -318,15 +346,15 @@ describe('내 정보 화면', () => {
     await click('로그인')
 
     expect(await screen.findByText('불러오는 중…')).toBeInTheDocument()
-    expect(screen.queryByDisplayValue('a@example.com')).not.toBeInTheDocument()
+    expect(screen.queryByText('a@example.com')).not.toBeInTheDocument()
     replyForB.open()
-    expect(await screen.findByDisplayValue('b@example.com')).toBeInTheDocument()
+    expect(await screen.findByText('b@example.com')).toBeInTheDocument()
   })
 
   it('다른_계정의_토큰으로_바뀌면_이전_정보가_없다', async () => {
     const replyForB = gate()
     meApi(replyForB.opened)
-    await openMyPage()
+    await openEdit()
     await replace('닉네임', '입력중')
 
     act(() => session.start(fakeToken('2')))
@@ -335,8 +363,9 @@ describe('내 정보 화면', () => {
     expect(screen.queryByDisplayValue('a@example.com')).not.toBeInTheDocument()
     expect(screen.queryByDisplayValue('입력중')).not.toBeInTheDocument()
     replyForB.open()
-    expect(await screen.findByDisplayValue('b@example.com')).toBeInTheDocument()
-    expect(field('닉네임')).toHaveValue('비이')
+    // 새 회원의 화면은 입력 칸이 닫힌 처음 모습이다.
+    expect(await screen.findByText('b@example.com')).toBeInTheDocument()
+    expect(screen.getByText('비이')).toBeInTheDocument()
   })
 
   it('늦은_저장_응답은_다른_회원의_화면에_남지_않는다', async () => {
@@ -347,15 +376,16 @@ describe('내 정보 화면', () => {
       answered = true
       return HttpResponse.json(A)
     })
-    await openMyPage()
+    await openEdit()
     await click('저장')
 
     act(() => session.start(fakeToken('2')))
-    await screen.findByDisplayValue('b@example.com')
+    await screen.findByText('b@example.com')
     reply.open()
     await waitFor(() => expect(answered).toBe(true))
     await act(() => delay(50))
 
-    expect(field('이메일')).toHaveValue('b@example.com')
+    expect(screen.getByText('b@example.com')).toBeInTheDocument()
+    expect(screen.queryByText('저장했습니다.')).not.toBeInTheDocument()
   })
 })

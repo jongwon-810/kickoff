@@ -31,7 +31,7 @@ describe('팀 탭의 팀 상세', () => {
     server.use(http.post(REISSUE, () => new HttpResponse(null, { status: 401 })))
   })
 
-  it('소개, 포메이션, 활동, 평판·전적, 최근 경기를 차례로 보여 준다', async () => {
+  it('소개, 평판·전적, 최근 경기, 활동, 포메이션을 차례로 보여 준다', async () => {
     useTeamProfile(FULL, {
       mannerScore: 4.5,
       reviewCount: 2,
@@ -53,17 +53,17 @@ describe('팀 탭의 팀 상세', () => {
 
     await screen.findByRole('region', { name: '평판 · 전적' })
     const titles = screen.getAllByRole('heading', { level: 2 }).map((node) => node.textContent)
-    expect(titles).toEqual(['주요 포메이션', '활동', '평판 · 전적', '최근 경기'])
+    expect(titles).toEqual(['전적', '최근 경기', '활동', '주요 포메이션'])
 
     const activity = screen.getByRole('region', { name: '활동' })
-    expect(activity).toHaveTextContent('주로 뛰는 요일토 · 일')
-    expect(activity).toHaveTextContent('주로 뛰는 시간대아침')
-    expect(activity).toHaveTextContent('주로 뛰는 곳마포구 · 손기정체육공원')
+    expect(activity).toHaveTextContent('요일토 · 일')
+    expect(activity).toHaveTextContent('시간대아침')
+    expect(activity).toHaveTextContent('구장마포구 · 손기정체육공원')
 
     const recent = screen.getByRole('region', { name: '최근 경기' })
     const rows = within(recent).getAllByRole('listitem')
     expect(rows).toHaveLength(3)
-    expect(rows[0]).toHaveTextContent('12.06vs 천둥FC승')
+    expect(rows[0]).toHaveTextContent(/12월 6일 일요일.*vs 천둥FC승/)
     expect(rows[1]).toHaveTextContent('vs 불꽃FC무')
     expect(rows[2]).toHaveTextContent('vs 파도FC패')
   })
@@ -149,9 +149,12 @@ describe('내 팀 화면의 빈 곳 안내', () => {
     renderRoute('/me/teams/7')
 
     expect(await screen.findByRole('link', { name: /팀 소개를 적어 보세요/ })).toHaveAttribute('href', '/teams/7/edit')
-    expect(screen.getByRole('link', { name: '대표 포메이션 정하기' })).toHaveAttribute('href', '/teams/7/edit')
+    // 먼저 초대 코드와 팀원이 보이고, 포메이션은 팀 소개 탭에 있다.
     expect(await screen.findByText('ABCD2345')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: '팀 관리' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '대표 포메이션 정하기' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: '팀 소개' }))
+    expect(screen.getByRole('link', { name: '대표 포메이션 정하기' })).toHaveAttribute('href', '/teams/7/edit')
+    expect(screen.queryByText('ABCD2345')).not.toBeInTheDocument()
   })
 
   it('팀장이 아닌 팀원에게는 안내 없이 비어 있는 곳이 숨는다', async () => {
@@ -165,6 +168,7 @@ describe('내 팀 화면의 빈 곳 안내', () => {
     renderRoute('/me/teams/7')
 
     expect(await screen.findByText('ABCD2345')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: '팀 소개' }))
     expect(screen.queryByText('팀 소개를 적어 보세요')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: '대표 포메이션 정하기' })).not.toBeInTheDocument()
   })
@@ -175,6 +179,7 @@ describe('내 팀 화면의 빈 곳 안내', () => {
     renderRoute('/me/teams/7')
 
     expect(await screen.findByText('주말 아침에 뛰는 마포구 팀이에요.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: '팀 소개' }))
     expect(screen.queryByRole('link', { name: '대표 포메이션 정하기' })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: '주요 포메이션' })).toBeInTheDocument()
   })

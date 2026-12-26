@@ -5,6 +5,7 @@ import { BackHeader } from '../components/BackHeader'
 import { LoadError } from '../components/LoadError'
 import { PageHeader } from '../components/PageHeader'
 import { TeamProfileBody } from '../components/TeamProfileBody'
+import { TeamProfileHero } from '../components/TeamProfileHero'
 
 /** 팀 탭에서 들어가는 팀 상세. 내 팀이든 아니든 모두 같은 화면이다. 관리는 내 정보의 내 팀에서 한다. */
 export function TeamProfilePage() {
@@ -37,6 +38,7 @@ function TeamProfile({ id }: { id: number }) {
     <>
       <BackHeader to="/teams" label="뒤로" title="팀" />
       <div className="page-body team-detail">
+        <TeamProfileHero profile={profile.data} />
         <TeamProfileBody profile={profile.data} />
       </div>
     </>

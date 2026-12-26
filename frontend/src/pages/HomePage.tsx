@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { usePosts, type PostFilters } from '../api/post'
 import { useSession } from '../api/useSession'
+import { AgendaDate } from '../components/AgendaDate'
 import { DateStrip } from '../components/DateStrip'
 import { LoadError } from '../components/LoadError'
 import { PostCard } from '../components/PostCard'
@@ -12,7 +13,6 @@ import { PostTabs } from '../components/PostTabs'
 import type { MapOrigin } from '../components/StadiumMap'
 import {
   activeFilterCount,
-  agendaDay,
   DEFAULT_FILTER,
   groupPostsByDay,
   SORT_LABELS,
@@ -47,6 +47,7 @@ export function HomePage() {
   })
   const [now] = useState(() => new Date())
   const count = activeFilterCount(filter)
+  const total = query.data?.pages.at(-1)?.totalElements
   const filterButton = useRef<HTMLButtonElement>(null)
 
   function closeFilter() {
@@ -64,7 +65,7 @@ export function HomePage() {
 
         <div className="summary-row">
           <p className="summary-text">
-            {query.data ? `${query.data.totalElements}개 · ${SORT_LABELS[filter.sort]}` : ''}
+            {total === undefined ? '' : `${total}개 · ${SORT_LABELS[filter.sort]}`}
           </p>
           <FilterButton ref={filterButton} count={count} open={filterOpen} controls="post-filter" onClick={() => setFilterOpen(true)} />
         </div>
@@ -76,7 +77,7 @@ export function HomePage() {
             origin={origin}
             onOrigin={setOrigin}
             hasTeam={myTeamIds.size > 0}
-            resultCount={query.data?.totalElements}
+            resultCount={total}
             onClose={closeFilter}
           />
         )}
@@ -95,21 +96,20 @@ type PostListProps = {
 }
 
 function PostList({ query, sort, now, myTeamIds }: PostListProps) {
-  if (query.error) {
+  // 다음 쪽만 실패했으면 이미 보여 준 글은 그대로 두고 버튼 자리에서 알린다.
+  if (query.error && !query.isFetchNextPageError) {
     return <LoadError error={query.error} onRetry={() => query.refetch()} />
   }
   if (!query.data) {
     return <p className="hint">불러오는 중…</p>
   }
-  const { items, totalElements } = query.data
+  // 넘기는 사이에 글이 올라오거나 내려가면 같은 글이 두 쪽에 걸칠 수 있어 한 번만 보인다.
+  const items = [...new Map(query.data.pages.flatMap((page) => page.items).map((post) => [post.id, post])).values()]
   if (items.length === 0) {
     return <p>모집 중인 글이 없어요</p>
   }
   return (
     <>
-      {totalElements > items.length && (
-        <p className="result-count">{`${totalElements}개 중 ${items.length}개만 보여 드려요. 조건을 좁혀 보세요.`}</p>
-      )}
       {sort === 'TIME' ? (
         <div className="agenda">
           {groupPostsByDay(items).map((group) => (
@@ -141,19 +141,21 @@ function PostList({ query, sort, now, myTeamIds }: PostListProps) {
           ))}
         </ul>
       )}
-    </>
-  )
-}
-
-/** 일정표 왼쪽의 날짜. 날짜 자체는 머리(h2)나 링크가 읽어 주므로 눈에만 보이게 한다. */
-function AgendaDate({ matchAt, now }: { matchAt: string; now: Date }) {
-  const { weekday, day, month, near } = agendaDay(matchAt, now)
-  return (
-    <>
-      <span aria-hidden="true">{weekday}</span>
-      <strong aria-hidden="true">{day}</strong>
-      {month && <span aria-hidden="true">{month}</span>}
-      {near && <span className="agenda-near">{near}</span>}
+      {query.isFetchNextPageError && (
+        <p role="alert" className="alert">
+          글을 더 불러오지 못했어요. 다시 눌러 주세요.
+        </p>
+      )}
+      {query.hasNextPage && (
+        <button
+          type="button"
+          className="secondary more-button"
+          disabled={query.isFetchingNextPage}
+          onClick={() => query.fetchNextPage()}
+        >
+          {query.isFetchingNextPage ? '불러오는 중…' : '더 보기'}
+        </button>
+      )}
     </>
   )
 }

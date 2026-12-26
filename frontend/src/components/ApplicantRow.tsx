@@ -91,7 +91,7 @@ function Reputation({ team }: { team: Pick<PostHost, 'mannerScore' | 'noShowCoun
       {team.noShowCount >= 1 && (
         <>
           {' '}
-          · 노쇼 <b className="stat-danger">{team.noShowCount}</b>
+          · <span className="stat-danger">노쇼 {team.noShowCount}회</span>
         </>
       )}
     </>
@@ -100,7 +100,7 @@ function Reputation({ team }: { team: Pick<PostHost, 'mannerScore' | 'noShowCoun
 
 /**
  * 신청한 팀 한 줄(한 팀만 신청했어도 같다). 이름을 누르면 팀 정보 팝업이 열리고,
- * 결정할 수 있으면 오른쪽에 거절·수락을 둔다.
+ * 결정할 수 있으면 아래에 거절·수락을 같은 너비로 둔다.
  */
 export function ApplicantRow({ request, canDecide }: { request: MatchRequest; canDecide: boolean }) {
   const { applicant } = request
@@ -108,33 +108,29 @@ export function ApplicantRow({ request, canDecide }: { request: MatchRequest; ca
 
   return (
     <li className="applicant">
-      <div className="applicant-top">
-        <div className="applicant-id">
-          <TeamPopupButton team={applicant} className="applicant-name">
-            {applicant.name}
-          </TeamPopupButton>
-          <p className="applicant-rep">
-            {SKILL_LABELS[applicant.skillLevel]} · <Reputation team={applicant} />
-          </p>
-          {request.message && <p className="applicant-message">{request.message}</p>}
-          {request.status !== 'PENDING' && (
-            <span className={`request-status status-${request.status.toLowerCase()}`}>
-              {STATUS_LABELS[request.status]}
-            </span>
-          )}
-          {request.status === 'ACCEPTED' && <AcceptedNote gameId={request.gameId} />}
-        </div>
-        {canDecide && request.status === 'PENDING' && (
-          <div className="applicant-actions">
-            <button type="button" className="req-decline small" onClick={(event) => decide('reject', event.currentTarget)}>
-              거절
-            </button>
-            <button type="button" className="primary small" onClick={(event) => decide('accept', event.currentTarget)}>
-              수락
-            </button>
-          </div>
-        )}
+      <div className="applicant-id">
+        <TeamPopupButton team={applicant} className="applicant-name">
+          {applicant.name}
+        </TeamPopupButton>
+        <p className="applicant-rep">
+          {SKILL_LABELS[applicant.skillLevel]} · <Reputation team={applicant} />
+        </p>
       </div>
+      {request.message && <p className="applicant-message">{request.message}</p>}
+      {request.status !== 'PENDING' && (
+        <span className={`request-status status-${request.status.toLowerCase()}`}>{STATUS_LABELS[request.status]}</span>
+      )}
+      {request.status === 'ACCEPTED' && <AcceptedNote gameId={request.gameId} />}
+      {canDecide && request.status === 'PENDING' && (
+        <div className="applicant-actions">
+          <button type="button" className="req-decline small" onClick={(event) => decide('reject', event.currentTarget)}>
+            거절
+          </button>
+          <button type="button" className="primary small" onClick={(event) => decide('accept', event.currentTarget)}>
+            수락
+          </button>
+        </div>
+      )}
       {popup}
     </li>
   )

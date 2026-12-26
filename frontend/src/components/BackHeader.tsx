@@ -1,16 +1,18 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
-/** 화면 왼쪽 위의 뒤로 가기. action이 있으면 오른쪽 끝에 둔다(`⋯` 메뉴). */
+/** 화면 왼쪽 위의 뒤로 가기. action이 있으면 오른쪽 끝에 둔다(`⋯` 메뉴). 본문에 따로 큰 제목이 없으면 heading을 켜서 title을 h1로 만든다. */
 export function BackHeader({
   to,
   label,
   title,
+  heading = false,
   action,
 }: {
   to: string
   label: string
   title?: string
+  heading?: boolean
   action?: ReactNode
 }) {
   return (
@@ -30,7 +32,7 @@ export function BackHeader({
           <path d="M15 5l-7 7 7 7" />
         </svg>
       </Link>
-      {title && <span className="back-header-title">{title}</span>}
+      {title && (heading ? <h1 className="back-header-title">{title}</h1> : <span className="back-header-title">{title}</span>)}
       {action && <div className="back-header-action">{action}</div>}
     </header>
   )

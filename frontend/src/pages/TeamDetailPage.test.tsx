@@ -61,8 +61,7 @@ describe('팀 상세 화면 (팀 탭)', () => {
     renderRoute('/teams/7')
 
     expect(await heading('FC 번개')).toBeInTheDocument()
-    expect(screen.getByText('서울 마포구')).toBeInTheDocument()
-    expect(screen.getByText('중급')).toBeInTheDocument()
+    expect(screen.getByText('중급 · 서울 마포구 · 팀원 3명')).toBeInTheDocument()
     await waitFor(() => expect(session.getStatus()).toBe('anonymous'))
     expect(calls).toEqual({ members: 0, inviteCode: 0 })
   })
@@ -86,8 +85,8 @@ describe('팀 상세 화면 (팀 탭)', () => {
     renderRoute('/me/teams/7')
 
     expect(await screen.findByText('ABCD2345')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: '팀원 2명' })).toBeInTheDocument()
-    expect(screen.getByText('골키퍼').closest('li')).toHaveTextContent('골키퍼팀장')
+    expect(screen.getByRole('heading', { level: 2, name: '팀원 2' })).toBeInTheDocument()
+    expect(screen.getByText('골키퍼').closest('li')).toHaveTextContent('골키퍼팀장 · 나')
     expect(screen.getByText('수비수').closest('li')).toHaveTextContent('수비수멤버')
   })
 
@@ -268,8 +267,7 @@ describe('팀 평판과 전적', () => {
 
     expect(await heading('FC 번개')).toBeInTheDocument()
     expect(await screen.findByRole('alert')).toHaveTextContent('서버에서 오류가 발생했습니다.')
-    expect(screen.getByText('서울 마포구')).toBeInTheDocument()
-    expect(screen.getByText('중급')).toBeInTheDocument()
+    expect(screen.getByText('중급 · 서울 마포구 · 팀원 3명')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: '다시 시도' }))
     expect(await screen.findByRole('region', { name: '평판 · 전적' })).toBeInTheDocument()

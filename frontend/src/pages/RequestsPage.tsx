@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { AgendaDate } from '../components/AgendaDate'
+import { Chevron } from '../components/Chevron'
 import { ApplicantRow } from '../components/ApplicantRow'
 import { ConfirmPanel } from '../components/ConfirmPanel'
 import { LoadError } from '../components/LoadError'
@@ -17,7 +19,7 @@ import { TeamFilter } from '../components/TeamFilter'
 import { TeamPopupButton } from '../components/TeamPopupButton'
 import { iGa } from './josa'
 import { narrowToTeam } from './teamFilter'
-import { formatMatchWhen } from './postRules'
+import { formatDuration, formatMatchDate, formatMatchWhen, toKstInputs } from './postRules'
 import {
   agoLabel,
   groupByPost,
@@ -29,7 +31,7 @@ import {
 } from './requestRules'
 
 /**
- * 우리 팀이 받은 신청과 보낸 신청(시작 전 경기만). 팀장·운영진인 팀의 신청을 한 목록에 모아 경기마다 카드로 보여 준다.
+ * 우리 팀이 받은 신청과 보낸 신청(시작 전 경기만). 팀장·운영진인 팀의 신청을 한 목록에 모아 경기마다 날짜와 함께 보여 준다.
  * 받은 신청은 처리할 일이라 처음 탭으로 둔다. 취소한 신청은 숨긴다.
  */
 export function RequestsPage() {
@@ -98,15 +100,15 @@ function RequestsBody({ teams }: { teams: MyTeam[] }) {
   }, [targetPost, settled, tab, received])
 
   const waiting = received.reduce((sum, query) => sum + pendingCount(query.data?.items ?? []), 0)
-  // 고른 팀의 것만 보이고, 필터 줄과 시트의 버튼은 지금 보이는 개수를 말한다. 받은 신청은 답할 수 있는 것만 센다.
+  // 고른 팀의 것만 보이고, 필터 줄과 시트의 버튼은 지금 보이는 개수를 말한다. 받은 신청은 답할 수 있는 것만, 보낸 신청은 취소한 것을 빼고 센다.
   const shown = narrowToTeam(teams, tab === 'received' ? received : sent, teamId)
   const loaded = shown.queries.filter((query) => query.data)
   const shownItems = loaded.flatMap((query) => query.data!.items)
-  const shownCount = loaded.length === 0 ? undefined : tab === 'received' ? pendingCount(shownItems) : shownItems.length
+  const shownCount = loaded.length === 0 ? undefined : tab === 'received' ? pendingCount(shownItems) : sortSent(shownItems).length
 
   return (
     <>
-      <div className="segmented" role="tablist" aria-label="신청 종류">
+      <div className="post-tabs" role="tablist" aria-label="신청 종류">
         <button
           type="button"
           role="tab"
@@ -195,6 +197,7 @@ function ReceivedList({ teams, queries, now }: { teams: MyTeam[]; queries: TeamQ
           key={group.post.id}
           group={group}
           team={teams.find((team) => team.id === group.post.host.id)}
+          showTeam={teams.length > 1}
           now={now}
         />
       ))}
@@ -203,68 +206,51 @@ function ReceivedList({ teams, queries, now }: { teams: MyTeam[]; queries: TeamQ
   )
 }
 
-/** 카드 맨 위: (있으면) 작은 안내 줄, 문장으로 된 제목(옆에 얼마나 지났는지), 보조 줄. 제목 안의 팀 이름은 누르면 팀 정보 팝업이 열린다. */
-function CardHead({
-  id,
-  eyebrow,
-  title,
-  ago,
-  sub,
+/** 한 경기에 온 답할 신청. 경기(언제·어디서)는 위에 한 번만 쓰고 신청한 팀을 줄로 늘어놓는다. 수락·거절은 팀장만 한다. */
+function ReceivedCard({
+  group,
+  team,
+  showTeam,
+  now,
 }: {
-  id: string
-  eyebrow?: string
-  title: ReactNode
-  ago?: string
-  sub?: string
+  group: PostGroup
+  team: MyTeam | undefined
+  showTeam: boolean
+  now: Date
 }) {
-  return (
-    <header className="req-card-head">
-      {eyebrow && <p className="req-eyebrow">{eyebrow}</p>}
-      <div className="req-card-titlerow">
-        <h2 id={id} className="req-card-title">
-          {title}
-        </h2>
-        {ago && <span className="req-ago">{ago}</span>}
-      </div>
-      {sub && <p className="req-card-sub">{sub}</p>}
-    </header>
-  )
-}
-
-/** 한 경기에 온 답할 신청 카드. 한 팀이든 여러 팀이든 신청한 팀을 줄로 늘어놓는다. 수락·거절은 팀장만 한다. */
-function ReceivedCard({ group, team, now }: { group: PostGroup; team: MyTeam | undefined; now: Date }) {
   const { post, requests } = group
   const titleId = useId()
   const isLeader = team?.role === 'LEADER'
   const canDecide = isLeader && post.status === 'OPEN'
-  const waiting = pendingCount(requests)
-  const latest = requests.reduce((last, request) => (request.createdAt > last ? request.createdAt : last), '')
-  const viewOnly = <p className="req-note">운영진은 신청을 볼 수만 있어요. 수락과 거절은 팀장이 해요.</p>
-
   const [only] = requests
-  const single = requests.length === 1
-  // 한 팀이든 여러 팀이든 같은 틀이다. 경기(언제·어디서)는 위에 한 번만 쓰고 신청한 팀을 줄로 늘어놓는다.
+
   return (
-    <section id={`req-post-${post.id}`} className="req-card" aria-labelledby={titleId}>
-      <CardHead
-        id={titleId}
-        title={
-          single ? (
-            // 팀 이름을 누르는 곳은 아래 줄 하나만 둔다.
-            `${only.applicant.name}${iGa(only.applicant.name)} 경기를 신청했어요`
-          ) : (
-            `${waiting}팀이 경기를 신청했어요`
-          )
-        }
-        ago={`${agoLabel(latest, now)} 신청`}
-        sub={`${formatMatchWhen(post.matchAt, post.durationMin)} · ${post.stadium.name}`}
-      />
-      <ul className="applicant-list">
-        {requests.map((request) => (
-          <ApplicantRow key={request.id} request={request} canDecide={canDecide} />
-        ))}
-      </ul>
-      {!isLeader && viewOnly}
+    <section id={`req-post-${post.id}`} className="agenda-day" aria-labelledby={titleId}>
+      <div className="agenda-head">
+        <AgendaDate matchAt={post.matchAt} now={now} />
+      </div>
+      <div className="agenda-body">
+        <header className="post-row">
+          {/* 눈에는 날짜 칸과 "3팀 신청"이 보이고, 읽어 줄 때는 한 문장으로 말한다. */}
+          <h2 id={titleId} className="sr-only">
+            {requests.length === 1
+              ? `${only.applicant.name}${iGa(only.applicant.name)} 경기를 신청했어요`
+              : `${requests.length}팀이 경기를 신청했어요`}
+          </h2>
+          <span className="sr-only">{formatMatchDate(post.matchAt)}</span>
+          <span className="post-row-top">
+            <strong>{formatDuration(post.matchAt, post.durationMin)}</strong>
+            <span aria-hidden="true">{requests.length}팀 신청</span>
+          </span>
+          <span>{showTeam ? `${post.host.name} · ${post.stadium.name}` : post.stadium.name}</span>
+        </header>
+        <ul className="applicant-list">
+          {requests.map((request) => (
+            <ApplicantRow key={request.id} request={request} canDecide={canDecide} />
+          ))}
+        </ul>
+        {!isLeader && <p className="req-note">운영진은 신청을 볼 수만 있어요. 수락과 거절은 팀장이 해요.</p>}
+      </div>
     </section>
   )
 }
@@ -290,15 +276,24 @@ function SentList({ teams, queries, now }: { teams: MyTeam[]; queries: TeamQuery
           모집 탭에서 마음에 드는 글을 찾아 신청해 보세요.
         </StateCard>
       )}
-      {waiting.map((request) => (
-        <SentCard key={request.id} request={request} now={now} />
-      ))}
+      {waiting.length > 0 && (
+        <div>
+          <h2 className="agenda-title">
+            답 기다리는 중 <span>{waiting.length}</span>
+          </h2>
+          {waiting.map((request) => (
+            <SentCard key={request.id} request={request} now={now} />
+          ))}
+        </div>
+      )}
       {answered.length > 0 && (
-        <div className="req-answered">
-          <h2 className="req-answered-title">답이 온 신청</h2>
-          <ul className="req-answered-list">
+        <div>
+          <h2 className="agenda-title">
+            답이 온 신청 <span>{answered.length}</span>
+          </h2>
+          <ul className="agenda">
             {answered.map((request) => (
-              <ResultRow key={request.id} request={request} />
+              <ResultRow key={request.id} request={request} now={now} />
             ))}
           </ul>
         </div>
@@ -308,7 +303,7 @@ function SentList({ teams, queries, now }: { teams: MyTeam[]; queries: TeamQuery
   )
 }
 
-/** 보낸 신청 한 건의 카드. 대기 중인 신청: 주최 팀의 답을 기다린다는 소식, 보낸 메시지, 취소. */
+/** 답을 기다리는 보낸 신청 한 건: 언제, 어느 팀, 어디서, 보낸 메시지, 취소. 팀 이름을 누르면 팀 정보가 열린다. */
 function SentCard({ request, now }: { request: MatchRequest; now: Date }) {
   const { post, applicant } = request
   const titleId = useId()
@@ -323,31 +318,32 @@ function SentCard({ request, now }: { request: MatchRequest; now: Date }) {
   }
 
   return (
-    <section className="req-card" aria-labelledby={titleId}>
-      <CardHead
-        id={titleId}
-        eyebrow={`답 기다리는 중 · ${agoLabel(request.createdAt, now)} 보냄`}
-        title={
-          <>
-            <TeamPopupButton team={post.host} className="req-title-link">
-              {post.host.name}
-            </TeamPopupButton>
-            의 답을 기다리고 있어요
-          </>
-        }
-      />
-      <dl className="req-facts">
-        <dt>언제</dt>
-        <dd>{formatMatchWhen(post.matchAt, post.durationMin)}</dd>
-        <dt>어디서</dt>
-        <dd>{post.stadium.name}</dd>
-        <dt>우리 팀</dt>
-        <dd>{applicant.name}</dd>
-      </dl>
-      {request.message && <p className="req-bubble req-bubble-mine">{request.message}</p>}
-      <button ref={trigger} type="button" className="secondary req-cancel" onClick={() => setConfirming(true)}>
-        신청 취소
-      </button>
+    <section className="agenda-day" aria-labelledby={titleId}>
+      <div className="agenda-head">
+        <AgendaDate matchAt={post.matchAt} now={now} />
+      </div>
+      <div className="post-row">
+        <h3 id={titleId} className="sr-only">
+          {post.host.name}의 답을 기다리고 있어요
+        </h3>
+        <span className="sr-only">{formatMatchDate(post.matchAt)}</span>
+        <span className="post-row-top">
+          <strong>{formatDuration(post.matchAt, post.durationMin)}</strong>
+        </span>
+        <TeamPopupButton team={post.host} className="applicant-name">
+          {post.host.name}
+        </TeamPopupButton>
+        <span>
+          <span>{applicant.name}</span> · {post.stadium.name}
+        </span>
+        {request.message && <p className="applicant-message">{request.message}</p>}
+        <div className="game-todo">
+          <span className="game-note">{agoLabel(request.createdAt, now)} 보냄</span>
+          <button ref={trigger} type="button" className="req-decline small" onClick={() => setConfirming(true)}>
+            신청 취소
+          </button>
+        </div>
+      </div>
       {confirming && (
         <ConfirmPanel
           title={`${post.host.name}에 보낸 신청을 취소할까요?`}
@@ -372,25 +368,34 @@ function SentCard({ request, now }: { request: MatchRequest; now: Date }) {
   )
 }
 
-/** 이미 답이 온 신청은 한 줄로. 수락은 그 경기로, 거절은 모집글로 간다. */
-function ResultRow({ request }: { request: MatchRequest }) {
-  const { post } = request
+/** 이미 답이 온 신청은 짧게. 수락은 그 경기로, 거절은 모집글로 간다. */
+function ResultRow({ request, now }: { request: MatchRequest; now: Date }) {
+  const { post, applicant } = request
   const accepted = request.status === 'ACCEPTED'
   const to = accepted ? (request.gameId === null ? '/games' : `/games/${request.gameId}`) : `/posts/${post.id}`
 
   return (
-    <li>
-      <Link to={to} className={accepted ? 'req-result accepted' : 'req-result'}>
-        <span className="req-result-text">
-          <span className="req-result-title">
-            {accepted ? `${post.host.name}${iGa(post.host.name)} 수락했어요` : `${post.host.name}에서 거절됐어요`}
-          </span>
-          <span className="req-result-sub">
-            {formatMatchWhen(post.matchAt)}
-            {accepted && ' · 경기 확정'}
-          </span>
+    <li className="agenda-day">
+      <div className="agenda-head">
+        <AgendaDate matchAt={post.matchAt} now={now} />
+      </div>
+      <Link to={to} className="post-row">
+        <span className="sr-only">
+          {accepted ? `${post.host.name}${iGa(post.host.name)} 수락했어요` : `${post.host.name}에서 거절됐어요`}{' '}
+          {formatMatchDate(post.matchAt)}
         </span>
-        <span className="req-result-go">{accepted ? '경기 보기 ›' : '모집글 ›'}</span>
+        <span className="game-past">
+          <span className="game-past-info">
+            <span className="post-row-name" aria-hidden="true">
+              {post.host.name}
+            </span>
+            <span>{[toKstInputs(post.matchAt).time, applicant.name, accepted && '경기 확정'].filter(Boolean).join(' · ')}</span>
+          </span>
+          <span className={accepted ? 'game-outcome outcome-win' : 'game-outcome'} aria-hidden="true">
+            {accepted ? '수락' : '거절'}
+          </span>
+          <Chevron />
+        </span>
       </Link>
     </li>
   )

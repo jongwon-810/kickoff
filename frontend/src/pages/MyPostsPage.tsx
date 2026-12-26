@@ -104,6 +104,7 @@ function PostGroups({ teams, queries }: { teams: MyTeam[]; queries: TeamQuery[] 
 /** 글 묶음. collapsible이면 처음에는 접혀 있고, 머리를 누르면 펼쳐진다(지난 글이 위쪽을 밀어내지 않게). */
 function Group({ title, posts, collapsible = false }: { title: string; posts: TeamPost[]; collapsible?: boolean }) {
   const [expanded, setExpanded] = useState(!collapsible)
+  const [now] = useState(() => new Date())
   const listId = useId()
   if (posts.length === 0) return null
   return (
@@ -142,10 +143,10 @@ function Group({ title, posts, collapsible = false }: { title: string; posts: Te
         )}
       </h2>
       {expanded && (
-        <ul id={listId} className="post-list">
+        <ul id={listId} className="agenda">
           {posts.map((post) => (
             <li key={post.id}>
-              <MyPostCard post={post} />
+              <MyPostCard post={post} now={now} />
             </li>
           ))}
         </ul>

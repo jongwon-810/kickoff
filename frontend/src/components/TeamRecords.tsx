@@ -24,7 +24,7 @@ function TeamRecordRow({ team }: { team: MyTeam }) {
     <li>
       <div className="team-record-head">
         <span>
-          <span className="req-card-me team-record-name">{team.name}</span>
+          <span className="team-record-name">{team.name}</span>
           {played > 0 && <span className="team-record-games"> {played}경기</span>}
         </span>
         <span className="team-record-text">

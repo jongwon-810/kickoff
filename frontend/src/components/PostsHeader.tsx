@@ -9,10 +9,10 @@ export function PostsHeader() {
       <PageHeader title="모집글" />
       <div className="home-head-actions">
         <NotificationBell />
-        <Link to="/posts/new" className="write-button">
+        <Link to="/posts/new" className="write-button" aria-label="글쓰기">
         <svg
-          width="18"
-          height="18"
+          width="22"
+          height="22"
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -22,7 +22,6 @@ export function PostsHeader() {
         >
           <path d="M12 5v14M5 12h14" />
         </svg>
-        글쓰기
         </Link>
       </div>
     </div>

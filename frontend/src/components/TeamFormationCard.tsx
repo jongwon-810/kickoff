@@ -5,7 +5,7 @@ import { FormationPitch } from './FormationPitch'
 
 type Props = {
   profile: Pick<TeamProfile, 'formationsEleven' | 'formationsSix'>
-  /** 고른 포메이션이 하나도 없을 때 대신 보여 줄 안내. 없으면 카드를 그리지 않는다(팀장이 아닌 사람에게는 빈 카드가 필요 없다). */
+  /** 고른 포메이션이 하나도 없을 때 대신 보여 줄 안내. 없으면 아무것도 그리지 않는다(팀장이 아닌 사람에게는 빈 자리가 필요 없다). */
   emptyAction?: ReactNode
 }
 
@@ -24,7 +24,7 @@ export function TeamFormationCard({ profile, emptyAction }: Props) {
 
   if (lists.ELEVEN.length + lists.SIX.length === 0) {
     return emptyAction ? (
-      <section className="card team-card-body" aria-labelledby="team-formation-title">
+      <section className="team-formation" aria-labelledby="team-formation-title">
         <h2 id="team-formation-title">주요 포메이션</h2>
         <div className="team-empty">
           <p>아직 정하지 않았어요. 상대 팀이 어떻게 뛰는 팀인지 알 수 있어요.</p>
@@ -34,9 +34,9 @@ export function TeamFormationCard({ profile, emptyAction }: Props) {
     ) : null
   }
   return (
-    <section className="card team-card-body" aria-labelledby="team-formation-title">
+    <section className="team-formation" aria-labelledby="team-formation-title">
       <h2 id="team-formation-title">주요 포메이션</h2>
-      <div className="seg" role="group" aria-label="경기 방식">
+      <div className="post-tabs" role="group" aria-label="경기 방식">
         {MODES.map((item) => (
           <button key={item} type="button" aria-pressed={item === mode} onClick={() => setMode(item)}>
             {MODE_LABELS[item]}

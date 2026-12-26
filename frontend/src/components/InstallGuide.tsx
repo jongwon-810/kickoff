@@ -49,7 +49,6 @@ export function InstallBanner({ device = currentDevice() }: { device?: DeviceInf
   )
 }
 
-/** 내 정보의 "알림" 칸. 지금은 iOS 설치 안내만 있고, N-3에서 "알림 받기"가 이 자리에 들어간다. */
 /** 내 정보의 "알림" 칸. 이 기기의 푸시 상태에 따라 안내나 켜기·끄기를 보인다(알림 설계 6.3). */
 export function NotificationSection({ env: given }: { env?: PushEnv }) {
   // 기기 기능은 화면이 떠 있는 동안 바뀌지 않으므로 처음 한 번만 읽는다.
@@ -89,7 +88,7 @@ export function NotificationSection({ env: given }: { env?: PushEnv }) {
       <div className="section-title">
         <h2 id="notification-title">알림</h2>
       </div>
-      <div className="profile-card">
+      <div className="notification-setting">
         {state === 'install' && <InstallSteps />}
         {state === 'unavailable' && <p className="push-note">지금은 알림을 켤 수 없어요. 알림 목록에서 확인해 주세요</p>}
         {state === 'unsupported' && (
@@ -111,7 +110,7 @@ export function NotificationSection({ env: given }: { env?: PushEnv }) {
             <p className="push-note">이 기기에서 알림을 받고 있어요</p>
             <button
               type="button"
-              className="text-button"
+              className="req-decline small"
               disabled={busy}
               onClick={() =>
                 run(async () => {

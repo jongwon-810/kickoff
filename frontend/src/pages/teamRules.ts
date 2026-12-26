@@ -95,14 +95,3 @@ export function formatPlayTimes(times: PlayTime[]): string {
 }
 
 export const RESULT_LABELS: Record<GameResult, string> = { WIN: '승', DRAW: '무', LOSS: '패' }
-
-/** "12.07". 한국 시간 기준 월.일이다. */
-export function formatShortDate(iso: string): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Seoul',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date(iso))
-  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
-  return `${get('month')}.${get('day')}`
-}

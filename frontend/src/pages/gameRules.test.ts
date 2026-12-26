@@ -242,12 +242,15 @@ describe("elapsedSinceEnd와 awaitingNote", () => {
   it("스코어 제안 상태마다 안내와 버튼 글자가 다르다", () => {
     const now = new Date("2026-12-11T04:00:00Z");
 
-    expect(awaitingNote(game, now)).toEqual({ note: "스코어 입력 대기 · 경기가 끝난 지 1일", cta: "스코어 입력하기" });
-    expect(awaitingNote({ ...game, resultStatus: "PROPOSED" }, now).cta).toBe("스코어 확인하기");
-    expect(awaitingNote({ ...game, resultStatus: "PROPOSED" }, now).note).toContain("72시간 뒤 자동 확정");
+    expect(awaitingNote(game, now)).toEqual({ note: "경기가 끝난 지 1일 지났어요", cta: "스코어 입력" });
+    expect(awaitingNote(game, new Date("2026-12-10T03:30:00Z")).note).toBe("방금 경기가 끝났어요");
+    expect(awaitingNote({ ...game, resultStatus: "PROPOSED" }, now)).toEqual({
+      note: "답이 없으면 72시간 뒤 자동 확정돼요",
+      cta: "스코어 확인",
+    });
     expect(awaitingNote({ ...game, resultStatus: "DISPUTED" }, now)).toEqual({
-      note: "스코어 이의 제기됨 · 새 스코어를 제안해 주세요",
-      cta: "새 스코어 제안하기",
+      note: "스코어에 이의가 제기됐어요",
+      cta: "새 스코어 제안",
     });
   });
 });

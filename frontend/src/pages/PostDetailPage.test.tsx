@@ -60,7 +60,7 @@ beforeEach(() => {
 });
 
 describe("모집글 상세", () => {
-  it("경기 정보 카드와 주최 팀의 평판을 보여 준다", async () => {
+  it("경기 정보와 주최 팀의 평판을 보여 준다", async () => {
     postApi(makePost({ note: "아침 같이 먹어요", canManage: false }));
 
     renderRoute("/posts/1");
@@ -69,18 +69,16 @@ describe("모집글 상세", () => {
       await screen.findByRole("heading", { level: 1, name: "모집글" }),
     ).toBeInTheDocument();
     expect(screen.getByText("12월 6일 일요일")).toBeInTheDocument();
-    expect(screen.getByText("06:00 – 08:00 · 2시간")).toBeInTheDocument();
-    expect(screen.getByText("손기정체육공원")).toBeInTheDocument();
+    expect(screen.getByText("06:00 – 08:00")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "경기 정보" })).toHaveTextContent("구장손기정체육공원");
     expect(screen.getByText("서울특별시 중구 청파로 456")).toBeInTheDocument();
-    expect(screen.getByText("11 vs 11 · 중급")).toBeInTheDocument();
-    expect(screen.getByText("비용 반반")).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { level: 2, name: "번개FC가 상대를 찾아요" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "경기 정보" })).toHaveTextContent(
+      "방식11 vs 11 · 중급2시간비용반반한마디아침 같이 먹어요",
+    );
 
     expect(screen.getByText("번개FC")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "팀 보기" })).toBeInTheDocument();
-    expect(screen.getByText("서울 마포구 · 중급")).toBeInTheDocument();
+    expect(screen.getByText("중급 · 서울 마포구")).toBeInTheDocument();
     const host = screen.getByRole("region", { name: "주최 팀" });
     expect(host).toHaveTextContent("매너4.6");
     expect(host).toHaveTextContent("평가5건");
@@ -139,11 +137,9 @@ describe("모집글 상세", () => {
     await userEvent.click(await screen.findByRole("button", { name: "팀 보기" }));
 
     const dialog = await screen.findByRole("dialog", { name: "번개FC" });
-    expect(await within(dialog).findByText("승")).toBeInTheDocument();
+    expect(await within(dialog).findByText("3승 1무 0패")).toBeInTheDocument();
     expect(dialog).toHaveTextContent("매너4.5");
-    expect(dialog).toHaveTextContent("승3무1패0");
-    expect(dialog).toHaveTextContent("약속을 잘 지켜요");
-    expect(dialog).toHaveTextContent("4경기 · 승률 75%");
+    expect(dialog).toHaveTextContent("전적 4경기");
     expect(screen.getByRole("heading", { level: 1, name: "모집글" })).toBeInTheDocument();
 
     await userEvent.keyboard("{Escape}");
@@ -152,7 +148,7 @@ describe("모집글 상세", () => {
     expect(screen.getByRole("button", { name: "팀 보기" })).toHaveFocus();
   });
 
-  it("팀 정보 팝업은 노쇼나 당일 취소가 있으면 약속을 잘 지킨다고 하지 않고 횟수를 알린다", async () => {
+  it("팀 정보 팝업은 노쇼와 당일 취소 횟수를 알리고, 있으면 경고색으로 보인다", async () => {
     server.use(
       http.get("*/api/v1/teams/10/reputation", () =>
         HttpResponse.json({
@@ -172,12 +168,14 @@ describe("모집글 상세", () => {
     await userEvent.click(await screen.findByRole("button", { name: "팀 보기" }));
 
     const dialog = await screen.findByRole("dialog", { name: "번개FC" });
-    expect(await within(dialog).findByText("노쇼 1 · 당일 취소 2")).toBeInTheDocument();
-    expect(dialog).not.toHaveTextContent("약속을 잘 지켜요");
-    expect(dialog).toHaveTextContent("2경기 · 승률 0%");
+    const noShow = (await within(dialog).findByText("노쇼")).parentElement;
+    expect(noShow).toHaveTextContent("노쇼1");
+    expect(noShow).toHaveAttribute("data-tone", "warn");
+    expect(within(dialog).getByText("당일 취소").parentElement).toHaveTextContent("당일 취소2");
+    expect(dialog).toHaveTextContent("전적 2경기");
   });
 
-  it("경기가 없는 팀의 팝업에는 약속 요약과 승률을 그리지 않는다", async () => {
+  it("경기가 없는 팀의 팝업에는 경기 수 대신 안내를 보인다", async () => {
     server.use(
       http.get("*/api/v1/teams/10/reputation", () =>
         HttpResponse.json({
@@ -197,9 +195,8 @@ describe("모집글 상세", () => {
     await userEvent.click(await screen.findByRole("button", { name: "팀 보기" }));
 
     const dialog = await screen.findByRole("dialog", { name: "번개FC" });
-    expect(await within(dialog).findByText("아직 경기가 없어요.")).toBeInTheDocument();
-    expect(dialog).not.toHaveTextContent("약속을 잘 지켜요");
-    expect(dialog).not.toHaveTextContent("승률");
+    expect(await within(dialog).findByText("아직 경기가 없어요")).toBeInTheDocument();
+    expect(dialog).not.toHaveTextContent("0경기");
   });
 
   it("받은 신청 수가 있으면 맨 위 띠에 보여 주고, 없으면 그리지 않는다", async () => {
@@ -705,17 +702,26 @@ describe("모집글 상세 - 신청", () => {
     );
     await userEvent.click(within(sheet).getByRole("button", { name: "신청하기" }));
 
-    expect(await screen.findByText("대기 중")).toBeInTheDocument();
+    expect(await screen.findByText("답 기다리는 중")).toBeInTheDocument();
     expect(body).toEqual({
       applicantTeamId: 20,
       message: "아침 운동 같이 해요",
     });
-    expect(screen.getByText("새벽FC으로 신청했어요")).toBeInTheDocument();
-    expect(screen.getByText("아침 운동 같이 해요")).toBeInTheDocument();
+    expect(screen.getByText("새벽FC 이름으로 신청")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "보낸 신청" })).toHaveTextContent("새벽FC아침 운동 같이 해요");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "신청 취소" }),
     ).toBeInTheDocument();
+  });
+
+  it("메시지 없이 낸 신청은 본문에 보낸 신청 칸을 그리지 않는다", async () => {
+    login("2", [makeMyTeam()]);
+    mine = [makeRequest({ message: null })];
+    renderRoute("/posts/1");
+
+    expect(await screen.findByText("답 기다리는 중")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "보낸 신청" })).not.toBeInTheDocument();
   });
 
   it("메시지를 비우면 메시지 없이 신청한다", async () => {
@@ -840,7 +846,7 @@ describe("모집글 상세 - 신청", () => {
       await screen.findByRole("button", { name: "이 경기에 신청하기" }),
     ).toBeInTheDocument();
     expect(canceled).toBe(true);
-    expect(screen.queryByText("대기 중")).not.toBeInTheDocument();
+    expect(screen.queryByText("답 기다리는 중")).not.toBeInTheDocument();
   });
 
   it("수락된 신청은 경기 보기로 이어 준다", async () => {

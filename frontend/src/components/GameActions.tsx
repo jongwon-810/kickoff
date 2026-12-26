@@ -56,6 +56,7 @@ export function GameActions({ game }: { game: GameDetail }) {
 function ProposeResult({ game }: { game: GameDetail }) {
   const propose = useProposeResult(game.id);
   const { mine, opponent, mineIsHome } = sides(game, game.viewer.teamId);
+  const disputed = game.resultStatus === "DISPUTED";
   const [mineScore, setMineScore] = useState("");
   const [opponentScore, setOpponentScore] = useState("");
   const [invalid, setInvalid] = useState<string | null>(null);
@@ -78,29 +79,39 @@ function ProposeResult({ game }: { game: GameDetail }) {
   const message = invalid ?? propose.error?.message;
   return (
     <form className="score-form" onSubmit={submit} noValidate>
-      <p className="confirm-title">스코어를 입력해 주세요</p>
-      <p className="hint">경기가 끝났어요. 결과를 제안하면 상대 팀이 확인해요.</p>
+      <h2>{disputed ? "새 스코어를 제안해 주세요" : "스코어를 입력해 주세요"}</h2>
+      <p className="game-lead">
+        {disputed
+          ? `${myScoreText(game, game.viewer.teamId) ?? "스코어"}에 이의가 제기됐어요. 두 팀 모두 새로 제안할 수 있고, 상대가 확인하면 확정돼요.`
+          : "경기가 끝났어요. 결과를 제안하면 상대 팀이 확인해요."}
+      </p>
       <div className="score-inputs">
         <label>
-          {`${mine.name} 점수`}
+          <span>
+            {mine.name}
+            <span className="sr-only"> 점수</span>
+          </span>
           <input
             type="number"
             inputMode="numeric"
             min={0}
             max={99}
-            placeholder="0"
+            placeholder="–"
             value={mineScore}
             onChange={(e) => setMineScore(e.target.value)}
           />
         </label>
         <label>
-          {`${opponent.name} 점수`}
+          <span>
+            {opponent.name}
+            <span className="sr-only"> 점수</span>
+          </span>
           <input
             type="number"
             inputMode="numeric"
             min={0}
             max={99}
-            placeholder="0"
+            placeholder="–"
             value={opponentScore}
             onChange={(e) => setOpponentScore(e.target.value)}
           />
@@ -111,7 +122,7 @@ function ProposeResult({ game }: { game: GameDetail }) {
           {message}
         </p>
       )}
-      <button type="submit" disabled={propose.isPending}>
+      <button type="submit" className="primary" disabled={propose.isPending}>
         스코어 제안
       </button>
     </form>
@@ -164,6 +175,7 @@ function ReviewResult({ game }: { game: GameDetail }) {
       {canConfirm && (
         <button
           type="button"
+          className="primary"
           onClick={() => {
             confirm.reset();
             setPanel("confirm");
@@ -271,6 +283,7 @@ function DisputeNoShow({ game }: { game: GameDetail }) {
     return (
       <button
         type="button"
+        className="primary"
         onClick={() => {
           dispute.reset();
           setConfirming(true);
@@ -345,6 +358,7 @@ function WriteReview({ game }: { game: GameDetail }) {
       ) : (
         <button
           type="button"
+          className="primary"
           disabled={score === null}
           onClick={() => {
             review.reset();
