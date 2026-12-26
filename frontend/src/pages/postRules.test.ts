@@ -4,9 +4,11 @@ import {
   DURATION_OPTIONS,
   durationLabel,
   formatMatchDate,
+  agendaDay,
   groupPostsByDay,
   mannerChip,
   recordChip,
+  recordWarning,
   relativeDayLabel,
   teamInitial,
   NOTE_MAX,
@@ -286,5 +288,26 @@ describe('카드의 날짜 표기', () => {
     expect(formatMatchWhen('2026-12-05T21:00:00Z')).toBe('12월 6일 (일) 06:00')
     expect(formatMatchWhen('2026-12-05T21:00:00Z', 120)).toBe('12월 6일 (일) 06:00 – 08:00')
     expect(formatMatchWhen('2026-12-06T14:00:00Z', 150)).toBe('12월 6일 (일) 23:00 – 01:30')
+  })
+})
+
+describe('모집글 일정표', () => {
+  const now = new Date('2026-12-26T03:00:00Z')
+
+  it('날짜 칸은 한국 날짜이고, 가까운 날에만 표시를 붙인다', () => {
+    // 한국 12/27 00:00
+    expect(agendaDay('2026-12-26T15:00:00Z', now)).toEqual({ weekday: '일', day: '27', month: null, near: '내일' })
+    expect(agendaDay('2026-12-30T03:00:00Z', now)).toEqual({ weekday: '수', day: '30', month: null, near: null })
+  })
+
+  it('이번 달이 아니면 달을 함께 보여 준다', () => {
+    // 한국 1/1 00:00, UTC로는 아직 12월
+    expect(agendaDay('2026-12-31T15:00:00Z', now)).toEqual({ weekday: '금', day: '1', month: '1월', near: null })
+  })
+
+  it('노쇼·당일 취소는 있는 것만 적는다', () => {
+    expect(recordWarning({ noShowCount: 0, lateCancelCount: 0 })).toBeNull()
+    expect(recordWarning({ noShowCount: 1, lateCancelCount: 0 })).toBe('노쇼 1회')
+    expect(recordWarning({ noShowCount: 1, lateCancelCount: 2 })).toBe('노쇼 1회 · 당일 취소 2회')
   })
 })

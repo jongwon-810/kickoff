@@ -12,9 +12,9 @@ import { PostTabs } from '../components/PostTabs'
 import type { MapOrigin } from '../components/StadiumMap'
 import {
   activeFilterCount,
+  agendaDay,
   DEFAULT_FILTER,
   groupPostsByDay,
-  relativeDayLabel,
   SORT_LABELS,
   type FilterState,
 } from './postRules'
@@ -57,7 +57,7 @@ export function HomePage() {
   return (
     <>
       <PostsHeader />
-      <div className="page-body post-page">
+      <div className="page-body post-page home-page">
         <InstallBanner />
         <PostTabs current="all" showMine={teams.length > 0} pending={pending} />
         <DateStrip value={date} onChange={setDate} />
@@ -111,16 +111,14 @@ function PostList({ query, sort, now, myTeamIds }: PostListProps) {
         <p className="result-count">{`${totalElements}개 중 ${items.length}개만 보여 드려요. 조건을 좁혀 보세요.`}</p>
       )}
       {sort === 'TIME' ? (
-        groupPostsByDay(items).map((group) => {
-          const relative = relativeDayLabel(group.posts[0].matchAt, now)
-          return (
-            <section key={group.date} className="post-group">
-              <h2 className="post-group-head">
-                <span className="post-group-date">{group.label}</span>
-                {relative && <span className="post-group-relative">{relative}</span>}
-                <span className="post-group-count">{group.posts.length}개</span>
+        <div className="agenda">
+          {groupPostsByDay(items).map((group) => (
+            <section key={group.date} className="agenda-day">
+              <h2 className="agenda-head">
+                <span className="sr-only">{`${group.label} ${group.posts.length}개`}</span>
+                <AgendaDate matchAt={group.posts[0].matchAt} now={now} />
               </h2>
-              <ul className="post-list">
+              <ul className="agenda-posts">
                 {group.posts.map((post) => (
                   <li key={post.id}>
                     <PostCard post={post} mine={myTeamIds.has(post.host.id)} />
@@ -128,17 +126,34 @@ function PostList({ query, sort, now, myTeamIds }: PostListProps) {
                 ))}
               </ul>
             </section>
-          )
-        })
+          ))}
+        </div>
       ) : (
-        <ul className="post-list">
+        // 거리순·매너순은 날짜가 뒤섞이므로 묶지 않고 글마다 날짜를 붙인다.
+        <ul className="agenda">
           {items.map((post) => (
-            <li key={post.id}>
+            <li key={post.id} className="agenda-day">
+              <div className="agenda-head">
+                <AgendaDate matchAt={post.matchAt} now={now} />
+              </div>
               <PostCard post={post} mine={myTeamIds.has(post.host.id)} showDate />
             </li>
           ))}
         </ul>
       )}
+    </>
+  )
+}
+
+/** 일정표 왼쪽의 날짜. 날짜 자체는 머리(h2)나 링크가 읽어 주므로 눈에만 보이게 한다. */
+function AgendaDate({ matchAt, now }: { matchAt: string; now: Date }) {
+  const { weekday, day, month, near } = agendaDay(matchAt, now)
+  return (
+    <>
+      <span aria-hidden="true">{weekday}</span>
+      <strong aria-hidden="true">{day}</strong>
+      {month && <span aria-hidden="true">{month}</span>}
+      {near && <span className="agenda-near">{near}</span>}
     </>
   )
 }
