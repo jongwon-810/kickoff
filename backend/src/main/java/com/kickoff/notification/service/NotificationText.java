@@ -44,11 +44,6 @@ public final class NotificationText {
         return hasFinal(word) ? "과" : "와";
     }
 
-    /** 을/를. */
-    public static String object(String word) {
-        return hasFinal(word) ? "을" : "를";
-    }
-
     /** 으로/로. 받침이 ㄹ이면 "로"다. */
     public static String toward(String word) {
         return hasFinal(word) && !hasRieul(word) ? "으로" : "로";

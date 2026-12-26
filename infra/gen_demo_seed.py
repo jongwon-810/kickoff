@@ -123,7 +123,7 @@ def q(value):
         return str(value)
     if isinstance(value, datetime):
         return "'" + value.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S") + "'"
-    return "'" + value.replace("\\", "\\\\").replace("'", "''") + "'"
+    return "'" + value.replace("\\", "\\\\").replace("'", "''").replace("\n", "\\n") + "'"
 
 
 def subject(name):
@@ -308,7 +308,10 @@ def seed(now):
                        f"VALUES (@game, @t{writer}, @t{target}, {q(score)}, {'FALSE' if kind == 'DONE' else 'TRUE'}, "
                        f"{q(end + timedelta(hours=2))});")
         if kind == "PROPOSED" and 1 in (home, away) and proposer != 1:
-            notify("RESULT_PROPOSED", f"{TEAMS[proposer][0]}{subject(TEAMS[proposer][0])} 스코어 {scores[0]}:{scores[1]}를 입력했어요. 확인해 주세요",
+            mine, theirs = scores if home == 1 else scores[::-1]
+            name = TEAMS[proposer][0]
+            notify("RESULT_PROPOSED",
+                   f"{name}{subject(name)} 스코어를 입력했어요. 확인해 주세요\n{TEAMS[1][0]} {mine} : {theirs} {name}",
                    "CONCAT('/games/', @game)", proposed_at)
 
     out.append(recount("t.created_at IN (" + ", ".join(q(TEAM_CREATED.format(n)) for n in TEAMS) + ")"))
